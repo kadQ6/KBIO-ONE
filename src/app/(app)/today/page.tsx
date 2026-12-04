@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize } from "@/lib/domain/today";
 import { loadOptions } from "@/lib/queries/options";
@@ -31,7 +32,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const d = (v: unknown) => fmt.dateTime(new Date(String(v)), { dateStyle: "medium" });
 
   const data = await dbAsCurrentUser(async (tx) => {
-    const [actions, milestones, risks, reservations, watch, options] = await Promise.all([
+    const businessQ = can(user.role, "business.view")
+      ? tx`SELECT o.id, o.code, o.title, o.next_action, o.next_action_date::text, t.deadline_date::text AS deadline, t.deadline_time::text AS deadline_time
+           FROM opportunities o LEFT JOIN tenders t ON t.opportunity_id = o.id
+           WHERE o.stage NOT IN ('gagne','perdu','abandonne') AND o.archived_at IS NULL
+             AND ((o.owner_id = ${user.userId} AND (o.next_action_date IS NULL OR o.next_action_date <= current_date + 7))
+                  OR (t.deadline_date BETWEEN current_date AND current_date + 14))
+           ORDER BY least(o.next_action_date, t.deadline_date) NULLS LAST LIMIT 15`
+      : Promise.resolve([]);
+    const [actions, milestones, risks, reservations, watch, options, business] = await Promise.all([
       tx`SELECT a.id, a.title, a.status, a.priority, a.due_date::text, a.project_id, a.version, a.owner_id, a.description, a.blocked_reason, a.external_url, a.source_activity_id,
                p.code AS project_code
          FROM actions a LEFT JOIN projects p ON p.id = a.project_id
@@ -49,8 +58,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
            (SELECT count(*)::int FROM risks r WHERE r.project_id = p.id AND r.status <> 'clos' AND r.criticity >= 15) AS crit_risks
          FROM projects p WHERE p.status IN ('actif','suspendu','preparation') AND p.archived_at IS NULL`,
       loadOptions(tx, ["users", "projects"]),
+      businessQ,
     ]);
-    return { actions, milestones, risks, reservations, watch, options };
+    return { actions, milestones, risks, reservations, watch, options, business };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -114,6 +124,27 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Section>
+          {can(user.role, "business.view") && (
+            <Section title={t("today.business")} count={data.business.length}>
+              {data.business.length === 0 ? <p className="text-sm text-muted">{t("today.businessEmpty")}</p> : (
+                <ul className="divide-y divide-border text-sm">
+                  {data.business.map((o) => {
+                    const late = o.next_action_date && o.next_action_date < today;
+                    return (
+                      <li key={String(o.id)} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                        <Link href={`/business/${o.id}`} className="min-w-0 hover:underline"><span className="font-mono text-xs text-muted">{String(o.code)}</span> {String(o.title)}
+                          <span className="block text-xs text-muted">{o.next_action ? `${t("today.reason.oppNext")} : ${String(o.next_action)}` : t("today.reason.oppNoNext")}</span></Link>
+                        <span className="flex flex-wrap items-center gap-1 text-xs">
+                          {o.next_action_date && <Badge tone={late ? "danger" : "neutral"}>{d(o.next_action_date)}</Badge>}
+                          {o.deadline && <Badge tone="warn">{t("today.reason.tenderDeadline")} {d(o.deadline)}{o.deadline_time ? ` ${String(o.deadline_time).slice(0, 5)}` : ""}</Badge>}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Section>
+          )}
           <Section title={t("today.milestones")} count={data.milestones.length}>
             {data.milestones.length === 0 ? <p className="text-sm text-muted">{t("today.milestonesEmpty")}</p> : (
               <ul className="divide-y divide-border text-sm">

@@ -9,9 +9,9 @@ import type { RecordKind } from "@/lib/records/defs";
 import { RecordForm, type OptionsMap } from "./record-form";
 
 /** Bouton « Ajouter » + panneau latéral contenant le formulaire générique. */
-export function CreateRecordButton({ kind, title, context, options, label, variant = "primary", size = "md", omit, defaultOpen = false }: {
+export function CreateRecordButton({ kind, title, context, options, label, variant = "primary", size = "md", omit, defaultOpen = false, defaults }: {
   kind: RecordKind; title: string; context?: Record<string, string>; options?: OptionsMap; label?: string;
-  variant?: "primary" | "outline" | "accent" | "ghost"; size?: "sm" | "md"; omit?: string[]; defaultOpen?: boolean;
+  variant?: "primary" | "outline" | "accent" | "ghost"; size?: "sm" | "md"; omit?: string[]; defaultOpen?: boolean; defaults?: Record<string, string>;
 }) {
   const t = useTranslations();
   const router = useRouter();
@@ -21,7 +21,7 @@ export function CreateRecordButton({ kind, title, context, options, label, varia
     <>
       <Button variant={variant} size={size} onClick={() => setOpen(true)}><Plus className="h-4 w-4" aria-hidden />{label ?? t("common.add")}</Button>
       <SidePanel open={open} onClose={() => setOpen(false)} title={title}>
-        <RecordForm kind={kind} context={context} options={options} onDone={done} onCancel={() => setOpen(false)} omit={omit} />
+        <RecordForm kind={kind} context={context} options={options} onDone={done} onCancel={() => setOpen(false)} omit={omit} defaults={defaults} />
       </SidePanel>
     </>
   );

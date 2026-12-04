@@ -34,7 +34,7 @@ npm run dev          # http://localhost:3000
 | `npm run db:seed` | Données fictives |
 
 ## Variables d'environnement
-Voir `.env.example`. Aucun secret dans le dépôt.
+Voir `.env.example`. Aucun secret dans le dépôt. `STORAGE_DIR` : dossier des originaux importés (devis) ; à remplacer par un stockage objet privé en production.
 
 ## Déploiement (cible)
 Vercel (région UE) + PostgreSQL managé UE. Exécuter `npm run db:migrate` contre la base cible avant de déployer. Aucun déploiement production sans validation.

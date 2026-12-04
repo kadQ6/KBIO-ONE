@@ -9,6 +9,14 @@ const TONES: Record<string, Record<string, Tone>> = {
   milestoneStatus: { prevu: "info", en_cours: "accent", atteint: "ok", en_retard: "danger", annule: "neutral" },
   riskStatus: { ouvert: "warn", surveille: "info", clos: "neutral" },
   reservationStatus: { ouverte: "danger", levee_proposee: "warn", levee: "ok" },
+  oppStage: { detecte: "neutral", qualifie: "info", go_nogo: "warn", consultation: "accent", chiffrage: "accent", offre_envoyee: "info", negociation: "warn", gagne: "ok", perdu: "danger", abandonne: "neutral" },
+  rfqStatus: { brouillon: "neutral", envoyee: "info", cloturee: "ok" },
+  rfqSupplierStatus: { a_envoyer: "neutral", envoyee: "info", relancee: "warn", repondu: "ok", decline: "danger" },
+  quoteStatus: { recu: "info", retenu: "ok", ecarte: "neutral" },
+  conformity: { a_verifier: "warn", conforme: "ok", partiel: "warn", non_conforme: "danger" },
+  proposalStatus: { brouillon: "neutral", validee: "ok", envoyee: "info", remplacee: "neutral" },
+  eligibility: { a_analyser: "warn", eligible: "ok", partiel: "warn", non_eligible: "danger" },
+  matchStatus: { propose: "warn", valide: "ok", rejete: "neutral" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

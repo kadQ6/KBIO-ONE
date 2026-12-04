@@ -22,6 +22,8 @@ interface Props {
   submitLabel?: string;
   /** Champs à ne pas afficher (ex. projet déjà connu) */
   omit?: string[];
+  /** Valeurs proposées à la création (modifiables, contrairement à `context`) */
+  defaults?: Record<string, string>;
 }
 
 function str(v: unknown): string {
@@ -31,14 +33,14 @@ function str(v: unknown): string {
   return String(v);
 }
 
-export function RecordForm({ kind, initial, context, options = {}, onDone, onCancel, submitLabel, omit = [] }: Props) {
+export function RecordForm({ kind, initial, context, options = {}, onDone, onCancel, submitLabel, omit = [], defaults }: Props) {
   const t = useTranslations();
   const def = RECORD_DEFS[kind] as { fields: FieldSpec[] };
   const [state, action, pending] = useActionState(saveRecordAction.bind(null, kind), undefined);
   useEffect(() => { if (state?.ok) onDone?.(state); }, [state, onDone]);
   const fe = state?.fieldErrors ?? {};
 
-  const value = (f: FieldSpec) => context?.[f.name] ?? (initial ? str(initial[f.name]) : f.defaultValue ?? "");
+  const value = (f: FieldSpec) => context?.[f.name] ?? (initial ? str(initial[f.name]) : defaults?.[f.name] ?? f.defaultValue ?? "");
   const label = (f: FieldSpec) => t(`fields.${f.name}`);
 
   const control = (f: FieldSpec) => {
