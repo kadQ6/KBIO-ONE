@@ -39,6 +39,10 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 15. **Import de devis** : deux étapes (aperçu avec mapping corrigeable → création) ; chaque ligne garde sa provenance (fichier, feuille, ligne) et un indice de confiance. PDF : original conservé, extraction au lot 6.
 16. **Comparateur** : rapprochement par référence (validé) puis suggestions par similarité (à valider par un humain) ; seuls les rapprochements validés entrent dans les totaux et le meilleur prix. Brouillon de négociation = texte à copier, jamais envoyé.
 17. **Offres** : versions numérotées ; une version validée est immuable (triggers) ; totaux recalculés côté serveur à la validation. Conversion opportunité → projet par `app.convert_opportunity` (verrou `FOR UPDATE`, idempotente, statut gelé ensuite).
+18. **Finances** : coûts/budget/marge en HT, trésorerie/créances/dettes en TTC. Engagé par commande = max(commandé, facturé) ; encouru = max(reçu, facturé) ; factures hors commande et notes de frais approuvées comptées une fois ; un paiement n'ajoute jamais de coût. Coût final = encouru + max(engagé − encouru, 0) + max(budget − engagé, 0). Calculs uniquement dans `src/lib/domain/finance.ts`.
+19. **Taux sur pièces** : `resolveFx` (server-only) au moment de l'écriture ; taux conservé tant que devise et date ne changent pas ; absence de taux = erreur `FXMISS`, jamais de conversion implicite.
+20. **Exception RLS** : `app.project_source_offer(p)` (SECURITY DEFINER, gardée par `app.fin_read`) expose à la finance l'offre validée d'un projet pour initialiser le budget, sans ouvrir la lecture Business.
+21. **Clôtures** : triggers `period_guard` sur les dates métier ; table `period_closures` sans UPDATE/DELETE.
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).

@@ -113,7 +113,11 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await page.fill("dialog[open] #f-invoice-issue_date", iso());
     await page.fill("dialog[open] #f-invoice-amount_ht", "600");
     await submit(page);
-    while (await page.getByRole("button", { name: "Valider", exact: true }).count()) await clickAndSettle(page, "Valider");
+    for (const num of [`FC-${id}`, `FF-${id}`]) {
+      const row = page.getByRole("row").filter({ hasText: num });
+      await row.getByRole("button", { name: "Valider", exact: true }).click();
+      await expect(row.getByText("Validée")).toBeVisible();
+    }
 
     // Paiement partiel fournisseur 400 USD
     await page.getByRole("button", { name: "Enregistrer un paiement" }).last().click();
@@ -135,7 +139,8 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
 
     // Créance visible dans Finances, brouillon de relance (aucun envoi)
     await page.goto("/finance?view=creances");
-    await expect(page.getByText(`FC-${id}`)).toBeVisible();
+    await expect(page.getByRole("link", { name: new RegExp(`FC-${id}`) })).toBeVisible();
+    await expect(page.locator("textarea[aria-label='Brouillon de relance']", { hasText: `FC-${id}` })).toHaveCount(1);
 
     // Banque : compte USD, import d'un relevé, rapprochement avec le paiement
     await page.goto("/finance?view=banque");
@@ -148,11 +153,11 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await page.getByRole("link", { name: new RegExp(`Compte USD ${id}`) }).click();
     const csv = `Date;Libellé;Montant\n${iso()};VIR PAY-${id} ${sup};-400,00\n${iso()};FRAIS BANCAIRES ${id};-12,50\n`;
     await page.locator("input[type=file][name=file]").setInputFiles({ name: `releve-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
-    await page.getByRole("button", { name: "Importer un relevé (CSV/XLSX)" }).click();
+    await page.locator("form button[type=submit]", { hasText: "Importer un relevé" }).click();
     await expect(page.getByText("2 ligne(s) importée(s), 0 doublon(s) ignoré(s), 0 ligne(s) illisible(s).")).toBeVisible();
     // Ré-import : dédoublonnage
     await page.locator("input[type=file][name=file]").setInputFiles({ name: `releve-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
-    await page.getByRole("button", { name: "Importer un relevé (CSV/XLSX)" }).click();
+    await page.locator("form button[type=submit]", { hasText: "Importer un relevé" }).click();
     await expect(page.getByText("0 ligne(s) importée(s), 2 doublon(s) ignoré(s), 0 ligne(s) illisible(s).")).toBeVisible();
     await page.reload();
     await clickAndSettle(page, "Rapprocher");
