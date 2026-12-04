@@ -1,7 +1,165 @@
-import { PendingModule } from "@/components/pending-module";
-import { requirePage } from "@/lib/auth/guards";
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { CreateRecordButton } from "@/components/records/record-panel";
+import { RiskBadge, StatusBadge } from "@/components/status-badges";
+import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
+import { daysBetween, prioritize } from "@/lib/domain/today";
+import { loadOptions } from "@/lib/queries/options";
+import { TodayActionControls } from "./today-client";
 
-export default async function Page() {
-  await requirePage("projects.view");
-  return <PendingModule moduleKey="today" lot={1} />;
+export const metadata = { title: "Aujourd'hui" };
+export const dynamic = "force-dynamic";
+type R = Record<string, unknown>;
+
+function Section({ title, count, children }: { title: string; count?: number; children: React.ReactNode }) {
+  return (
+    <Card>
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">{title}{count !== undefined && <Badge>{count}</Badge>}</h2>
+      {children}
+    </Card>
+  );
+}
+
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ newAction?: string }> }) {
+  const user = await requireUser();
+  const sp = await searchParams;
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const d = (v: unknown) => fmt.dateTime(new Date(String(v)), { dateStyle: "medium" });
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const [actions, milestones, risks, reservations, watch, options] = await Promise.all([
+      tx`SELECT a.id, a.title, a.status, a.priority, a.due_date::text, a.project_id, a.version, a.owner_id, a.description, a.blocked_reason, a.external_url, a.source_activity_id,
+               p.code AS project_code
+         FROM actions a LEFT JOIN projects p ON p.id = a.project_id
+         WHERE a.owner_id = ${user.userId} AND a.status IN ('a_faire','en_cours','bloquee') LIMIT 300`,
+      tx`SELECT m.id, m.title, m.due_date::text, m.status, p.id AS project_id, p.code FROM milestones m JOIN projects p ON p.id = m.project_id
+         WHERE m.status NOT IN ('atteint','annule') AND p.status IN ('preparation','actif','suspendu') AND m.due_date <= current_date + 14
+         ORDER BY m.due_date LIMIT 20`,
+      tx`SELECT r.id, r.title, r.criticity, r.mitigation, p.id AS project_id, p.code FROM risks r JOIN projects p ON p.id = r.project_id
+         WHERE r.status <> 'clos' AND r.criticity >= 15 AND p.status NOT IN ('cloture_final','annule') ORDER BY r.criticity DESC LIMIT 10`,
+      tx`SELECT r.id, r.title, r.created_at, p.id AS project_id, p.code FROM reservations r JOIN projects p ON p.id = r.project_id
+         WHERE r.status <> 'levee' AND r.is_blocking ORDER BY r.created_at LIMIT 10`,
+      tx`SELECT p.id, p.code, p.title, p.status,
+           (SELECT count(*)::int FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule') AND m.due_date < current_date) AS late_ms,
+           (SELECT count(*)::int FROM reservations r WHERE r.project_id = p.id AND r.status <> 'levee' AND r.is_blocking) AS blocking,
+           (SELECT count(*)::int FROM risks r WHERE r.project_id = p.id AND r.status <> 'clos' AND r.criticity >= 15) AS crit_risks
+         FROM projects p WHERE p.status IN ('actif','suspendu','preparation') AND p.archived_at IS NULL`,
+      loadOptions(tx, ["users", "projects"]),
+    ]);
+    return { actions, milestones, risks, reservations, watch, options };
+  });
+
+  const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
+  type WatchRow = { id: string; code: string; title: string; status: string; late_ms: number; blocking: number; crit_risks: number };
+  const watch = (data.watch as unknown as WatchRow[])
+    .map((p) => {
+      const reasons: string[] = [];
+      if (p.status === "suspendu") reasons.push(t("today.reason.suspended"));
+      if (Number(p.blocking) > 0) reasons.push(t("today.reason.projectBlocking", { count: Number(p.blocking) }));
+      if (Number(p.late_ms) > 0) reasons.push(t("today.reason.projectOverdue", { count: Number(p.late_ms) }));
+      if (Number(p.crit_risks) > 0) reasons.push(t("today.reason.projectRisk", { count: Number(p.crit_risks) }));
+      return { ...p, reasons, weight: Number(p.blocking) * 3 + Number(p.late_ms) * 2 + Number(p.crit_risks) * 2 + (p.status === "suspendu" ? 2 : 0) };
+    })
+    .filter((p) => p.reasons.length > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 10);
+
+  return (
+    <>
+      <PageHeader title={t("today.greeting", { name: user.fullName.split(" ")[0] ?? "" })}
+        description={t("common.freshness", { date: fmt.dateTime(now, { dateStyle: "full", timeStyle: "short" }) })}
+        actions={<CreateRecordButton kind="action" title={t("projects.newAction")} label={t("projects.newAction")} options={data.options}
+          context={{ owner_id: user.userId }} defaultOpen={sp.newAction === "1"} />} />
+      <div className="grid gap-4 xl:grid-cols-3">
+        <div className="space-y-4 xl:col-span-2">
+          <Section title={t("today.priorities")} count={priorities.length}>
+            {priorities.length === 0 ? <p className="text-sm text-muted">{t("today.prioritiesEmpty")}</p> : (
+              <ul className="divide-y divide-border">
+                {priorities.map((a) => (
+                  <li key={String(a.id)} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <p className="font-medium">{String(a.title)}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted">
+                        {a.reasons.map((r) => (
+                          <Badge key={r.key} tone={r.key === "overdue" || r.key === "blocked" ? "danger" : r.key === "critical" || r.key === "dueToday" ? "warn" : "neutral"}>
+                            {t(`today.reason.${r.key}`, { days: r.days ?? 0 })}
+                          </Badge>
+                        ))}
+                        {a.project_code ? <Link href={`/projects/${a.project_id}?tab=actions`} className="font-mono hover:underline">{String(a.project_code)}</Link> : null}
+                        {a.due_date ? <span>· {d(a.due_date)}</span> : null}
+                      </p>
+                    </div>
+                    <TodayActionControls action={a as R} options={data.options} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title={t("today.blocked")} count={watch.length}>
+            {watch.length === 0 ? <p className="text-sm text-muted">{t("today.blockedEmpty")}</p> : (
+              <ul className="divide-y divide-border text-sm">
+                {watch.map((p) => (
+                  <li key={String(p.id)} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                    <Link href={`/projects/${p.id}`} className="font-medium hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}</Link>
+                    <span className="flex flex-wrap items-center gap-1">
+                      <StatusBadge kind="projectStatus" value={String(p.status)} />
+                      {p.reasons.map((r) => <Badge key={r} tone="warn">{r}</Badge>)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title={t("today.milestones")} count={data.milestones.length}>
+            {data.milestones.length === 0 ? <p className="text-sm text-muted">{t("today.milestonesEmpty")}</p> : (
+              <ul className="divide-y divide-border text-sm">
+                {data.milestones.map((m) => {
+                  const diff = daysBetween(today, String(m.due_date));
+                  return (
+                    <li key={String(m.id)} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <Link href={`/projects/${m.project_id}?tab=planning`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(m.code)}</span> {String(m.title)}</Link>
+                      <span className={diff < 0 ? "text-danger" : "text-muted"}>
+                        {d(m.due_date)} · {diff < 0 ? t("today.reason.msOverdue", { days: -diff }) : diff === 0 ? t("common.today") : t("common.inDays", { days: diff })}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Section>
+        </div>
+        <div className="space-y-4">
+          <Section title={t("today.reservations")} count={data.reservations.length}>
+            {data.reservations.length === 0 ? <p className="text-sm text-muted">{t("today.reservationsEmpty")}</p> : (
+              <ul className="space-y-2 text-sm">
+                {data.reservations.map((r) => (
+                  <li key={String(r.id)}><Link href={`/projects/${r.project_id}?tab=risques`} className="hover:underline">
+                    <span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.title)}</Link>
+                    <span className="block text-xs text-muted">{t("common.since", { days: Math.max(0, daysBetween(new Date(String(r.created_at)).toISOString().slice(0, 10), today)) })}</span></li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Section title={t("today.risks")} count={data.risks.length}>
+            {data.risks.length === 0 ? <p className="text-sm text-muted">{t("today.risksEmpty")}</p> : (
+              <ul className="space-y-2 text-sm">
+                {data.risks.map((r) => (
+                  <li key={String(r.id)} className="flex items-start justify-between gap-2">
+                    <Link href={`/projects/${r.project_id}?tab=risques`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.title)}</Link>
+                    <RiskBadge criticity={Number(r.criticity)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
+          <Alert tone="info">{t("today.financePending")}</Alert>
+          <Alert tone="info">{t("today.agendaPending")}</Alert>
+        </div>
+      </div>
+    </>
+  );
 }

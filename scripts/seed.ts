@@ -46,6 +46,42 @@ await sql.begin(async (tx) => {
     await member(demo, await user(email, name), role);
   }
   await member(other, await user("autre@exemple.test", "Olivia Autre (fictif)"), "admin");
+
+  // Référentiels et projets fictifs (idempotent : uniquement si le tenant n'a aucun projet)
+  const [{ n }] = (await tx`SELECT count(*)::int AS n FROM projects WHERE tenant_id = ${demo}`) as unknown as [{ n: number }];
+  if (n === 0) {
+    const [cdp] = await tx`SELECT id FROM users WHERE email = 'cdp@exemple.test'`;
+    const [tech] = await tx`SELECT id FROM users WHERE email = 'tech@exemple.test'`;
+    await tx`SELECT set_config('app.user_id', ${cdp!.id}, true), set_config('app.tenant_id', ${demo}, true)`;
+    const [ent] = await tx`SELECT id FROM legal_entities WHERE tenant_id = ${demo} AND code = 'DEMO-DJ'`;
+    const org = async (name: string, kinds: string[], country: string, city: string) =>
+      (await tx`INSERT INTO organizations (tenant_id, name, kinds, country, city) VALUES (${demo}, ${name}, ${kinds}, ${country}, ${city}) RETURNING id`)[0]!.id as string;
+    const hosp = await org("[FICTIF] Hôpital Général de Démo", ["hopital", "client"], "DJ", "Djibouti");
+    const sup = await org("[FICTIF] Fournisseur Médical Démo", ["fournisseur"], "FR", "Lyon");
+    await org("[FICTIF] Ministère de la Santé Démo", ["ministere"], "DJ", "Djibouti");
+    await tx`INSERT INTO contacts (tenant_id, organization_id, first_name, last_name, job_title, email) VALUES
+      (${demo}, ${hosp}, 'Amina', 'Exemple (fictif)', 'Directrice technique', 'amina@exemple.test'),
+      (${demo}, ${sup}, 'Marc', 'Exemple (fictif)', 'Commercial export', 'marc@exemple.test')`;
+    const [site] = await tx`INSERT INTO sites (tenant_id, organization_id, name, country, city) VALUES (${demo}, ${hosp}, '[FICTIF] Site principal', 'DJ', 'Djibouti') RETURNING id`;
+    const [pr] = await tx`INSERT INTO projects (tenant_id, code, title, legal_entity_id, client_org_id, project_type, country, manager_id, currency, start_date, status)
+      VALUES (${demo}, 'DEMO-DJ-2026-001', '[FICTIF] Installation bloc opératoire', ${ent!.id}, ${hosp}, 'installation', 'DJ', ${cdp!.id}, 'DJF', current_date - 30, 'preparation') RETURNING id`;
+    await tx`UPDATE projects SET status = 'actif' WHERE id = ${pr!.id}`;
+    await tx`INSERT INTO project_sites (tenant_id, project_id, site_id) VALUES (${demo}, ${pr!.id}, ${site!.id})`;
+    await tx`INSERT INTO project_members (tenant_id, project_id, user_id, project_role) VALUES (${demo}, ${pr!.id}, ${tech!.id}, 'technicien')`;
+    await tx`INSERT INTO milestones (tenant_id, project_id, title, due_date, status) VALUES
+      (${demo}, ${pr!.id}, 'Réception matériel', current_date - 5, 'atteint'),
+      (${demo}, ${pr!.id}, 'Prérequis électriques validés', current_date - 2, 'en_cours'),
+      (${demo}, ${pr!.id}, 'Mise en service', current_date + 10, 'prevu')`;
+    await tx`INSERT INTO actions (tenant_id, project_id, title, owner_id, due_date, priority, status) VALUES
+      (${demo}, ${pr!.id}, 'Relancer l''électricien pour la conformité', ${cdp!.id}, current_date - 1, 1, 'a_faire'),
+      (${demo}, ${pr!.id}, 'Planifier la formation des utilisateurs', ${cdp!.id}, current_date + 3, 3, 'a_faire')`;
+    await tx`INSERT INTO risks (tenant_id, project_id, title, probability, impact, mitigation) VALUES
+      (${demo}, ${pr!.id}, 'Retard de dédouanement', 4, 4, 'Anticiper les documents transitaire')`;
+    await tx`INSERT INTO reservations (tenant_id, project_id, title, is_blocking, site_id) VALUES
+      (${demo}, ${pr!.id}, 'Prise de terre non conforme salle 2', true, ${site!.id})`;
+    await tx`INSERT INTO activities (tenant_id, project_id, kind, body) VALUES
+      (${demo}, ${pr!.id}, 'visite', 'Visite de site : salles prêtes sauf salle 2 (prise de terre).')`;
+  }
 });
 await sql.end();
 console.log(`Seed fictif appliqué. Comptes *@exemple.test, mot de passe : ${PASSWORD}`);

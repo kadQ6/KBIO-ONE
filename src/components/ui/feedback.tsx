@@ -35,7 +35,7 @@ export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "ok" 
     neutral: "bg-surface-2 text-muted", ok: "bg-ok/15 text-ok", warn: "bg-warn/15 text-warn",
     danger: "bg-danger/15 text-danger", info: "bg-info/15 text-info", accent: "bg-accent/15 text-accent",
   };
-  return <span className={cn("inline-flex items-center rounded px-2 py-0.5 text-xs font-medium", map[tone])}>{children}</span>;
+  return <span className={cn("inline-flex items-center whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium", map[tone])}>{children}</span>;
 }
 
 export function Skeleton({ className }: { className?: string }) {

@@ -25,3 +25,12 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 5. **Dates** : `date` pour les dates métier, `timestamptz` UTC pour les horodatages ; affichage fuseau Europe/Paris par défaut (configurable).
 6. **Modules non livrés** : écran `PendingModule` explicite, aucune donnée fictive.
 7. **Menu « + Nouveau »** : uniquement des parcours réellement implémentés (`NEW_ITEMS`).
+8. **Enregistrements simples** : déclarés dans `src/lib/records/defs.ts` (table, capacité, schéma Zod, champs). Formulaire `RecordForm`, panneaux `CreateRecordButton` / `EditRecordTrigger`, action `saveRecordAction(kind)`. Ajouter un type = une entrée + migrations + libellés i18n `fields.*`.
+9. **Listes** : `FilterBar` (GET, filtres persistés en localStorage), `DataTable` (colonnes secondaires masquées sur mobile), `Pagination` (LIMIT n+1).
+10. **Périmètre projet (RLS)** : lecteurs globaux = admin/direction/finance/lecture (dans leurs entités) ; autres rôles = responsable ou membre. Écriture : `project_write_ok` (non observateur) ; gestion (fiche, statut, équipe, levée de réserve) : `project_manage_ok`.
+11. **Insertions** : l'id est généré côté serveur (`randomUUID`) ; pas de `RETURNING` dépendant de la policy SELECT.
+12. **Recherche** : colonnes `search tsvector` générées (`app.norm` = lower+unaccent), requêtes préfixées via `toPrefixQuery` ; chaque sous-requête reste sous RLS.
+
+## Tests
+- `tests/db` : intégration PostgreSQL (base de test réinitialisée).
+- `tests/e2e` : Playwright (`npm run test:e2e`, base migrée + seed + build). En local hors Playwright standard : `PW_CHROMIUM_PATH=/chemin/chrome`.
