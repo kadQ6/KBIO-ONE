@@ -1,0 +1,474 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { DataTable } from "@/components/list/data-table";
+import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { StatusBadge } from "@/components/status-badges";
+import { Alert, Badge, Card, EmptyState } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import type { OpportunityStage } from "@/lib/domain/business";
+import { negotiationDraft } from "@/lib/domain/comparison";
+import { lineCosting, proposalTotals } from "@/lib/domain/costing";
+import { compare, loadComparisonData } from "@/lib/queries/business";
+import { loadOptions } from "@/lib/queries/options";
+import { cn } from "@/lib/utils";
+import {
+  AutoMatchButton, ConvertButton, CopyDraft, MatchControls, NewVersionButtons, QuoteImport, RowDelete, StageChanger, SupplierSteps, ValidateVersionButton,
+} from "./opportunity-client";
+
+const TABS = ["synthese", "besoins", "consultation", "devis", "comparatif", "offre"] as const;
+type Tab = (typeof TABS)[number];
+type R = Record<string, unknown>;
+const btn = "inline-flex h-8 items-center rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-2";
+
+export default async function OpportunityPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; ccy?: string; v?: string }> }) {
+  const user = await requirePage("business.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const sp = await searchParams;
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const locale = (await getLocale()) === "en" ? "en" : "fr";
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? "") ? (sp.tab as Tab) : "synthese";
+  const canEdit = can(user.role, "business.edit");
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const num = (v: unknown, max = 4) => fmt.number(Number(v), { maximumFractionDigits: max });
+  const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const [opp] = await tx`
+      SELECT o.*, o.stage::text AS stage, c.name AS client_name, le.code AS entity_code, le.name AS entity_name, u.full_name AS owner_name, p.code AS project_code
+      FROM opportunities o JOIN legal_entities le ON le.id = o.legal_entity_id
+      LEFT JOIN organizations c ON c.id = o.client_org_id LEFT JOIN users u ON u.id = o.owner_id LEFT JOIN projects p ON p.id = o.project_id
+      WHERE o.id = ${id}`;
+    if (!opp) return null;
+    const options = await loadOptions(tx, canEdit ? ["entities", "organizations", "users", "suppliers", "contacts", "rfqs"] : [], { opportunityId: id });
+    const q: Record<string, R[]> = {};
+    let cmp: ReturnType<typeof compare> | null = null;
+    let cmpData: Awaited<ReturnType<typeof loadComparisonData>> | null = null;
+    if (tab === "synthese") {
+      q.history = await tx`SELECT h.*, h.from_stage::text AS from_s, h.to_stage::text AS to_s, u.full_name AS author FROM opportunity_stage_history h
+        LEFT JOIN users u ON u.id = h.changed_by WHERE opportunity_id = ${id} ORDER BY id DESC LIMIT 20`;
+      q.tenders = await tx`SELECT id, title, reference, deadline, source_url FROM tenders WHERE opportunity_id = ${id}`;
+    } else if (tab === "besoins") {
+      q.reqs = await tx`SELECT * FROM requirements WHERE opportunity_id = ${id} ORDER BY lot, line_no`;
+    } else if (tab === "consultation") {
+      q.rfqs = await tx`SELECT * FROM rfqs WHERE opportunity_id = ${id} ORDER BY created_at`;
+      q.suppliers = await tx`SELECT s.*, o.name AS supplier_name, c.full_name AS contact_name FROM rfq_suppliers s JOIN rfqs r ON r.id = s.rfq_id
+        JOIN organizations o ON o.id = s.supplier_org_id LEFT JOIN contacts c ON c.id = s.contact_id WHERE r.opportunity_id = ${id} ORDER BY o.name`;
+    } else if (tab === "devis" || tab === "comparatif") {
+      cmpData = await loadComparisonData(tx, id);
+      if (tab === "comparatif") cmp = compare(cmpData, /^[A-Z]{3}$/.test(sp.ccy ?? "") ? sp.ccy! : String(opp.currency));
+    } else if (tab === "offre") {
+      q.versions = await tx`SELECT v.*, u.full_name AS validator FROM proposal_versions v JOIN proposals p ON p.id = v.proposal_id
+        LEFT JOIN users u ON u.id = v.validated_by WHERE p.opportunity_id = ${id} ORDER BY v.version_no DESC`;
+      const current = q.versions.find((v) => v.id === sp.v) ?? q.versions[0];
+      q.lines = current ? await tx`SELECT * FROM proposal_lines WHERE version_id = ${current.id as string} ORDER BY line_no` : [];
+      const [hasBest] = await tx`SELECT EXISTS (SELECT 1 FROM comparison_matches m JOIN requirements r ON r.id = m.requirement_id
+        WHERE r.opportunity_id = ${id} AND m.validated) AS ok`;
+      q.meta = [{ canBest: !!hasBest?.ok }];
+    }
+    return { opp, options, q, cmp, cmpData };
+  });
+  if (!data) notFound();
+  const { opp: o, options, q, cmp, cmpData } = data;
+  const oppCtx = { opportunity_id: id };
+  const editable = canEdit && !o.project_id;
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted"><Link href="/business" className="hover:underline">{t("business.opportunities")}</Link></p>
+          <h1 className="mt-1 text-xl font-semibold tracking-tight">{String(o.title)}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <StatusBadge kind="opportunityStage" value={String(o.stage)} />
+            {o.client_name ? <span>{String(o.client_name)}</span> : null}
+            <span>· {String(o.entity_code)}</span>
+            {o.country ? <span>· {String(o.country)}</span> : null}
+            {o.project_id ? <Link href={`/projects/${o.project_id}`} className="text-accent hover:underline">· {t("business.converted")} {String(o.project_code)}</Link> : null}
+          </div>
+        </div>
+        {editable && (
+          <div className="flex flex-wrap gap-2">
+            <StageChanger oppId={id} stage={o.stage as OpportunityStage} goDecision={(o.go_decision as string) ?? null} />
+            <EditRecordTrigger kind="opportunity" title={t("common.edit")} initial={o as R} options={options} className={btn}>{t("common.edit")}</EditRecordTrigger>
+          </div>
+        )}
+      </div>
+
+      <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label={String(o.title)}>
+        {TABS.map((x) => (
+          <Link key={x} href={`/business/opportunities/${id}?tab=${x}`} aria-current={tab === x ? "page" : undefined}
+            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === x ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
+            {t(`business.tabs.${x}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "synthese" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="space-y-4 lg:col-span-2">
+            {o.stage === "gagne" && canEdit && !o.project_id && (
+              <Alert tone="info"><p className="mb-2">{t("business.convertHint")}</p><ConvertButton oppId={id} /></Alert>
+            )}
+            <Card>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                {[
+                  [t("projects.client"), o.client_name ?? "—"], [t("projects.entity"), `${o.entity_code} — ${o.entity_name}`],
+                  [t("fields.owner_id"), o.owner_name ?? "—"], [t("fields.project_type"), t(`enums.projectType.${o.project_type}`)],
+                  [t("fields.estimated_amount"), o.estimated_amount ? money(o.estimated_amount, String(o.currency)) : "—"],
+                  [t("fields.probability"), o.probability !== null ? `${o.probability} %` : "—"],
+                  [t("fields.deadline"), d(o.deadline)], [t("fields.funding"), o.funding ?? "—"],
+                  [t("fields.next_action"), o.next_action ? `${o.next_action} · ${d(o.next_action_date)}` : "—"],
+                  [t("fields.go_decision"), o.go_decision ? `${t(`enums.goDecision.${o.go_decision}`)}${o.go_rationale ? ` — ${o.go_rationale}` : ""}` : "—"],
+                ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{String(k)}</dt><dd>{String(v)}</dd></div>)}
+              </dl>
+              {o.source_url ? <a href={String(o.source_url)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-accent hover:underline">{t("fields.source_url")} ↗</a> : null}
+              {o.close_reason ? <p className="mt-3 text-sm text-danger">{String(o.close_reason)}</p> : null}
+              {o.description ? <p className="mt-4 whitespace-pre-wrap border-t border-border pt-3 text-sm">{String(o.description)}</p> : null}
+            </Card>
+            {(q.tenders ?? []).length > 0 && (
+              <Card>
+                <h2 className="mb-2 text-sm font-semibold">{t("business.tenders")}</h2>
+                <ul className="space-y-1 text-sm">{q.tenders!.map((x) => <li key={String(x.id)}>{String(x.reference ?? "")} {String(x.title)}</li>)}</ul>
+              </Card>
+            )}
+          </div>
+          <Card>
+            <h2 className="mb-2 text-sm font-semibold">{t("business.stageHistory")}</h2>
+            <ol className="space-y-2 text-sm">
+              {(q.history ?? []).map((h) => (
+                <li key={String(h.id)}>
+                  <span className="text-xs text-muted">{fmt.dateTime(new Date(String(h.changed_at)), { dateStyle: "short", timeStyle: "short" })} · {String(h.author ?? "")}</span>
+                  <p>{h.from_s ? `${t(`enums.opportunityStage.${h.from_s}`)} → ` : ""}{t(`enums.opportunityStage.${h.to_s}`)}</p>
+                  {h.reason ? <p className="text-xs text-muted">{String(h.reason)}</p> : null}
+                </li>
+              ))}
+            </ol>
+          </Card>
+        </div>
+      )}
+
+      {tab === "besoins" && (
+        <>
+          {editable && <div className="mb-3 flex justify-end">
+            <CreateRecordButton kind="requirement" title={t("business.newRequirement")} label={t("business.newRequirement")}
+              context={oppCtx} defaults={{ line_no: String((q.reqs ?? []).length + 1) }} />
+          </div>}
+          {(q.reqs ?? []).length === 0 ? <EmptyState title={t("business.requirementsEmpty")} /> : (
+            <DataTable rows={q.reqs!} rowKey={(r) => String(r.id)} columns={[
+              { key: "no", header: `${t("fields.lot")} / ${t("fields.line_no")}`, className: "whitespace-nowrap font-mono text-xs", render: (r) => `${r.lot}.${r.line_no}` },
+              { key: "ref", header: t("fields.reference"), hideOnMobile: true, className: "font-mono text-xs", render: (r) => String(r.reference ?? "—") },
+              { key: "des", header: t("fields.designation"), render: (r) => <>
+                {editable ? <EditRecordTrigger kind="requirement" title={String(r.designation)} initial={r} context={oppCtx}>{String(r.designation)}</EditRecordTrigger> : String(r.designation)}
+                {r.specs ? <span className="block text-xs text-muted">{String(r.specs)}</span> : null}
+              </> },
+              { key: "qty", header: t("fields.quantity"), className: "whitespace-nowrap text-right", render: (r) => `${num(r.quantity)} ${r.unit}` },
+              { key: "del", header: "", render: (r) => editable ? <RowDelete kind="requirement" id={String(r.id)} /> : null },
+            ]} />
+          )}
+        </>
+      )}
+
+      {tab === "consultation" && (
+        <>
+          {editable && <div className="mb-3 flex justify-end"><CreateRecordButton kind="rfq" title={t("business.newRfq")} label={t("business.newRfq")} context={oppCtx} /></div>}
+          {(q.rfqs ?? []).length === 0 ? <EmptyState title={t("business.rfqsEmpty")} /> : (
+            <div className="space-y-4">
+              {q.rfqs!.map((r) => {
+                const sups = q.suppliers!.filter((s) => s.rfq_id === r.id);
+                return (
+                  <Card key={String(r.id)}>
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h2 className="font-medium">{editable ? <EditRecordTrigger kind="rfq" title={String(r.title)} initial={r} context={oppCtx}>{String(r.title)}</EditRecordTrigger> : String(r.title)}</h2>
+                        <p className="text-xs text-muted"><StatusBadge kind="rfqStatus" value={String(r.status)} /> {r.lot ? `· ${t("fields.lot")} ${r.lot}` : ""} {r.due_date ? `· ${t("business.dueIn", { date: d(r.due_date) })}` : ""}</p>
+                        {r.conditions ? <p className="mt-1 whitespace-pre-wrap text-sm">{String(r.conditions)}</p> : null}
+                      </div>
+                      {editable && <CreateRecordButton kind="rfqSupplier" title={t("business.addSupplier")} label={t("business.addSupplier")} size="sm" variant="outline"
+                        context={{ rfq_id: String(r.id) }} options={options} />}
+                    </div>
+                    {sups.length > 0 && (
+                      <DataTable rows={sups} rowKey={(s) => String(s.id)} columns={[
+                        { key: "sup", header: t("fields.supplier_org_id"), render: (s) => <>
+                          {editable ? <EditRecordTrigger kind="rfqSupplier" title={String(s.supplier_name)} initial={s} context={{ rfq_id: String(r.id) }} options={options}>{String(s.supplier_name)}</EditRecordTrigger> : String(s.supplier_name)}
+                          {s.contact_name ? <span className="block text-xs text-muted">{String(s.contact_name)}</span> : null}
+                        </> },
+                        { key: "st", header: t("fields.status"), render: (s) => <StatusBadge kind="rfqSupplierStatus" value={String(s.status)} /> },
+                        { key: "sent", header: t("fields.sent_on"), hideOnMobile: true, render: (s) => <>{d(s.sent_on)}{Number(s.reminder_count) > 0 ? <span className="block text-xs text-muted">{t("business.reminders", { count: Number(s.reminder_count) })} · {d(s.last_reminder_on)}</span> : null}</> },
+                        { key: "act", header: "", render: (s) => editable ? <span className="flex items-center gap-1"><SupplierSteps id={String(s.id)} status={String(s.status)} /><RowDelete kind="rfqSupplier" id={String(s.id)} /></span> : null },
+                      ]} />
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "devis" && cmpData && (
+        <>
+          {editable && <div className="mb-3 flex flex-wrap justify-end gap-2">
+            <QuoteImport oppId={id} suppliers={options.suppliers ?? []} rfqs={options.rfqs ?? []} defaultCurrency={String(o.currency)} />
+            <CreateRecordButton kind="supplierQuote" title={t("business.newQuote")} label={t("business.newQuote")} variant="outline" context={oppCtx} options={options} />
+          </div>}
+          {cmpData.quotes.length === 0 ? <EmptyState title={t("business.quotesEmpty")} /> : (
+            <div className="space-y-4">
+              {cmpData.quotes.map((qt) => {
+                const lines = cmpData.lines.filter((l) => l.quote_id === qt.id);
+                return (
+                  <Card key={qt.id}>
+                    <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h2 className="font-medium">{editable ? <EditRecordTrigger kind="supplierQuote" title={qt.supplier_name} initial={qt as R} context={oppCtx} options={options}>{qt.supplier_name}</EditRecordTrigger> : qt.supplier_name}</h2>
+                        <p className="text-xs text-muted">{[qt.quote_ref, d(qt.quote_date), qt.currency, qt.incoterm, t("business.lines", { count: lines.length })].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusBadge kind="quoteStatus" value={String(qt.status)} />
+                        {qt.document_id ? <a href={`/documents/${qt.document_id}`} className="text-sm text-accent hover:underline">{t("business.downloadOriginal")}</a> : null}
+                        {editable && <CreateRecordButton kind="quoteLine" title={t("business.addLine")} label={t("business.addLine")} size="sm" variant="outline"
+                          context={{ quote_id: qt.id }} defaults={{ line_no: String(lines.length + 1) }} />}
+                      </div>
+                    </div>
+                    {lines.length > 0 && (
+                      <DataTable rows={lines} rowKey={(l) => l.id} columns={[
+                        { key: "no", header: "#", className: "text-xs text-muted", render: (l) => l.line_no },
+                        { key: "des", header: t("fields.designation"), render: (l) => <>
+                          {l.reference ? <span className="font-mono text-xs text-muted">{l.reference} </span> : null}
+                          {editable ? <EditRecordTrigger kind="quoteLine" title={l.designation} initial={l as R} context={{ quote_id: qt.id }}>{l.designation}</EditRecordTrigger> : l.designation}
+                          {l.is_option ? <span className="ml-1"><Badge tone="info">{t("fields.is_option")}</Badge></span> : null}
+                          {l.is_accessory ? <span className="ml-1"><Badge>{t("fields.is_accessory")}</Badge></span> : null}
+                          {l.confidence !== null && Number(l.confidence) < 1 ? <span className="ml-1"><Badge tone="warn">{t("business.import.confidence")} {Math.round(Number(l.confidence) * 100)} %</Badge></span> : null}
+                        </> },
+                        { key: "qty", header: t("fields.quantity"), className: "text-right", render: (l) => num(l.quantity) },
+                        { key: "pu", header: t("fields.unit_price"), className: "whitespace-nowrap text-right", render: (l) => money(l.unit_price, qt.currency) },
+                        { key: "disc", header: t("fields.discount_pct"), hideOnMobile: true, className: "text-right", render: (l) => Number(l.discount_pct) ? `${num(l.discount_pct, 2)} %` : "—" },
+                        { key: "del", header: "", render: (l) => editable ? <RowDelete kind="quoteLine" id={l.id} /> : null },
+                      ]} />
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+
+      {tab === "comparatif" && cmp && cmpData && (() => {
+        const target = /^[A-Z]{3}$/.test(sp.ccy ?? "") ? sp.ccy! : String(o.currency);
+        const currencies = [...new Set([String(o.currency), ...cmpData.quotes.map((x) => x.currency)])];
+        const reqOptions = cmpData.reqs.map((r) => ({ value: r.id, label: `${r.lot}.${r.line_no} ${r.designation}`.slice(0, 80) }));
+        const matchByLine = new Map(cmpData.matches.map((m) => [m.quote_line_id, m]));
+        const pending = cmpData.matches.filter((m) => !m.validated);
+        if (cmpData.quotes.length === 0 || cmpData.reqs.length === 0) return <EmptyState title={t("business.compare.noQuotes")} />;
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <form method="get" className="flex items-center gap-2 text-sm">
+                <input type="hidden" name="tab" value="comparatif" />
+                <label htmlFor="ccy">{t("business.compare.currency")}</label>
+                <select id="ccy" name="ccy" defaultValue={target} className="h-8 rounded-md border border-border bg-surface px-2">
+                  {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <button type="submit" className={btn}>{t("common.apply")}</button>
+              </form>
+              {editable && <AutoMatchButton oppId={id} />}
+              <a href={`/business/opportunities/${id}/export?type=comparison&ccy=${target}`} className={btn}>{t("business.compare.export")}</a>
+              <Link href="/business?view=fx" className="text-sm text-accent hover:underline">{t("business.compare.addFx")}</Link>
+            </div>
+            {cmp.summaries.filter((s) => !s.rate).map((s) => (
+              <Alert key={s.quote.id} tone="warn">{s.quote.supplier_name} : {t("business.compare.missingRate", { from: s.quote.currency, to: target })}</Alert>
+            ))}
+            {pending.length > 0 && <Alert tone="info">{t("business.compare.toValidate", { count: pending.length })}</Alert>}
+
+            <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+              <table className="w-full text-sm">
+                <thead className="bg-surface-2 text-left text-xs text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-2 font-medium">{t("business.compare.requirement")}</th>
+                    {cmp.summaries.map((s) => <th key={s.quote.id} scope="col" className="px-3 py-2 text-right font-medium">{s.quote.supplier_name}<span className="block font-normal">{s.quote.currency}</span></th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cmp.rows.map((row) => (
+                    <tr key={row.requirement.id} className="border-t border-border align-top">
+                      <td className="px-3 py-2"><span className="font-mono text-xs text-muted">{row.requirement.lot}.{row.requirement.line_no}</span> {row.requirement.designation}
+                        <span className="block text-xs text-muted">{num(row.requirement.quantity)} {row.requirement.unit}</span></td>
+                      {cmp.summaries.map((s) => {
+                        const cells = row.cells[s.quote.id] ?? [];
+                        const valid = cells.filter((c) => c.validated);
+                        return (
+                          <td key={s.quote.id} className={cn("px-3 py-2 text-right", row.bestQuoteId === s.quote.id && "bg-ok/10")}>
+                            {cells.length === 0 ? <Badge tone="danger">{t("business.compare.missing")}</Badge> : cells.map((c) => (
+                              <div key={c.line.id} className={cn(!c.validated && "opacity-70")}>
+                                {money(c.net.toString(), s.quote.currency)}
+                                {c.converted && s.quote.currency !== target ? <span className="block text-xs text-muted">≈ {money(c.converted.toString(), target)}</span> : null}
+                                <span className="flex flex-wrap justify-end gap-1">
+                                  {row.bestQuoteId === s.quote.id && c.validated && <Badge tone="ok">{t("business.compare.best")}</Badge>}
+                                  {c.qtyMismatch && <Badge tone="warn">{t("business.compare.qtyMismatch")} {num(c.line.quantity)}</Badge>}
+                                  {!c.validated && <Badge tone="info">{t(`enums.matchMethod.${c.method}`)}</Badge>}
+                                  {c.line.is_option && <Badge>{t("fields.is_option")}</Badge>}
+                                </span>
+                              </div>
+                            ))}
+                            {valid.length > 1 && <Badge tone="warn">{t("business.compare.duplicate")}</Badge>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t-2 border-border bg-surface-2 text-sm">
+                  <tr>
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{t("business.compare.covered")}</th>
+                    {cmp.summaries.map((s) => <td key={s.quote.id} className="px-3 py-2 text-right">{s.coveredCount} / {cmp.rows.length}</td>)}
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{t("business.compare.totalNet")}</th>
+                    {cmp.summaries.map((s) => <td key={s.quote.id} className="px-3 py-2 text-right">{money(s.totalNet.toString(), s.quote.currency)}</td>)}
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{t("business.compare.totalConverted")} ({target})</th>
+                    {cmp.summaries.map((s) => <td key={s.quote.id} className="px-3 py-2 text-right font-semibold">
+                      {s.totalConverted ? money(s.totalConverted.toString(), target) : <Badge tone="warn">{t("business.compare.missingRate", { from: s.quote.currency, to: target })}</Badge>}
+                      {s.rate && s.quote.currency !== target ? <span className="block text-xs font-normal text-muted">{t("business.compare.rateUsed", { rate: s.rate.rate.toString(), date: d(s.rate.date), source: s.rate.source })}</span> : null}
+                    </td>)}
+                  </tr>
+                  <tr>
+                    <th scope="row" className="px-3 py-2 text-left font-medium">{t("business.compare.conditions")}</th>
+                    {cmp.summaries.map((s) => {
+                      const qt = s.quote as unknown as R;
+                      return <td key={s.quote.id} className="px-3 py-2 text-right text-xs">
+                        {[qt.incoterm, qt.lead_time_days !== null ? `${t("fields.lead_time_days")} ${qt.lead_time_days}` : null,
+                          qt.warranty_months !== null ? `${t("fields.warranty_months")} ${qt.warranty_months}` : null,
+                          qt.payment_terms, qt.training_included ? t("fields.training_included_hint") : null, qt.transport_included ? t("fields.transport_included_hint") : null,
+                          qt.validity_date ? `${t("fields.validity_date")} ${d(qt.validity_date)}` : null].filter(Boolean).map((x) => <span key={String(x)} className="block">{String(x)}</span>)}
+                      </td>;
+                    })}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              {cmp.summaries.map((s) => {
+                const toReview = cmpData.lines.filter((l) => l.quote_id === s.quote.id && (!matchByLine.has(l.id) || !matchByLine.get(l.id)!.validated));
+                const hasDraft = s.missing.length > 0 || cmp.rows.some((r) => r.bestQuoteId && r.bestQuoteId !== s.quote.id);
+                if (!hasDraft && toReview.length === 0 && s.duplicates.length === 0 && s.options.length === 0) return null;
+                return (
+                  <Card key={s.quote.id}>
+                    <h2 className="mb-2 text-sm font-semibold">{s.quote.supplier_name}</h2>
+                    {s.missing.length > 0 && <p className="text-sm"><span className="font-medium">{t("business.compare.missingLines")} :</span> {s.missing.map((r) => `${r.lot}.${r.line_no}`).join(", ")}</p>}
+                    {s.duplicates.length > 0 && <p className="text-sm"><span className="font-medium">{t("business.compare.duplicates")} :</span> {s.duplicates.map((r) => `${r.lot}.${r.line_no}`).join(", ")}</p>}
+                    {s.options.length > 0 && <p className="text-sm"><span className="font-medium">{t("business.compare.options")} :</span> {s.options.map((l) => l.designation).join(", ")}</p>}
+                    {toReview.length > 0 && (
+                      <ul className="mt-2 space-y-2 border-t border-border pt-2 text-sm">
+                        {toReview.map((l) => {
+                          const m = matchByLine.get(l.id);
+                          const req = m ? cmpData.reqs.find((r) => r.id === m.requirement_id) : null;
+                          return (
+                            <li key={l.id}>
+                              <p>{l.designation} <span className="text-xs text-muted">· {money(l.unit_price, s.quote.currency)}</span></p>
+                              <p className="text-xs text-muted">{req ? `→ ${req.lot}.${req.line_no} ${req.designation} (${t(`enums.matchMethod.${m!.method}`)}${m!.score !== null ? ` ${Math.round(Number(m!.score) * 100)} %` : ""})` : t("business.compare.unmatched")}</p>
+                              {editable && <MatchControls lineId={l.id} matched={!!m} validated={!!m?.validated} requirementId={m?.requirement_id ?? null} requirements={reqOptions} />}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                    {hasDraft && (
+                      <details className="mt-3">
+                        <summary className="cursor-pointer text-sm text-accent">{t("business.compare.draft")}</summary>
+                        <p className="my-2 text-xs text-muted">{t("business.compare.draftHint")}</p>
+                        <CopyDraft text={negotiationDraft(s, cmp.rows, String(o.title), locale)} />
+                      </details>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
+
+      {tab === "offre" && (() => {
+        const versions = q.versions ?? [];
+        const v = versions.find((x) => x.id === sp.v) ?? versions[0];
+        const lines = q.lines ?? [];
+        const canBest = !!(q.meta?.[0]?.canBest);
+        const draft = v?.status === "brouillon";
+        const ccy = String(v?.currency ?? o.currency);
+        const totals = v && lines.length ? proposalTotals(v as never, lines as never) : null;
+        return (
+          <div className="space-y-4">
+            {editable && <NewVersionButtons oppId={id} hasVersions={versions.length > 0} canBest={canBest} />}
+            {!v ? <EmptyState title={t("business.offer.empty")} /> : (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  {versions.map((x) => (
+                    <Link key={String(x.id)} href={`?tab=offre&v=${x.id}`} aria-current={x.id === v.id ? "true" : undefined}
+                      className={cn("rounded-full border px-2.5 py-1 text-xs", x.id === v.id ? "border-accent bg-accent/10" : "border-border hover:bg-surface-2")}>
+                      {t("business.offer.version", { n: Number(x.version_no) })} · {t(`enums.proposalStatus.${x.status}`)}
+                    </Link>
+                  ))}
+                </div>
+                <Card>
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <h2 className="font-medium">{t("business.offer.version", { n: Number(v.version_no) })} <StatusBadge kind="proposalStatus" value={String(v.status)} /></h2>
+                      {v.status === "validee"
+                        ? <p className="text-xs text-muted">{t("business.offer.validated", { name: String(v.validator ?? ""), date: d(v.validated_at) })} — {t("business.offer.immutable")}</p>
+                        : <p className="text-xs text-muted">{ccy} · {t("fields.risk_pct")} {num(v.risk_pct, 2)} %{v.validity_days ? ` · ${t("fields.validity_days")} ${v.validity_days}` : ""}</p>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <a href={`/business/opportunities/${id}/export?type=offer&v=${v.id}`} className={btn}>{t("business.offer.export")}</a>
+                      {draft && editable && <>
+                        <EditRecordTrigger kind="proposalVersion" title={t("business.offer.header")} initial={v} className={btn}>{t("business.offer.editHeader")}</EditRecordTrigger>
+                        <CreateRecordButton kind="proposalLine" title={t("business.addLine")} label={t("business.addLine")} size="sm" variant="outline"
+                          context={{ version_id: String(v.id) }} defaults={{ line_no: String(lines.length + 1), purchase_currency: ccy }} />
+                        <ValidateVersionButton versionId={String(v.id)} />
+                      </>}
+                    </div>
+                  </div>
+                </Card>
+                {lines.length > 0 && (
+                  <DataTable rows={lines} rowKey={(l) => String(l.id)} columns={[
+                    { key: "no", header: "#", className: "text-xs text-muted", render: (l) => String(l.line_no) },
+                    { key: "des", header: t("fields.designation"), render: (l) => draft && editable
+                      ? <EditRecordTrigger kind="proposalLine" title={String(l.designation)} initial={l} context={{ version_id: String(v.id) }}>{String(l.designation)}</EditRecordTrigger> : String(l.designation) },
+                    { key: "qty", header: t("fields.quantity"), className: "text-right", render: (l) => num(l.quantity) },
+                    { key: "pa", header: t("fields.unit_purchase"), hideOnMobile: true, className: "whitespace-nowrap text-right",
+                      render: (l) => <>{money(l.unit_purchase, String(l.purchase_currency))}{l.purchase_currency !== ccy ? <span className="block text-xs text-muted">× {Number(l.fx_rate)}</span> : null}</> },
+                    { key: "fc", header: `${t("fields.freight_pct")} / ${t("fields.customs_pct")}`, hideOnMobile: true, className: "text-right", render: (l) => `${num(l.freight_pct, 2)} / ${num(l.customs_pct, 2)} %` },
+                    { key: "landed", header: t("business.offer.landed"), className: "whitespace-nowrap text-right", render: (l) => money(lineCosting(l as never).landedUnit.toString(), ccy) },
+                    { key: "m", header: t("fields.margin_pct"), className: "text-right", render: (l) => `${num(l.margin_pct, 2)} %` },
+                    { key: "price", header: t("business.offer.price"), className: "whitespace-nowrap text-right font-medium", render: (l) => money(lineCosting(l as never).priceUnit.toString(), ccy) },
+                    { key: "del", header: "", render: (l) => draft && editable ? <RowDelete kind="proposalLine" id={String(l.id)} /> : null },
+                  ]} />
+                )}
+                {totals && (
+                  <Card>
+                    <h2 className="mb-2 text-sm font-semibold">{t("business.offer.totals")} ({ccy})</h2>
+                    <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+                      {[
+                        [t("business.offer.linesCost"), money(totals.linesCost.toString(), ccy)], [t("business.offer.linesPrice"), money(totals.linesPrice.toString(), ccy)],
+                        [t("business.offer.fixed"), money(totals.fixed.toString(), ccy)], [t("business.offer.risk"), money(totals.risk.toString(), ccy)],
+                        [t("business.offer.totalCost"), money(totals.totalCost.toString(), ccy)], [t("business.offer.totalPrice"), money(totals.totalPrice.toString(), ccy)],
+                        [t("business.offer.margin"), money(totals.margin.toString(), ccy)],
+                        [t("business.offer.marginRate"), totals.marginRate ? `${num(totals.marginRate.mul(100).toString(), 1)} %` : "—"],
+                      ].map(([k, val]) => <div key={k}><dt className="text-xs text-muted">{k}</dt><dd className="font-medium">{val}</dd></div>)}
+                    </dl>
+                  </Card>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })()}
+    </>
+  );
+}

@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
+import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
   RESERVATION_STATUSES, RISK_STATUSES,
@@ -19,10 +20,15 @@ const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
 const tags = z.array(z.string().trim().min(1).max(60)).max(30).default([]);
 const intRange = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
 const url = z.url().max(500).nullish().or(z.literal("")).transform((v) => v || null);
+const decStr = z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", "."));
+const dec = (min = 0) => decStr.pipe(z.string().regex(/^-?\d+(\.\d+)?$/)).refine((v: string) => Number(v) >= min);
+const optDec = (min = 0) => dec(min).nullish().or(z.literal("")).transform((v) => v || null);
+const pct = decStr.pipe(z.string().regex(/^\d+(\.\d+)?$/)).refine((v: string) => Number(v) <= 100).nullish().transform((v) => v ?? "0");
+const optInt = z.coerce.number().int().min(0).nullish().or(z.literal("")).transform((v) => (v === "" || v === null || v === undefined ? null : v));
 const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v || null);
 
-export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "number" | "select" | "multiselect" | "checkbox" | "tags";
-export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones";
+export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
+export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs";
 
 export interface FieldSpec {
   name: string;
@@ -232,6 +238,174 @@ export const RECORD_DEFS = {
       { name: "project_role", type: "select", options: PROJECT_ROLES, enumKey: "projectRole", required: true, defaultValue: "membre" },
     ],
     revalidate: ["/projects/:project"],
+  },
+  opportunity: {
+    table: "opportunities",
+    capability: "business.edit",
+    schema: z.object({
+      title: req(300), legal_entity_id: reqId, client_org_id: id, country, project_type: z.enum(PROJECT_TYPES),
+      owner_id: id, currency, estimated_amount: optDec(), probability: z.coerce.number().int().min(0).max(100).nullish().or(z.literal("")).transform((v) => (v === "" ? null : v ?? null)),
+      funding: txt(300), source_url: url, deadline: date, next_action: txt(300), next_action_date: date, description: txt(10000),
+      go_decision: z.enum(["go", "nogo"]).nullish().or(z.literal("")).transform((v) => v || null), go_rationale: txt(2000),
+    }),
+    fields: [
+      { name: "title", type: "text", required: true, full: true },
+      { name: "legal_entity_id", type: "select", source: "entities", required: true },
+      { name: "project_type", type: "select", options: PROJECT_TYPES, enumKey: "projectType", required: true, defaultValue: "vente" },
+      { name: "client_org_id", type: "select", source: "organizations", full: true },
+      { name: "country", type: "text", max: 2 }, { name: "currency", type: "text", max: 3, required: true, defaultValue: "EUR" },
+      { name: "estimated_amount", type: "text" }, { name: "probability", type: "number", min: 0, max: 100 },
+      { name: "owner_id", type: "select", source: "users" }, { name: "deadline", type: "date" },
+      { name: "funding", type: "text" }, { name: "source_url", type: "url" },
+      { name: "next_action", type: "text" }, { name: "next_action_date", type: "date" },
+      { name: "go_decision", type: "select", options: ["go", "nogo"], enumKey: "goDecision" }, { name: "go_rationale", type: "text" },
+      { name: "description", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business", "/today"],
+  },
+  tender: {
+    table: "tenders",
+    capability: "business.edit",
+    schema: z.object({
+      title: req(500), reference: txt(200), buyer_org_id: id, country, source_url: url, funding: txt(300),
+      deadline: z.string().nullish().or(z.literal("")).transform((v) => (v ? new Date(v).toISOString() : null)),
+      criteria: txt(10000), eligibility: txt(10000), status: z.enum(TENDER_STATUSES), opportunity_id: id,
+    }),
+    fields: [
+      { name: "title", type: "text", required: true, full: true },
+      { name: "reference", type: "text" }, { name: "status", type: "select", options: TENDER_STATUSES, enumKey: "tenderStatus", required: true, defaultValue: "veille" },
+      { name: "buyer_org_id", type: "select", source: "organizations" }, { name: "country", type: "text", max: 2 },
+      { name: "source_url", type: "url", full: true }, { name: "funding", type: "text" }, { name: "deadline", type: "datetime-local" },
+      { name: "opportunity_id", type: "select", source: "opportunities", full: true },
+      { name: "criteria", type: "textarea", full: true }, { name: "eligibility", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  requirement: {
+    table: "requirements",
+    capability: "business.edit",
+    schema: z.object({ opportunity_id: reqId, lot: req(50), line_no: z.coerce.number().int().min(1), reference: txt(200), designation: req(1000), quantity: dec(0.0001), unit: req(30), specs: txt(5000) }),
+    fields: [
+      { name: "opportunity_id", type: "text", hidden: true, required: true },
+      { name: "lot", type: "text", required: true, defaultValue: "1" }, { name: "line_no", type: "number", required: true, min: 1 },
+      { name: "reference", type: "text" }, { name: "unit", type: "text", required: true, defaultValue: "u" },
+      { name: "designation", type: "text", required: true, full: true }, { name: "quantity", type: "text", required: true, defaultValue: "1" },
+      { name: "specs", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  rfq: {
+    table: "rfqs",
+    capability: "business.edit",
+    schema: z.object({ opportunity_id: reqId, title: req(300), lot: txt(50), due_date: date, conditions: txt(5000), status: z.enum(RFQ_STATUSES) }),
+    fields: [
+      { name: "opportunity_id", type: "text", hidden: true, required: true },
+      { name: "title", type: "text", required: true, full: true }, { name: "lot", type: "text" }, { name: "due_date", type: "date" },
+      { name: "status", type: "select", options: RFQ_STATUSES, enumKey: "rfqStatus", required: true, defaultValue: "brouillon" },
+      { name: "conditions", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  rfqSupplier: {
+    table: "rfq_suppliers",
+    capability: "business.edit",
+    schema: z.object({ rfq_id: reqId, supplier_org_id: reqId, contact_id: id, status: z.enum(RFQ_SUPPLIER_STATUSES), sent_on: date, last_reminder_on: date, notes: txt(2000) }),
+    fields: [
+      { name: "rfq_id", type: "text", hidden: true, required: true },
+      { name: "supplier_org_id", type: "select", source: "suppliers", required: true, full: true },
+      { name: "contact_id", type: "select", source: "contacts", full: true },
+      { name: "status", type: "select", options: RFQ_SUPPLIER_STATUSES, enumKey: "rfqSupplierStatus", required: true, defaultValue: "a_envoyer" },
+      { name: "sent_on", type: "date" }, { name: "last_reminder_on", type: "date" }, { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  supplierQuote: {
+    table: "supplier_quotes",
+    capability: "business.edit",
+    schema: z.object({
+      opportunity_id: reqId, rfq_id: id, supplier_org_id: reqId, quote_ref: txt(200), quote_date: date, validity_date: date, currency,
+      incoterm: z.enum(INCOTERMS).nullish().or(z.literal("")).transform((v) => v || null), payment_terms: txt(500), lead_time_days: optInt,
+      warranty_months: optInt, training_included: z.boolean(), transport_included: z.boolean(), after_sales: txt(1000), conformity_notes: txt(5000),
+      status: z.enum(["brouillon", "valide"]),
+    }),
+    fields: [
+      { name: "opportunity_id", type: "text", hidden: true, required: true },
+      { name: "supplier_org_id", type: "select", source: "suppliers", required: true, full: true },
+      { name: "rfq_id", type: "select", source: "rfqs" }, { name: "quote_ref", type: "text" },
+      { name: "quote_date", type: "date" }, { name: "validity_date", type: "date" },
+      { name: "currency", type: "text", max: 3, required: true, defaultValue: "EUR" },
+      { name: "incoterm", type: "select", options: INCOTERMS, enumKey: "incoterm" },
+      { name: "lead_time_days", type: "number", min: 0 }, { name: "warranty_months", type: "number", min: 0 },
+      { name: "payment_terms", type: "text", full: true }, { name: "after_sales", type: "text", full: true },
+      { name: "training_included", type: "checkbox" }, { name: "transport_included", type: "checkbox" },
+      { name: "status", type: "select", options: ["brouillon", "valide"], enumKey: "quoteStatus", required: true, defaultValue: "brouillon" },
+      { name: "conformity_notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  quoteLine: {
+    table: "quote_lines",
+    capability: "business.edit",
+    schema: z.object({
+      quote_id: reqId, line_no: z.coerce.number().int().min(1), reference: txt(200), designation: req(1000), quantity: dec(0.0001), unit: txt(30),
+      unit_price: dec(0), discount_pct: pct, tax_pct: pct, is_option: z.boolean(), is_accessory: z.boolean(),
+    }),
+    fields: [
+      { name: "quote_id", type: "text", hidden: true, required: true },
+      { name: "line_no", type: "number", required: true, min: 1 }, { name: "reference", type: "text" },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "quantity", type: "text", required: true, defaultValue: "1" }, { name: "unit", type: "text" },
+      { name: "unit_price", type: "text", required: true }, { name: "discount_pct", type: "text", defaultValue: "0" },
+      { name: "tax_pct", type: "text", defaultValue: "0" },
+      { name: "is_option", type: "checkbox" }, { name: "is_accessory", type: "checkbox" },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  proposalLine: {
+    table: "proposal_lines",
+    capability: "business.edit",
+    schema: z.object({
+      version_id: reqId, line_no: z.coerce.number().int().min(1), designation: req(1000), quantity: dec(0.0001), unit: txt(30),
+      unit_purchase: dec(0), purchase_currency: currency, fx_rate: dec(0.0000000001), freight_pct: pct, customs_pct: pct,
+      margin_pct: decStr.pipe(z.string().regex(/^\d+(\.\d+)?$/)).refine((v: string) => Number(v) < 100),
+    }),
+    fields: [
+      { name: "version_id", type: "text", hidden: true, required: true },
+      { name: "line_no", type: "number", required: true, min: 1 }, { name: "unit", type: "text" },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "quantity", type: "text", required: true }, { name: "unit_purchase", type: "text", required: true },
+      { name: "purchase_currency", type: "text", max: 3, required: true }, { name: "fx_rate", type: "text", required: true, defaultValue: "1" },
+      { name: "freight_pct", type: "text", defaultValue: "0" }, { name: "customs_pct", type: "text", defaultValue: "0" },
+      { name: "margin_pct", type: "text", required: true, defaultValue: "0" },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  fxRate: {
+    table: "fx_rates",
+    capability: "projects.view",
+    schema: z.object({ base_currency: currency, quote_currency: currency, rate: dec(0.0000000001), rate_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), source: req(200) })
+      .refine((d) => d.base_currency !== d.quote_currency, { path: ["quote_currency"], message: "=" }),
+    fields: [
+      { name: "base_currency", type: "text", max: 3, required: true, defaultValue: "EUR" }, { name: "quote_currency", type: "text", max: 3, required: true },
+      { name: "rate", type: "text", required: true }, { name: "rate_date", type: "date", required: true },
+      { name: "source", type: "text", required: true, full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
+  proposalVersion: {
+    table: "proposal_versions",
+    capability: "business.edit",
+    schema: z.object({
+      currency, mobilisation_cost: optDec().transform((v) => v ?? "0"), personnel_cost: optDec().transform((v) => v ?? "0"),
+      other_cost: optDec().transform((v) => v ?? "0"), risk_pct: pct, validity_days: optInt, notes: txt(5000),
+    }),
+    fields: [
+      { name: "currency", type: "text", max: 3, required: true }, { name: "validity_days", type: "number", min: 0 },
+      { name: "mobilisation_cost", type: "text", defaultValue: "0" }, { name: "personnel_cost", type: "text", defaultValue: "0" },
+      { name: "other_cost", type: "text", defaultValue: "0" }, { name: "risk_pct", type: "text", defaultValue: "0" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/business"],
   },
 } satisfies Record<string, RecordDef>;
 

@@ -4,7 +4,7 @@ import type { Option, OptionsMap } from "@/components/records/record-form";
 import type { OptionSource } from "@/lib/records/defs";
 
 /** Charge les listes d'options demandées (sous RLS, donc limitées au périmètre visible). */
-export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string } = {}): Promise<OptionsMap> {
+export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string } = {}): Promise<OptionsMap> {
   const out: OptionsMap = {};
   const map = async (rows: Promise<{ value: string; label: string }[]>): Promise<Option[]> => (await rows).map((r) => ({ value: r.value, label: r.label }));
   for (const s of new Set(sources)) {
@@ -29,6 +29,22 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
       case "projects":
         out.projects = await map(tx`SELECT id AS value, code || ' — ' || title AS label FROM projects
           WHERE archived_at IS NULL AND status NOT IN ('cloture_final','annule') ORDER BY code LIMIT 1000`);
+        break;
+      case "suppliers":
+        out.suppliers = await map(tx`SELECT id AS value, name AS label FROM organizations
+          WHERE archived_at IS NULL AND kinds && ARRAY['fournisseur','fabricant'] ORDER BY name LIMIT 1000`);
+        break;
+      case "contacts":
+        out.contacts = await map(tx`SELECT c.id AS value, concat_ws(' ', c.first_name, c.last_name) || coalesce(' — ' || o.name, '') AS label
+          FROM contacts c LEFT JOIN organizations o ON o.id = c.organization_id WHERE c.archived_at IS NULL ORDER BY c.last_name LIMIT 1000`);
+        break;
+      case "opportunities":
+        out.opportunities = await map(tx`SELECT id AS value, title AS label FROM opportunities WHERE archived_at IS NULL ORDER BY updated_at DESC LIMIT 500`);
+        break;
+      case "rfqs":
+        out.rfqs = ctx.opportunityId
+          ? await map(tx`SELECT id AS value, title AS label FROM rfqs WHERE opportunity_id = ${ctx.opportunityId} ORDER BY created_at`)
+          : [];
         break;
       case "milestones":
         out.milestones = ctx.projectId

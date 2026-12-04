@@ -15,6 +15,7 @@ function revalidate(kind: RecordKind, projectId: unknown, recordId?: string) {
   for (const p of RECORD_DEFS[kind].revalidate as string[]) {
     if (p.includes(":project")) { if (typeof projectId === "string") revalidatePath(p.replace(":project", projectId)); }
     else if (p.includes(":id")) { if (recordId) revalidatePath(p.replace(":id", recordId)); }
+    else if (p.startsWith("layout:")) revalidatePath(p.slice(7), "layout");
     else revalidatePath(p);
   }
 }

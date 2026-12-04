@@ -24,6 +24,7 @@ export const NAV: NavItem[] = [
 export interface NewItem { labelKey: string; href: string; capability: Capability }
 export const NEW_ITEMS: NewItem[] = [
   { labelKey: "projects.new", href: "/projects?new=1", capability: "projects.create" },
+  { labelKey: "business.newOpportunity", href: "/business?new=1", capability: "business.edit" },
   { labelKey: "projects.newAction", href: "/today?newAction=1", capability: "projects.view" },
   { labelKey: "resources.newOrganization", href: "/resources?tab=organizations&new=1", capability: "resources.edit" },
   { labelKey: "resources.newContact", href: "/resources?tab=contacts&new=1", capability: "resources.edit" },

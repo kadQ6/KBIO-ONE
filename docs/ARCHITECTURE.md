@@ -13,7 +13,10 @@ src/components/       ui/ (primitives), shell/
 src/lib/db/           pool + withUser / withSystem
 src/lib/auth/         crypto, sessions, permissions, gardes
 src/lib/actions/      Server Actions (validation Zod + capacité + RLS)
-src/lib/validation/   schémas Zod partagés
+src/lib/domain/       règles métier pures et testées (money, comparison, costing, quote-import, business, projects)
+src/lib/queries/      chargeurs partagés sous RLS (options, recherche, comparatif)
+src/lib/storage.ts    stockage privé des originaux (adaptateur local, clé tenant/sha256)
+src/lib/spreadsheet.ts lecture XLSX/CSV, génération XLSX
 tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 ```
 
@@ -30,6 +33,12 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 10. **Périmètre projet (RLS)** : lecteurs globaux = admin/direction/finance/lecture (dans leurs entités) ; autres rôles = responsable ou membre. Écriture : `project_write_ok` (non observateur) ; gestion (fiche, statut, équipe, levée de réserve) : `project_manage_ok`.
 11. **Insertions** : l'id est généré côté serveur (`randomUUID`) ; pas de `RETURNING` dépendant de la policy SELECT.
 12. **Recherche** : colonnes `search tsvector` générées (`app.norm` = lower+unaccent), requêtes préfixées via `toPrefixQuery` ; chaque sous-requête reste sous RLS.
+
+13. **Montants & devises** : `decimal.js` partout ; jamais d'addition entre devises sans taux daté (`findRate`, direct ou inverse, dernier taux ≤ date) ; sinon « taux manquant » affiché, pas de total. Valeurs NUMERIC envoyées au driver en `string` (postgres.js n'a pas de sérialiseur numeric).
+14. **Fichiers importés** : extension + signature binaire vérifiées, 20 Mo max, dédoublonnage SHA-256 par tenant, original conservé et téléchargeable via `/documents/[id]` (RLS). Un même document n'est importé qu'une fois par opportunité (index unique).
+15. **Import de devis** : deux étapes (aperçu avec mapping corrigeable → création) ; chaque ligne garde sa provenance (fichier, feuille, ligne) et un indice de confiance. PDF : original conservé, extraction au lot 6.
+16. **Comparateur** : rapprochement par référence (validé) puis suggestions par similarité (à valider par un humain) ; seuls les rapprochements validés entrent dans les totaux et le meilleur prix. Brouillon de négociation = texte à copier, jamais envoyé.
+17. **Offres** : versions numérotées ; une version validée est immuable (triggers) ; totaux recalculés côté serveur à la validation. Conversion opportunité → projet par `app.convert_opportunity` (verrou `FOR UPDATE`, idempotente, statut gelé ensuite).
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).

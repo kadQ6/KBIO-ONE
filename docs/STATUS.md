@@ -7,8 +7,9 @@ _Dernière mise à jour : 2026-12-04_
 |---|---|---|
 | 0 Fondations | ✅ terminé | Stack, migrations, RLS, auth, shell, CI, seed, tests |
 | 1 Référentiels / projets / Aujourd'hui | ✅ terminé | Voir détail ci-dessous ; restes listés |
-| 2 Business | ⏳ prochain | |
-| 3–7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
+| 2 Business | ✅ terminé | Recette 1 couverte en E2E ; restes listés |
+| 3 Finances | ⏳ prochain | |
+| 4–7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
 
 ## Lot 0 — livré
 - Migration `0001_foundation` : tenants, users, memberships (+ restriction par entité), legal_entities, sessions, invitations, login_attempts, audit_events append-only, fonctions RLS (`app.tenant_ok`, `app.entity_ok`, `app.has_role`), triggers standards.
@@ -22,6 +23,22 @@ _Dernière mise à jour : 2026-12-04_
 - Formulaires déclaratifs réutilisables (`src/lib/records/defs.ts` + `RecordForm` + panneau latéral) ; une seule Server Action générique (capacité → Zod → RLS → verrou optimiste).
 - Écrans : Ressources (organisations/contacts/sites + emplacements), Projets (liste filtrée/paginée, filtres persistants), fiche projet à onglets (Synthèse, Journal avec saisie rapide et « créer une action », Planning, Actions, Risques & réserves, Équipe ; onglets des lots futurs explicites et masquables selon le modèle), Aujourd'hui (actions priorisées avec motif, faire/reporter/modifier ; projets à surveiller ; jalons 14 j ; réserves bloquantes ; risques critiques ; finance/agenda signalés « non disponible » et non à zéro), Recherche globale.
 - Modèles de projet (onglets masqués + jalons types) dans `src/lib/domain/projects.ts`.
+
+## Lot 2 — livré
+- Migration `0003_business` : documents (SHA-256), fx_rates, opportunities (+ historique d'étapes), tenders (dédoublonnage URL/référence), requirements, rfqs + rfq_suppliers (relances), supplier_quotes + quote_lines (provenance, confiance), comparison_matches, proposals / proposal_versions / proposal_lines (immuables une fois validées). Workflow contrôlé en base : transitions, Go requis avant consultation, motif pour perdu/abandonné, offre validée requise pour « offre envoyée » / « gagnée », gel après conversion. RLS par entité + rôle business.
+- Écrans : Business (pipeline par étape, montants ouverts par devise sans mélange, filtres ; appels d'offres ; taux de change), fiche opportunité (Synthèse + historique + conversion ; Besoins ; Consultation avec fournisseurs, envoi/relance/réponse ; Devis avec import XLSX/CSV en 2 étapes et saisie manuelle ; Comparatif matriciel avec meilleur prix, absents, doublons, options, conditions, taux utilisé ou manquant, validation/rejet/affectation manuelle des rapprochements, export Excel, brouillon de négociation à copier ; Offre versionnée avec chiffrage rendu/marge/coûts fixes/risque, validation, export Excel).
+- « + Nouveau » → Nouvelle opportunité.
+
+## Tests exécutés (2026-12-04, lot 2)
+- `npm test` : 82/82 ✅ (unit 46 : montants/taux, import (détection colonnes, sous-totaux, PU déduit, nombres ambigus), comparateur, chiffrage, workflow ; db 36 : workflow et règles d'étape, immutabilité des offres, conversion idempotente y compris concurrente, isolation, dédoublonnage AO).
+- `npm run test:e2e` : 8/8 ✅ dont recette 1 (organisations → taux USD→EUR → opportunité → 2 besoins → 2 devis CSV importés (EUR, USD) → rapprochement → comparatif + export → offre depuis meilleurs prix → validation → workflow jusqu'à gagnée → projet créé une seule fois), lecteur sans édition, technicien sans accès.
+- lint ✅ · typecheck ✅ · build ✅.
+
+## Restes connus lot 2 (non bloquants)
+- Extraction automatique des devis PDF : lot 6 (IA) ; aujourd'hui original conservé + saisie manuelle.
+- Création d'une opportunité directement depuis un appel d'offres : liaison manuelle (champ « Opportunité » de l'AO).
+- Envoi des consultations / brouillons de négociation par e-mail : lot 5 (connecteur mail à choisir).
+- Échéances business dans « Aujourd'hui » : à intégrer au lot 7 (les prochaines actions sont visibles dans la liste Business).
 
 ## Tests exécutés (2026-12-04, lot 1)
 - `npm test` : 48/48 ✅ (unit 22 : permissions, crypto, schémas, transitions, priorisation, recherche ; db 26 : isolation tenant/projet/entité, rôles, réserves, numérotation, audit).
@@ -46,6 +63,7 @@ _Dernière mise à jour : 2026-12-04_
 
 ## Blocages
 - Vercel / base PostgreSQL de staging : accès non fournis.
+- Stockage des originaux en production : adaptateur local seulement (Vercel = système de fichiers éphémère) ; choisir un stockage objet (S3, R2, Supabase Storage…) avant mise en ligne.
 
 ## Prochaine tâche
-Lot 2 : Business — opportunités (workflow Go/No-Go historisé), appels d'offres, consultations fournisseurs (lots, lignes, demandes de prix), import devis XLSX/PDF avec provenance, comparateur, chiffrage, offres versionnées, conversion idempotente en projet.
+Lot 3 : Finances — budget projet (depuis l'offre validée), engagements/commandes, factures fournisseurs et clients, échéancier, marge réelle vs prévue, multi-devises avec taux datés.
