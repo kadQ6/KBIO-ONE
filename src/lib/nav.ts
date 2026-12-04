@@ -1,0 +1,28 @@
+import type { Capability } from "@/lib/auth/permissions";
+
+export interface NavItem {
+  key: "today" | "business" | "projects" | "biomedical" | "finance" | "resources" | "inbox" | "field" | "settings";
+  href: string;
+  icon: string;
+  capability?: Capability;
+  group: "main" | "secondary";
+}
+
+export const NAV: NavItem[] = [
+  { key: "today", href: "/today", icon: "sun", group: "main" },
+  { key: "business", href: "/business", icon: "briefcase", capability: "business.view", group: "main" },
+  { key: "projects", href: "/projects", icon: "folder", capability: "projects.view", group: "main" },
+  { key: "biomedical", href: "/biomedical", icon: "stethoscope", capability: "biomedical.view", group: "main" },
+  { key: "finance", href: "/finance", icon: "wallet", capability: "finance.view", group: "main" },
+  { key: "resources", href: "/resources", icon: "users", capability: "resources.view", group: "main" },
+  { key: "inbox", href: "/inbox", icon: "inbox", capability: "inbox.use", group: "secondary" },
+  { key: "field", href: "/field", icon: "wrench", capability: "field.use", group: "secondary" },
+  { key: "settings", href: "/settings", icon: "settings", capability: "settings.manage", group: "secondary" },
+];
+
+/** Entrées du menu « + Nouveau ». N'y ajouter qu'un parcours réellement implémenté. */
+export interface NewItem { labelKey: string; href: string; capability: Capability }
+export const NEW_ITEMS: NewItem[] = [
+  { labelKey: "settings.entity.new", href: "/settings/entities?new=1", capability: "entities.manage" },
+  { labelKey: "settings.member.invite", href: "/settings/members?invite=1", capability: "members.manage" },
+];

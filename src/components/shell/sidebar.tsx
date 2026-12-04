@@ -1,0 +1,75 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { cn } from "@/lib/utils";
+import type { NavItem } from "@/lib/nav";
+import { ICONS } from "./icons";
+
+const KEY = "kbio.sidebar.collapsed";
+
+export function Sidebar({ items }: { items: NavItem[] }) {
+  const t = useTranslations("nav");
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- préférence locale lue après hydratation
+      setCollapsed(localStorage.getItem(KEY) === "1");
+    } catch { /* stockage indisponible */ }
+  }, []);
+  const toggle = () => {
+    setCollapsed((c) => {
+      try { localStorage.setItem(KEY, c ? "0" : "1"); } catch { /* ignore */ }
+      return !c;
+    });
+  };
+
+  const render = (group: NavItem["group"]) =>
+    items.filter((i) => i.group === group).map((item) => {
+      const Icon = ICONS[item.icon]!;
+      const active = pathname === item.href || pathname.startsWith(item.href + "/");
+      return (
+        <li key={item.key}>
+          <Link
+            href={item.href}
+            aria-current={active ? "page" : undefined}
+            title={collapsed ? t(item.key) : undefined}
+            className={cn(
+              "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+              active ? "bg-sidebar-active font-medium text-white" : "hover:bg-sidebar-active/60",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden />
+            <span className={cn(collapsed && "sr-only")}>{t(item.key)}</span>
+          </Link>
+        </li>
+      );
+    });
+
+  return (
+    <aside className={cn("hidden shrink-0 flex-col bg-sidebar text-sidebar-fg md:flex", collapsed ? "w-16" : "w-60")}>
+      <div className={cn("flex h-14 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.svg" alt="" className="h-7 w-7" />
+        {!collapsed && <span className="font-semibold tracking-tight text-white">K&apos;BIO ONE</span>}
+      </div>
+      <nav aria-label={t("mainNav")} className="flex flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
+        <ul className="space-y-1">{render("main")}</ul>
+        <ul className="space-y-1 border-t border-white/10 pt-3">{render("secondary")}</ul>
+      </nav>
+      <button
+        type="button"
+        onClick={toggle}
+        className="flex h-10 items-center justify-center border-t border-white/10 hover:bg-sidebar-active/60"
+        aria-label={collapsed ? t("expand") : t("collapse")}
+      >
+        {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+      </button>
+    </aside>
+  );
+}

@@ -1,0 +1,35 @@
+import { z } from "zod";
+import { ForbiddenError } from "@/lib/auth/session";
+
+export type ActionState = { ok?: boolean; error?: string; fieldErrors?: Record<string, string>; data?: Record<string, string> } | undefined;
+
+export function zodFieldErrors(err: z.ZodError): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const issue of err.issues) {
+    const k = issue.path.join(".");
+    if (k && !out[k]) out[k] = issue.message;
+  }
+  return out;
+}
+
+/** Traduit les erreurs techniques en clés i18n sans divulguer de détails internes. */
+export function mapError(e: unknown): ActionState {
+  if (e instanceof ForbiddenError) return { error: "errors.forbidden" };
+  const code = (e as { code?: string })?.code;
+  const msg = (e as { message?: string })?.message ?? "";
+  if (code === "23505") return { error: "errors.duplicate" };
+  if (code === "42501" || /row-level security/.test(msg)) return { error: "errors.forbidden" };
+  if (code === "40001" || msg.includes("VERSION_CONFLICT")) return { error: "errors.conflict" };
+  if (code === "23514" || code === "22P02" || code === "23503") return { error: "errors.validation" };
+  console.error("[action]", e);
+  return { error: "errors.generic" };
+}
+
+/** Champs vides → null ; utile pour FormData. */
+export function formToObject(form: FormData): Record<string, string | null> {
+  const o: Record<string, string | null> = {};
+  for (const [k, v] of form.entries()) {
+    if (typeof v === "string") o[k] = v.trim() === "" ? null : v.trim();
+  }
+  return o;
+}

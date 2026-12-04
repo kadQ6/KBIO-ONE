@@ -1,0 +1,19 @@
+import { requirePage } from "@/lib/auth/guards";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { MembersClient, type InvitationRow, type MemberRow } from "./members-client";
+
+export const metadata = { title: "Membres" };
+
+export default async function MembersPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
+  const me = await requirePage("members.manage");
+  const sp = await searchParams;
+  const { members, invitations } = await dbAsCurrentUser(async (tx) => ({
+    members: await tx<MemberRow[]>`
+      SELECT m.id, m.role, m.is_active, u.full_name, u.email, u.id AS user_id
+      FROM memberships m JOIN users u ON u.id = m.user_id ORDER BY u.full_name`,
+    invitations: await tx<InvitationRow[]>`
+      SELECT id, email, role, expires_at::text FROM invitations
+      WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`,
+  }));
+  return <MembersClient members={members} invitations={invitations} meId={me.userId} openInvite={sp.invite === "1"} />;
+}

@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Palette : bleu nuit (primaire) / pétrole (accent). Couleurs vives réservées aux statuts. */
+:root {
+  --bg: #f6f8fa;
+  --surface: #ffffff;
+  --surface-2: #eef2f6;
+  --border: #d8dee6;
+  --text: #0f1b2d;
+  --text-muted: #5b6878;
+  --primary: #12284a;
+  --primary-fg: #ffffff;
+  --accent: #0b6e74;
+  --accent-fg: #ffffff;
+  --focus: #0b6e74;
+  --ok: #1d7a46;
+  --warn: #a15c00;
+  --danger: #b42318;
+  --info: #1f5fa8;
+  --sidebar: #0f2240;
+  --sidebar-fg: #d6e0ee;
+  --sidebar-active: #1a3a66;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b1320; --surface: #111c2d; --surface-2: #17243a; --border: #243552; --text: #e6edf6; --text-muted: #9aa8bb;
+    --primary: #8fb3e8; --primary-fg: #0b1320; --accent: #3fb5ba; --accent-fg: #06201f; --focus: #3fb5ba;
+    --ok: #4cc085; --warn: #e3a341; --danger: #f07167; --info: #6ea8ec; --sidebar: #08101c; --sidebar-fg: #c3cfdf; --sidebar-active: #17243a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b1320; --surface: #111c2d; --surface-2: #17243a; --border: #243552; --text: #e6edf6; --text-muted: #9aa8bb;
+  --primary: #8fb3e8; --primary-fg: #0b1320; --accent: #3fb5ba; --accent-fg: #06201f; --focus: #3fb5ba;
+  --ok: #4cc085; --warn: #e3a341; --danger: #f07167; --info: #6ea8ec; --sidebar: #08101c; --sidebar-fg: #c3cfdf; --sidebar-active: #17243a;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-info: var(--info);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-active: var(--sidebar-active);
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html { color-scheme: light dark; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

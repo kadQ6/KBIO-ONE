@@ -1,0 +1,48 @@
+{
+  "app": { "name": "K'BIO ONE", "tagline": "Biomedical & hospital operations" },
+  "nav": {
+    "today": "Today", "business": "Business", "projects": "Projects", "biomedical": "Biomedical",
+    "finance": "Finance", "resources": "Resources", "inbox": "Inbox", "field": "Field", "settings": "Settings",
+    "collapse": "Collapse menu", "expand": "Expand menu", "more": "More", "mainNav": "Main navigation"
+  },
+  "shell": {
+    "search": "Search…", "searchLabel": "Global search", "new": "New", "logout": "Sign out",
+    "tenant": "Workspace", "switchTenant": "Switch workspace", "language": "Language", "theme": "Theme",
+    "themeLight": "Light", "themeDark": "Dark", "themeSystem": "System", "offline": "Offline — changes are not saved",
+    "account": "My account", "skipToContent": "Skip to content"
+  },
+  "roles": { "admin": "Administrator", "direction": "Management", "chef_projet": "Project manager", "technicien": "Technician", "finance": "Finance", "lecture": "Read only" },
+  "auth": {
+    "loginTitle": "Sign in", "email": "Email address", "password": "Password", "submit": "Sign in",
+    "invalid": "Invalid credentials.", "locked": "Too many attempts. Try again in 15 minutes.",
+    "inviteTitle": "Join {tenant}", "inviteIntro": "You are invited as {role} ({email}).",
+    "inviteExistingUser": "An account already exists for this address: enter your current password.",
+    "fullName": "Full name", "choosePassword": "Choose a password (min. 12 characters, letters and digits)",
+    "accept": "Accept invitation", "inviteInvalid": "This invitation is invalid, expired or already used."
+  },
+  "errors": {
+    "generic": "Something went wrong. Please retry.", "forbidden": "You do not have access to this resource.",
+    "notFound": "Page not found.", "validation": "Some fields are invalid.", "conflict": "This record was changed in the meantime. Reload the page.",
+    "duplicate": "A record with this value already exists.",
+    "password": { "tooShort": "Password too short (min. 12 characters).", "tooLong": "Password too long.", "weak": "Password must contain letters and digits." },
+    "invitation": { "invalid": "Invalid or expired invitation.", "wrongPassword": "Wrong password for this existing account." },
+    "retry": "Retry", "backHome": "Back to home"
+  },
+  "common": {
+    "save": "Save", "cancel": "Cancel", "create": "Create", "edit": "Edit", "archive": "Archive", "restore": "Restore",
+    "close": "Close", "loading": "Loading…", "saved": "Saved.", "actions": "Actions", "none": "—", "yes": "Yes", "no": "No",
+    "noData": "No data", "archived": "Archived", "showArchived": "Show archived", "previous": "Previous", "next": "Next",
+    "page": "Page {page}", "filter": "Filter", "all": "All"
+  },
+  "pending": {
+    "title": "{module} module", "body": "This module is scheduled for batch {lot} of the roadmap. No data is shown until it is backed by real persistence.",
+    "status": "See progress in docs/STATUS.md"
+  },
+  "settings": {
+    "title": "Settings", "entities": "Legal entities", "members": "Members", "audit": "Audit log", "tenant": "Workspace",
+    "entity": { "code": "Code", "name": "Legal name", "country": "Country (ISO)", "currency": "Currency (ISO 4217)", "registration": "Registration no.", "taxId": "Tax ID", "address": "Address", "new": "New entity", "empty": "No legal entity yet. Create the first one to attach projects and finance." },
+    "member": { "name": "Name", "email": "Email", "role": "Role", "status": "Status", "active": "Active", "inactive": "Disabled", "invite": "Invite a member", "inviteSent": "Invitation created. Share this link (valid 7 days):", "inviteNoEmail": "Automatic email sending will come with connectors (batch 5).", "pending": "Pending invitations", "revoke": "Revoke", "deactivate": "Disable", "activate": "Enable", "selfChange": "You cannot change your own role." },
+    "auditCols": { "date": "Date", "actor": "Actor", "object": "Object", "operation": "Operation", "changes": "Changes" },
+    "auditEmpty": "No events."
+  }
+}

@@ -1,0 +1,32 @@
+/** Matrice de permissions applicative. La RLS reste la barrière finale côté base. */
+export const ROLES = ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"] as const;
+export type Role = (typeof ROLES)[number];
+
+export const CAPABILITIES = {
+  "settings.manage": ["admin"],
+  "members.manage": ["admin"],
+  "entities.manage": ["admin", "direction"],
+  "audit.view": ["admin", "direction"],
+  "business.view": ["admin", "direction", "chef_projet", "lecture"],
+  "business.edit": ["admin", "direction", "chef_projet"],
+  "projects.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
+  "projects.create": ["admin", "direction", "chef_projet"],
+  "biomedical.view": ["admin", "direction", "chef_projet", "technicien", "lecture"],
+  "field.use": ["admin", "chef_projet", "technicien"],
+  "finance.view": ["admin", "direction", "finance"],
+  "finance.edit": ["admin", "finance"],
+  "resources.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
+  "resources.edit": ["admin", "direction", "chef_projet"],
+  "inbox.use": ["admin", "direction", "chef_projet", "finance"],
+} as const satisfies Record<string, readonly Role[]>;
+
+export type Capability = keyof typeof CAPABILITIES;
+
+export function can(role: Role | null | undefined, capability: Capability): boolean {
+  if (!role) return false;
+  return (CAPABILITIES[capability] as readonly Role[]).includes(role);
+}
+
+export function isRole(v: unknown): v is Role {
+  return typeof v === "string" && (ROLES as readonly string[]).includes(v);
+}

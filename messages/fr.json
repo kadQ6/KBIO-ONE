@@ -1,0 +1,48 @@
+{
+  "app": { "name": "K'BIO ONE", "tagline": "Pilotage biomédical et hospitalier" },
+  "nav": {
+    "today": "Aujourd'hui", "business": "Business", "projects": "Projets", "biomedical": "Biomédical",
+    "finance": "Finances", "resources": "Ressources", "inbox": "Inbox", "field": "Terrain", "settings": "Paramètres",
+    "collapse": "Replier le menu", "expand": "Déplier le menu", "more": "Plus", "mainNav": "Navigation principale"
+  },
+  "shell": {
+    "search": "Rechercher…", "searchLabel": "Recherche globale", "new": "Nouveau", "logout": "Se déconnecter",
+    "tenant": "Espace", "switchTenant": "Changer d'espace", "language": "Langue", "theme": "Thème",
+    "themeLight": "Clair", "themeDark": "Sombre", "themeSystem": "Système", "offline": "Hors ligne — les modifications ne sont pas enregistrées",
+    "account": "Mon compte", "skipToContent": "Aller au contenu"
+  },
+  "roles": { "admin": "Administrateur", "direction": "Direction", "chef_projet": "Chef de projet", "technicien": "Technicien", "finance": "Finance", "lecture": "Lecture seule" },
+  "auth": {
+    "loginTitle": "Connexion", "email": "Adresse e-mail", "password": "Mot de passe", "submit": "Se connecter",
+    "invalid": "Identifiants invalides.", "locked": "Trop de tentatives. Réessayez dans 15 minutes.",
+    "inviteTitle": "Rejoindre {tenant}", "inviteIntro": "Vous êtes invité(e) en tant que {role} ({email}).",
+    "inviteExistingUser": "Un compte existe déjà pour cette adresse : saisissez votre mot de passe actuel.",
+    "fullName": "Nom complet", "choosePassword": "Choisissez un mot de passe (12 caractères min., lettres et chiffres)",
+    "accept": "Accepter l'invitation", "inviteInvalid": "Cette invitation est invalide, expirée ou déjà utilisée."
+  },
+  "errors": {
+    "generic": "Une erreur est survenue. Réessayez.", "forbidden": "Vous n'avez pas accès à cette ressource.",
+    "notFound": "Page introuvable.", "validation": "Certains champs sont invalides.", "conflict": "Cet enregistrement a été modifié entre-temps. Rechargez la page.",
+    "duplicate": "Un enregistrement avec cette valeur existe déjà.",
+    "password": { "tooShort": "Mot de passe trop court (12 caractères min.).", "tooLong": "Mot de passe trop long.", "weak": "Le mot de passe doit contenir lettres et chiffres." },
+    "invitation": { "invalid": "Invitation invalide ou expirée.", "wrongPassword": "Mot de passe incorrect pour ce compte existant." },
+    "retry": "Réessayer", "backHome": "Retour à l'accueil"
+  },
+  "common": {
+    "save": "Enregistrer", "cancel": "Annuler", "create": "Créer", "edit": "Modifier", "archive": "Archiver", "restore": "Restaurer",
+    "close": "Fermer", "loading": "Chargement…", "saved": "Enregistré.", "actions": "Actions", "none": "—", "yes": "Oui", "no": "Non",
+    "noData": "Aucune donnée", "archived": "Archivé", "showArchived": "Afficher les archivés", "previous": "Précédent", "next": "Suivant",
+    "page": "Page {page}", "filter": "Filtrer", "all": "Tous"
+  },
+  "pending": {
+    "title": "Module {module}", "body": "Ce module est prévu au lot {lot} de la feuille de route. Aucune donnée n'est affichée tant qu'il n'est pas relié à une persistance réelle.",
+    "status": "Voir l'état d'avancement dans docs/STATUS.md"
+  },
+  "settings": {
+    "title": "Paramètres", "entities": "Entités juridiques", "members": "Membres", "audit": "Journal d'audit", "tenant": "Espace",
+    "entity": { "code": "Code", "name": "Raison sociale", "country": "Pays (ISO)", "currency": "Devise (ISO 4217)", "registration": "N° d'immatriculation", "taxId": "N° fiscal", "address": "Adresse", "new": "Nouvelle entité", "empty": "Aucune entité juridique. Créez la première pour rattacher projets et finances." },
+    "member": { "name": "Nom", "email": "E-mail", "role": "Rôle", "status": "Statut", "active": "Actif", "inactive": "Désactivé", "invite": "Inviter un membre", "inviteSent": "Invitation créée. Transmettez ce lien (valable 7 jours) :", "inviteNoEmail": "L'envoi automatique d'e-mails sera disponible avec les connecteurs (lot 5).", "pending": "Invitations en attente", "revoke": "Révoquer", "deactivate": "Désactiver", "activate": "Réactiver", "selfChange": "Vous ne pouvez pas modifier votre propre rôle." },
+    "auditCols": { "date": "Date", "actor": "Acteur", "object": "Objet", "operation": "Opération", "changes": "Modifications" },
+    "auditEmpty": "Aucun événement."
+  }
+}
