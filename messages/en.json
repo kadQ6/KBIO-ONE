@@ -289,7 +289,32 @@
     "personnel_cost": "Personnel",
     "other_cost": "Other costs",
     "risk_pct": "Risk provision %",
-    "validity_days": "Validity (days)"
+    "validity_days": "Validity (days)",
+    "signed_on": "Signed on",
+    "amount_ht": "Amount excl. VAT",
+    "category": "Category",
+    "label": "Label",
+    "amount": "Amount",
+    "month": "Month",
+    "ordered_on": "Ordered on",
+    "budget_category": "Budget item",
+    "received_on": "Received on",
+    "org_id": "Counterparty",
+    "po_id": "Purchase order",
+    "number": "Number",
+    "issue_date": "Invoice date",
+    "tax_amount": "VAT",
+    "employee_id": "Employee",
+    "spent_on": "Expense date",
+    "amount_ttc": "Amount incl. VAT",
+    "bank": "Bank",
+    "account_ref": "Account (masked ref.)",
+    "opening_balance": "Opening balance",
+    "opening_date": "Opening date",
+    "direction": "Direction",
+    "paid_on": "Paid on",
+    "method": "Method",
+    "bank_account_id": "Bank account"
   },
   "enums": {
     "orgKind": {
@@ -445,6 +470,67 @@
     "proposalStatus": {
       "brouillon": "Draft",
       "validee": "Validated"
+    },
+    "contractKind": {
+      "contrat": "Contract",
+      "avenant": "Amendment"
+    },
+    "budgetCategory": {
+      "equipement": "Equipment",
+      "transport": "Transport",
+      "douane": "Customs",
+      "installation": "Installation",
+      "personnel": "Staff",
+      "sous_traitance": "Subcontracting",
+      "mobilisation": "Mobilisation",
+      "risque": "Risk provision",
+      "autre": "Other"
+    },
+    "poStatus": {
+      "demande": "Request",
+      "approuvee": "Approved",
+      "envoyee": "Sent",
+      "recue_partielle": "Partly received",
+      "recue": "Received",
+      "annulee": "Cancelled"
+    },
+    "invoiceStatus": {
+      "brouillon": "Draft",
+      "validee": "Validated",
+      "annulee": "Cancelled"
+    },
+    "invoiceKind": {
+      "facture": "Invoice",
+      "avoir": "Credit note"
+    },
+    "expenseStatus": {
+      "soumise": "Submitted",
+      "approuvee": "Approved",
+      "remboursee": "Reimbursed",
+      "rejetee": "Rejected"
+    },
+    "expenseCategory": {
+      "transport": "Transport",
+      "hebergement": "Accommodation",
+      "repas": "Meals",
+      "materiel": "Equipment",
+      "autre": "Other"
+    },
+    "paymentDirection": {
+      "encaissement": "Receipt",
+      "decaissement": "Disbursement"
+    },
+    "paymentMethod": {
+      "virement": "Transfer",
+      "cheque": "Cheque",
+      "especes": "Cash",
+      "carte": "Card",
+      "compensation": "Offset",
+      "autre": "Other"
+    },
+    "budgetStatus": {
+      "brouillon": "Draft",
+      "valide": "Validated"
     }
   },
   "resources": {
@@ -518,7 +604,10 @@
     "manager": "Project manager",
     "dates": "Period",
     "transitionReason": "Reason for change",
-    "noTransition": "Final status: no transition available."
+    "noTransition": "Final status: no transition available.",
+    "purchasesTab": {
+      "readOnly": "Read only."
+    }
   },
   "today": {
     "title": "Today",
@@ -705,5 +794,166 @@
       "empty": "No rate entered. Amounts in different currencies will not be summed until a dated rate exists."
     },
     "downloadOriginal": "Download original"
+  },
+  "finance": {
+    "title": "Finance",
+    "missingRate": "Missing exchange rate for this currency and date: add a dated rate (Business → Exchange rates).",
+    "views": {
+      "synthese": "Overview",
+      "creances": "Receivables",
+      "fournisseurs": "Suppliers",
+      "paiements": "Payments",
+      "banque": "Bank",
+      "clotures": "Period close"
+    },
+    "kpi": {
+      "contracted": "Contracted (excl. VAT)",
+      "invoiced": "Invoiced (excl. VAT)",
+      "remainingToInvoice": "Left to invoice",
+      "collected": "Collected",
+      "receivableOpen": "Receivables",
+      "receivableDue": "Overdue receivables",
+      "budget": "Budget (cost)",
+      "committed": "Committed",
+      "remainingToCommit": "Left to commit",
+      "incurred": "Cost incurred",
+      "disbursed": "Disbursed",
+      "payableOpen": "Left to pay",
+      "treasury": "Project net cash",
+      "estimatedFinalCost": "Estimated final cost",
+      "margin": "Estimated final margin",
+      "marginRate": "Margin rate",
+      "overBudget": "Committed above budget",
+      "noBudget": "No validated budget",
+      "noContract": "No contract: margin cannot be computed"
+    },
+    "definitions": "Costs, budget and margin excl. VAT; cash, receivables and payables incl. VAT. Amounts converted to project currency with the rate stored on each document. An invoiced order counts once; a payment never adds cost.",
+    "byCurrency": "Per currency (never summed across currencies)",
+    "contracts": "Contracts and amendments",
+    "newContract": "New contract / amendment",
+    "contractsEmpty": "No contract.",
+    "budget": {
+      "title": "Budget",
+      "revision": "Revision {n}",
+      "empty": "No budget.",
+      "fromOffer": "Initialise from validated offer",
+      "copy": "New revision (copy)",
+      "create": "Empty budget",
+      "validate": "Validate revision",
+      "reason": "Revision reason",
+      "addLine": "Add line",
+      "total": "Total",
+      "noOffer": "No validated offer linked to this project.",
+      "emptyOrLocked": "Revision empty or already validated.",
+      "monthly": "Monthly budget",
+      "planned": "Planned",
+      "committed": "Committed",
+      "actual": "Actual",
+      "variance": "Variance",
+      "monthlyEmpty": "No monthly data (date budget lines, orders and invoices)."
+    },
+    "invoices": {
+      "client": "Customer invoices",
+      "supplier": "Supplier invoices",
+      "newClient": "New customer invoice",
+      "newSupplier": "New supplier invoice",
+      "credit": "Credit note",
+      "empty": "No invoice.",
+      "validate": "Validate",
+      "cancel": "Cancel",
+      "open": "Open balance",
+      "overdue": "Overdue",
+      "outsidePo": "No PO",
+      "pay": "Record payment",
+      "allocate": "Allocate a payment",
+      "priceAlert": "Invoiced > ordered",
+      "dunning": "Reminder draft",
+      "original": "Original"
+    },
+    "expenses": {
+      "title": "Expense claims",
+      "new": "New expense claim",
+      "empty": "No expense claim.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "reimburse": "Mark reimbursed"
+    },
+    "payments": {
+      "title": "Payments",
+      "new": "New payment / advance",
+      "empty": "No payment.",
+      "unallocated": "Unallocated",
+      "allocated": "Allocated",
+      "amount": "Amount",
+      "date": "Date",
+      "save": "Save payment"
+    },
+    "po": {
+      "title": "Purchase orders",
+      "new": "New purchase request",
+      "empty": "No purchase order.",
+      "approve": "Approve",
+      "send": "Mark sent",
+      "cancel": "Cancel",
+      "backToRequest": "Back to request",
+      "addLine": "Add line",
+      "receive": "Receive",
+      "received": "Received",
+      "ordered": "Ordered",
+      "invoiced": "Invoiced",
+      "total": "Total excl. VAT",
+      "receipts": "Receipts"
+    },
+    "bank": {
+      "accounts": "Bank accounts",
+      "newAccount": "New account",
+      "accountsEmpty": "No bank account.",
+      "balance": "Bank balance",
+      "balanceHint": "Opening balance + imported transactions (distinct from project cash).",
+      "import": "Import statement (CSV/XLSX)",
+      "imported": "{inserted} line(s) imported, {duplicates} duplicate(s) skipped, {errors} unreadable line(s).",
+      "noLines": "No readable line: expected columns Date, Label, Amount (or Debit/Credit).",
+      "transactions": "Transactions",
+      "toReconcile": "To reconcile",
+      "suggestion": "Suggestion",
+      "reconcile": "Reconcile",
+      "unreconcile": "Undo",
+      "reconciled": "Reconciled",
+      "noSuggestion": "No suggestion"
+    },
+    "close": {
+      "title": "Monthly close",
+      "month": "Month to close",
+      "submit": "Close",
+      "hint": "A closed period accepts no invoice, payment or expense dated in that month. Corrections: credit note or entry dated in an open period.",
+      "future": "Only past months can be closed.",
+      "empty": "No closed period.",
+      "confirm": "Close this month permanently for this entity?"
+    },
+    "export": "Accounting export (Excel)",
+    "from": "From",
+    "to": "To",
+    "receivables": {
+      "empty": "No overdue receivable.",
+      "daysLate": "{n} days late"
+    },
+    "payables": {
+      "empty": "No supplier invoice to pay."
+    },
+    "projectsEmpty": "No project with financial data.",
+    "err": {
+      "periodClosed": "Closed period: no entry allowed in that month.",
+      "budgetLocked": "Validated budget: create a new revision.",
+      "invoiceLocked": "Validated invoice: read-only (cancel without payment or credit note).",
+      "cannotCancel": "Cannot cancel (payment, credit note or receipt exists).",
+      "poLocked": "Approved order: lines, supplier and currency are locked.",
+      "approvalRole": "Approval restricted to management or finance.",
+      "poTransition": "Order status change not allowed.",
+      "notSent": "Cannot receive: order not sent.",
+      "overReceipt": "Received quantity above ordered quantity.",
+      "overAllocation": "Amount above open balance or available payment.",
+      "currencyMismatch": "Payment and invoice must be in the same currency.",
+      "inconsistent": "Inconsistent documents (counterparty, direction, currency or project)."
+    }
   }
 }

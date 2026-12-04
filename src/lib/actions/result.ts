@@ -12,11 +12,29 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
   return out;
 }
 
+const KNOWN_DB_ERRORS: [RegExp, string][] = [
+  [/Période clôturée/, "finance.err.periodClosed"],
+  [/Budget validé immuable/, "finance.err.budgetLocked"],
+  [/Facture validée immuable|Facture validée : suppression/, "finance.err.invoiceLocked"],
+  [/annulation impossible/, "finance.err.cannotCancel"],
+  [/lignes figées|fournisseur, devise et taux figés/, "finance.err.poLocked"],
+  [/Approbation réservée/, "finance.err.approvalRole"],
+  [/Transition de commande interdite|Seule une demande/, "finance.err.poTransition"],
+  [/non envoyée/, "finance.err.notSent"],
+  [/Quantité reçue supérieure/, "finance.err.overReceipt"],
+  [/reste dû|montant du paiement/, "finance.err.overAllocation"],
+  [/Devise du paiement/, "finance.err.currencyMismatch"],
+  [/incohérent/, "finance.err.inconsistent"],
+];
+
 /** Traduit les erreurs techniques en clés i18n sans divulguer de détails internes. */
 export function mapError(e: unknown): ActionState {
   if (e instanceof ForbiddenError) return { error: "errors.forbidden" };
   const code = (e as { code?: string })?.code;
   const msg = (e as { message?: string })?.message ?? "";
+  if (code === "FXMISS") return { error: "finance.missingRate" };
+  // Règles métier levées par la base (messages contrôlés, traduits côté interface)
+  for (const [re, key] of KNOWN_DB_ERRORS) if (re.test(msg)) return { error: key };
   if (code === "23505") return { error: "errors.duplicate" };
   if (code === "42501" || /row-level security/.test(msg)) return { error: "errors.forbidden" };
   if (code === "40001" || msg.includes("VERSION_CONFLICT")) return { error: "errors.conflict" };

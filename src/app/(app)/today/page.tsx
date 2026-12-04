@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize } from "@/lib/domain/today";
 import { loadOptions } from "@/lib/queries/options";
@@ -50,7 +51,14 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
          FROM projects p WHERE p.status IN ('actif','suspendu','preparation') AND p.archived_at IS NULL`,
       loadOptions(tx, ["users", "projects"]),
     ]);
-    return { actions, milestones, risks, reservations, watch, options };
+    const overdue = can(user.role, "finance.project") ? await tx`SELECT i.id, i.number, i.currency, i.due_date::text, p.id AS project_id, p.code, o.name AS org,
+        (i.amount_ttc - coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0)
+          - coalesce((SELECT sum(amount_ttc) FROM invoices c WHERE c.credited_invoice_id = i.id AND c.status = 'validee'), 0))::text AS open
+      FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
+      WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 30` : [];
+    const toApprove = can(user.role, "purchases.approve") ? await tx`SELECT po.id, po.reference, po.project_id, p.code, o.name AS supplier FROM purchase_orders po
+      JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id WHERE po.status = 'demande' ORDER BY po.created_at LIMIT 10` : [];
+    return { actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -156,7 +164,29 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Section>
-          <Alert tone="info">{t("today.financePending")}</Alert>
+          {can(user.role, "finance.project") && (
+            <Section title={t("finance.kpi.receivableDue")} count={data.overdue.length}>
+              {data.overdue.length === 0 ? <p className="text-sm text-muted">{t("finance.receivables.empty")}</p> : (
+                <ul className="space-y-2 text-sm">
+                  {data.overdue.map((i) => (
+                    <li key={String(i.id)}><Link href={`/projects/${i.project_id}?tab=finances`} className="hover:underline">
+                      <span className="font-mono text-xs text-muted">{String(i.code)}</span> {String(i.number)} · {String(i.org)}</Link>
+                      <span className="block text-xs text-danger">{fmt.number(Number(i.open), { style: "currency", currency: String(i.currency) })} · {t("finance.receivables.daysLate", { n: daysBetween(String(i.due_date), today) })}</span></li>
+                  ))}
+                </ul>
+              )}
+            </Section>
+          )}
+          {data.toApprove.length > 0 && (
+            <Section title={t("finance.po.approve")} count={data.toApprove.length}>
+              <ul className="space-y-2 text-sm">
+                {data.toApprove.map((po) => (
+                  <li key={String(po.id)}><Link href={`/projects/${po.project_id}?tab=achats`} className="hover:underline">
+                    <span className="font-mono text-xs text-muted">{String(po.code)}</span> {String(po.reference)} · {String(po.supplier)}</Link></li>
+                ))}
+              </ul>
+            </Section>
+          )}
           <Alert tone="info">{t("today.agendaPending")}</Alert>
         </div>
       </div>

@@ -289,7 +289,32 @@
     "personnel_cost": "Personnel",
     "other_cost": "Autres coûts",
     "risk_pct": "Provision risque %",
-    "validity_days": "Validité (jours)"
+    "validity_days": "Validité (jours)",
+    "signed_on": "Signé le",
+    "amount_ht": "Montant HT",
+    "category": "Catégorie",
+    "label": "Libellé",
+    "amount": "Montant",
+    "month": "Mois",
+    "ordered_on": "Commandée le",
+    "budget_category": "Poste budgétaire",
+    "received_on": "Reçu le",
+    "org_id": "Tiers",
+    "po_id": "Commande",
+    "number": "Numéro",
+    "issue_date": "Date de facture",
+    "tax_amount": "TVA",
+    "employee_id": "Salarié",
+    "spent_on": "Date de dépense",
+    "amount_ttc": "Montant TTC",
+    "bank": "Banque",
+    "account_ref": "Compte (réf. masquée)",
+    "opening_balance": "Solde d'ouverture",
+    "opening_date": "Date d'ouverture",
+    "direction": "Sens",
+    "paid_on": "Payé le",
+    "method": "Mode",
+    "bank_account_id": "Compte bancaire"
   },
   "enums": {
     "orgKind": {
@@ -445,6 +470,67 @@
     "proposalStatus": {
       "brouillon": "Brouillon",
       "validee": "Validée"
+    },
+    "contractKind": {
+      "contrat": "Contrat",
+      "avenant": "Avenant"
+    },
+    "budgetCategory": {
+      "equipement": "Équipements",
+      "transport": "Transport",
+      "douane": "Douane",
+      "installation": "Installation",
+      "personnel": "Personnel",
+      "sous_traitance": "Sous-traitance",
+      "mobilisation": "Mobilisation",
+      "risque": "Provision risque",
+      "autre": "Autre"
+    },
+    "poStatus": {
+      "demande": "Demande",
+      "approuvee": "Approuvée",
+      "envoyee": "Envoyée",
+      "recue_partielle": "Reçue partiellement",
+      "recue": "Reçue",
+      "annulee": "Annulée"
+    },
+    "invoiceStatus": {
+      "brouillon": "Brouillon",
+      "validee": "Validée",
+      "annulee": "Annulée"
+    },
+    "invoiceKind": {
+      "facture": "Facture",
+      "avoir": "Avoir"
+    },
+    "expenseStatus": {
+      "soumise": "Soumise",
+      "approuvee": "Approuvée",
+      "remboursee": "Remboursée",
+      "rejetee": "Rejetée"
+    },
+    "expenseCategory": {
+      "transport": "Transport",
+      "hebergement": "Hébergement",
+      "repas": "Repas",
+      "materiel": "Matériel",
+      "autre": "Autre"
+    },
+    "paymentDirection": {
+      "encaissement": "Encaissement",
+      "decaissement": "Décaissement"
+    },
+    "paymentMethod": {
+      "virement": "Virement",
+      "cheque": "Chèque",
+      "especes": "Espèces",
+      "carte": "Carte",
+      "compensation": "Compensation",
+      "autre": "Autre"
+    },
+    "budgetStatus": {
+      "brouillon": "Brouillon",
+      "valide": "Validé"
     }
   },
   "resources": {
@@ -518,7 +604,10 @@
     "manager": "Chef de projet",
     "dates": "Période",
     "transitionReason": "Motif du changement",
-    "noTransition": "Statut final : aucune transition possible."
+    "noTransition": "Statut final : aucune transition possible.",
+    "purchasesTab": {
+      "readOnly": "Lecture seule."
+    }
   },
   "today": {
     "title": "Aujourd'hui",
@@ -705,5 +794,166 @@
       "empty": "Aucun taux saisi. Les montants en devises différentes ne seront pas additionnés tant qu'un taux daté n'existe pas."
     },
     "downloadOriginal": "Télécharger l'original"
+  },
+  "finance": {
+    "title": "Finances",
+    "missingRate": "Taux de change manquant pour cette devise et cette date : ajoutez un taux daté (Business → Taux de change).",
+    "views": {
+      "synthese": "Synthèse",
+      "creances": "Créances",
+      "fournisseurs": "Fournisseurs",
+      "paiements": "Paiements",
+      "banque": "Banque",
+      "clotures": "Clôtures"
+    },
+    "kpi": {
+      "contracted": "Contractualisé HT",
+      "invoiced": "Facturé HT",
+      "remainingToInvoice": "Reste à facturer",
+      "collected": "Encaissé",
+      "receivableOpen": "Créances",
+      "receivableDue": "Créances échues",
+      "budget": "Budget (coût)",
+      "committed": "Engagé",
+      "remainingToCommit": "Reste à engager",
+      "incurred": "Coût encouru",
+      "disbursed": "Décaissé",
+      "payableOpen": "Reste à payer",
+      "treasury": "Trésorerie nette projet",
+      "estimatedFinalCost": "Coût final estimé",
+      "margin": "Marge finale estimée",
+      "marginRate": "Taux de marge",
+      "overBudget": "Engagé supérieur au budget",
+      "noBudget": "Aucun budget validé",
+      "noContract": "Aucun contrat : marge non calculable"
+    },
+    "definitions": "Coûts, budget et marge en HT ; trésorerie, créances et dettes en TTC. Montants convertis en devise projet avec le taux conservé sur chaque pièce. Une commande facturée n'est comptée qu'une fois ; un paiement n'ajoute aucun coût.",
+    "byCurrency": "Par devise (jamais additionnées entre devises)",
+    "contracts": "Contrats et avenants",
+    "newContract": "Nouveau contrat / avenant",
+    "contractsEmpty": "Aucun contrat.",
+    "budget": {
+      "title": "Budget",
+      "revision": "Révision {n}",
+      "empty": "Aucun budget.",
+      "fromOffer": "Initialiser depuis l'offre validée",
+      "copy": "Nouvelle révision (copie)",
+      "create": "Budget vide",
+      "validate": "Valider la révision",
+      "reason": "Motif de la révision",
+      "addLine": "Ajouter une ligne",
+      "total": "Total",
+      "noOffer": "Aucune offre validée liée à ce projet.",
+      "emptyOrLocked": "Révision vide ou déjà validée.",
+      "monthly": "Budget mensuel",
+      "planned": "Prévu",
+      "committed": "Engagé",
+      "actual": "Réalisé",
+      "variance": "Écart",
+      "monthlyEmpty": "Aucune donnée mensuelle (datez les lignes de budget, commandes et factures)."
+    },
+    "invoices": {
+      "client": "Factures client",
+      "supplier": "Factures fournisseur",
+      "newClient": "Nouvelle facture client",
+      "newSupplier": "Nouvelle facture fournisseur",
+      "credit": "Avoir",
+      "empty": "Aucune facture.",
+      "validate": "Valider",
+      "cancel": "Annuler",
+      "open": "Reste dû",
+      "overdue": "Échue",
+      "outsidePo": "Hors commande",
+      "pay": "Enregistrer un paiement",
+      "allocate": "Affecter un paiement",
+      "priceAlert": "Facturé > commandé",
+      "dunning": "Brouillon de relance",
+      "original": "Original"
+    },
+    "expenses": {
+      "title": "Notes de frais",
+      "new": "Nouvelle note de frais",
+      "empty": "Aucune note de frais.",
+      "approve": "Approuver",
+      "reject": "Rejeter",
+      "reimburse": "Marquer remboursée"
+    },
+    "payments": {
+      "title": "Paiements",
+      "new": "Nouveau paiement / avance",
+      "empty": "Aucun paiement.",
+      "unallocated": "Non affecté",
+      "allocated": "Affecté",
+      "amount": "Montant",
+      "date": "Date",
+      "save": "Enregistrer le paiement"
+    },
+    "po": {
+      "title": "Commandes",
+      "new": "Nouvelle demande d'achat",
+      "empty": "Aucune commande.",
+      "approve": "Approuver",
+      "send": "Marquer envoyée",
+      "cancel": "Annuler",
+      "backToRequest": "Repasser en demande",
+      "addLine": "Ajouter une ligne",
+      "receive": "Réceptionner",
+      "received": "Reçu",
+      "ordered": "Commandé",
+      "invoiced": "Facturé",
+      "total": "Total HT",
+      "receipts": "Réceptions"
+    },
+    "bank": {
+      "accounts": "Comptes bancaires",
+      "newAccount": "Nouveau compte",
+      "accountsEmpty": "Aucun compte bancaire.",
+      "balance": "Solde bancaire",
+      "balanceHint": "Solde d'ouverture + mouvements importés (distinct de la trésorerie projet).",
+      "import": "Importer un relevé (CSV/XLSX)",
+      "imported": "{inserted} ligne(s) importée(s), {duplicates} doublon(s) ignoré(s), {errors} ligne(s) illisible(s).",
+      "noLines": "Aucune ligne lisible : colonnes attendues Date, Libellé, Montant (ou Débit/Crédit).",
+      "transactions": "Mouvements",
+      "toReconcile": "À rapprocher",
+      "suggestion": "Suggestion",
+      "reconcile": "Rapprocher",
+      "unreconcile": "Défaire",
+      "reconciled": "Rapproché",
+      "noSuggestion": "Aucune suggestion"
+    },
+    "close": {
+      "title": "Clôtures mensuelles",
+      "month": "Mois à clôturer",
+      "submit": "Clôturer",
+      "hint": "Une période clôturée n'accepte plus aucune facture, paiement ou note de frais datés dans ce mois. Corrections : avoir ou écriture datée sur une période ouverte.",
+      "future": "Seuls les mois échus peuvent être clôturés.",
+      "empty": "Aucune période clôturée.",
+      "confirm": "Clôturer définitivement ce mois pour cette entité ?"
+    },
+    "export": "Export comptable (Excel)",
+    "from": "Du",
+    "to": "Au",
+    "receivables": {
+      "empty": "Aucune créance échue.",
+      "daysLate": "{n} j de retard"
+    },
+    "payables": {
+      "empty": "Aucune facture fournisseur à payer."
+    },
+    "projectsEmpty": "Aucun projet avec données financières.",
+    "err": {
+      "periodClosed": "Période clôturée : écriture impossible dans ce mois.",
+      "budgetLocked": "Budget validé : créez une nouvelle révision.",
+      "invoiceLocked": "Facture validée : non modifiable (annulation sans paiement ou avoir).",
+      "cannotCancel": "Annulation impossible (paiement, avoir ou réception existants).",
+      "poLocked": "Commande approuvée : lignes, fournisseur et devise figés.",
+      "approvalRole": "Approbation réservée à la direction ou à la finance.",
+      "poTransition": "Changement de statut de commande interdit.",
+      "notSent": "Réception impossible : commande non envoyée.",
+      "overReceipt": "Quantité reçue supérieure à la quantité commandée.",
+      "overAllocation": "Montant supérieur au reste dû ou au paiement disponible.",
+      "currencyMismatch": "Le paiement et la facture doivent être dans la même devise.",
+      "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet)."
+    }
   }
 }

@@ -1,0 +1,241 @@
+"use server";
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
+import { lineCosting, proposalTotals } from "@/lib/domain/costing";
+import { EXPENSE_STATUSES, PAYMENT_METHODS, PO_STATUSES, bankDedupeKeys, parseBankStatement } from "@/lib/domain/finance";
+import { D } from "@/lib/domain/money";
+import { resolveFx } from "@/lib/queries/fx";
+import { readSpreadsheet } from "@/lib/spreadsheet";
+import { MAX_UPLOAD_BYTES, detectKind, putObject } from "@/lib/storage";
+import { mapError, type ActionState } from "./result";
+
+const uuid = z.uuid();
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const money = z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/)).refine((v) => Number(v) > 0);
+const forbidden = () => Object.assign(new Error("forbidden"), { code: "42501" });
+const refresh = () => { revalidatePath("/projects", "layout"); revalidatePath("/finance", "layout"); };
+
+async function run(fn: () => Promise<ActionState | void>): Promise<ActionState> {
+  try {
+    const r = await fn();
+    refresh();
+    return r ?? { ok: true };
+  } catch (e) {
+    if ((e as { code?: string })?.code === "NOOFFER") return { error: "finance.budget.noOffer" };
+    return mapError(e);
+  }
+}
+
+/* ---------------------------------------------------------------- Achats */
+
+export async function setPoStatusAction(poId: string, status: string): Promise<ActionState> {
+  return run(async () => {
+    const s = z.enum(PO_STATUSES).parse(status);
+    await requireCapability(s === "approuvee" || s === "envoyee" ? "purchases.approve" : "purchases.edit");
+    const res = await dbAsCurrentUser((tx) => s === "envoyee"
+      ? tx`UPDATE purchase_orders SET status = ${s}, ordered_on = coalesce(ordered_on, current_date) WHERE id = ${uuid.parse(poId)}`
+      : tx`UPDATE purchase_orders SET status = ${s} WHERE id = ${uuid.parse(poId)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+const DELETABLE = {
+  poLine: { table: "po_lines", cap: "purchases.edit" }, purchaseOrder: { table: "purchase_orders", cap: "purchases.edit" },
+  receipt: { table: "receipts", cap: "purchases.edit" }, budgetLine: { table: "budget_lines", cap: "finance.edit" },
+  invoice: { table: "invoices", cap: "finance.edit" }, expense: { table: "expenses", cap: "finance.edit" },
+  allocation: { table: "payment_allocations", cap: "finance.edit" },
+} as const;
+
+/** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations ; jamais une pièce validée). */
+export async function deleteFinanceRowAction(kind: keyof typeof DELETABLE, id: string): Promise<ActionState> {
+  return run(async () => {
+    const d = DELETABLE[z.enum(Object.keys(DELETABLE) as [keyof typeof DELETABLE]).parse(kind)];
+    await requireCapability(d.cap);
+    const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(d.table)} WHERE id = ${uuid.parse(id)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+/* ---------------------------------------------------------------- Budget */
+
+/** Nouvelle révision : vide, copie de la dernière, ou initialisée depuis l'offre validée à l'origine du projet. */
+export async function createBudgetAction(projectId: string, mode: "empty" | "copy" | "offer"): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const p = uuid.parse(projectId);
+    const m = z.enum(["empty", "copy", "offer"]).parse(mode);
+    const bid = randomUUID();
+    await dbAsCurrentUser(async (tx, u) => {
+      const [proj] = await tx`SELECT id, currency, source_proposal_version_id FROM projects WHERE id = ${p}`;
+      if (!proj) throw forbidden();
+      const [last] = await tx`SELECT id, revision_no FROM budgets WHERE project_id = ${p} ORDER BY revision_no DESC LIMIT 1`;
+      await tx`INSERT INTO budgets ${tx({ id: bid, tenant_id: u.tenantId, project_id: p, revision_no: last ? Number(last.revision_no) + 1 : 0, currency: proj.currency,
+        source_proposal_version_id: m === "offer" ? proj.source_proposal_version_id : null })}`;
+      if (m === "copy" && last) {
+        await tx`INSERT INTO budget_lines (tenant_id, budget_id, category, label, amount, month)
+                 SELECT tenant_id, ${bid}, category, label, amount, month FROM budget_lines WHERE budget_id = ${last.id}`;
+      }
+      if (m === "offer") {
+        if (!proj.source_proposal_version_id) throw Object.assign(new Error("NOOFFER"), { code: "NOOFFER" });
+        const [o] = await tx`SELECT app.project_source_offer(${p}) AS offer`;
+        const offer = o?.offer as { version: Record<string, string>; lines: Record<string, string>[] } | null;
+        if (!offer) throw Object.assign(new Error("NOOFFER"), { code: "NOOFFER" });
+        const v = offer.version, lines = offer.lines;
+        if (v.currency !== proj.currency) throw Object.assign(new Error("FX"), { code: "FXMISS" });
+        const rows: { category: string; label: string; amount: string }[] = lines.map((l) => ({
+          category: "equipement", label: String(l.designation), amount: lineCosting(l as never).cost.toDecimalPlaces(2).toString(),
+        }));
+        const t = proposalTotals(v as never, lines as never);
+        if (D(v.mobilisation_cost).gt(0)) rows.push({ category: "mobilisation", label: "Mobilisation", amount: D(v.mobilisation_cost).toFixed(2) });
+        if (D(v.personnel_cost).gt(0)) rows.push({ category: "personnel", label: "Personnel", amount: D(v.personnel_cost).toFixed(2) });
+        if (D(v.other_cost).gt(0)) rows.push({ category: "autre", label: "Autres coûts", amount: D(v.other_cost).toFixed(2) });
+        if (t.risk.gt(0)) rows.push({ category: "risque", label: "Provision risque", amount: t.risk.toDecimalPlaces(2).toString() });
+        for (const r of rows) await tx`INSERT INTO budget_lines ${tx({ tenant_id: u.tenantId, budget_id: bid, ...r })}`;
+      }
+    });
+    return { ok: true, data: { id: bid } };
+  });
+}
+
+export async function validateBudgetAction(budgetId: string, reason: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const r = z.string().trim().max(1000).parse(reason ?? "");
+    const res = await dbAsCurrentUser((tx, u) => tx`UPDATE budgets SET status = 'valide', reason = ${r || null}, validated_by = ${u.userId}, validated_at = now()
+      WHERE id = ${uuid.parse(budgetId)} AND status = 'brouillon' AND EXISTS (SELECT 1 FROM budget_lines WHERE budget_id = ${budgetId})`);
+    if (res.count === 0) return { error: "finance.budget.emptyOrLocked" };
+  });
+}
+
+/* ---------------------------------------------------------------- Factures, frais, paiements */
+
+export async function setInvoiceStatusAction(id: string, status: "validee" | "annulee"): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const s = z.enum(["validee", "annulee"]).parse(status);
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE invoices SET status = ${s} WHERE id = ${uuid.parse(id)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+export async function setExpenseStatusAction(id: string, status: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const s = z.enum(EXPENSE_STATUSES).parse(status);
+    const res = await dbAsCurrentUser((tx) => s === "remboursee"
+      ? tx`UPDATE expenses SET status = ${s}, reimbursed_on = coalesce(reimbursed_on, current_date) WHERE id = ${uuid.parse(id)} AND status = 'approuvee'`
+      : tx`UPDATE expenses SET status = ${s} WHERE id = ${uuid.parse(id)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+const payInput = z.object({
+  amount: money, paid_on: day,
+  method: z.enum(PAYMENT_METHODS).nullish().or(z.literal("")).transform((v) => v || null),
+  reference: z.string().trim().max(200).nullish().transform((v) => v || null),
+  bank_account_id: z.uuid().nullish().or(z.literal("")).transform((v) => v || null),
+});
+
+/** Paiement (total ou partiel) d'une facture : crée le paiement et son affectation (taux à la date de paiement). */
+export async function recordInvoicePaymentAction(invoiceId: string, input: z.input<typeof payInput>): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const d = payInput.parse(input);
+    const i = uuid.parse(invoiceId);
+    await dbAsCurrentUser(async (tx, u) => {
+      const [inv] = await tx`SELECT i.*, p.legal_entity_id, p.currency AS project_currency FROM invoices i JOIN projects p ON p.id = i.project_id WHERE i.id = ${i}`;
+      if (!inv) throw forbidden();
+      const fx = await resolveFx(tx, String(inv.currency), String(inv.project_currency), d.paid_on);
+      const pid = randomUUID();
+      await tx`INSERT INTO payments ${tx({
+        id: pid, tenant_id: u.tenantId, legal_entity_id: inv.legal_entity_id, direction: inv.direction === "client" ? "encaissement" : "decaissement",
+        org_id: inv.org_id, paid_on: d.paid_on, currency: inv.currency, amount: d.amount, method: d.method, reference: d.reference ?? inv.number,
+        bank_account_id: d.bank_account_id,
+      })}`;
+      await tx`INSERT INTO payment_allocations ${tx({ tenant_id: u.tenantId, payment_id: pid, invoice_id: i, amount: d.amount, ...fx })}`;
+    });
+  });
+}
+
+/** Affecte (tout ou partie) un paiement existant — avance ou paiement non affecté — à une facture. */
+export async function allocatePaymentAction(paymentId: string, invoiceId: string, amount: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const a = money.parse(amount);
+    await dbAsCurrentUser(async (tx, u) => {
+      const [row] = await tx`SELECT p.paid_on::text AS paid_on, i.currency, pr.currency AS project_currency FROM payments p, invoices i JOIN projects pr ON pr.id = i.project_id
+        WHERE p.id = ${uuid.parse(paymentId)} AND i.id = ${uuid.parse(invoiceId)}`;
+      if (!row) throw forbidden();
+      const fx = await resolveFx(tx, String(row.currency), String(row.project_currency), String(row.paid_on));
+      await tx`INSERT INTO payment_allocations ${tx({ tenant_id: u.tenantId, payment_id: paymentId, invoice_id: invoiceId, amount: a, ...fx })}`;
+    });
+  });
+}
+
+/* ---------------------------------------------------------------- Banque */
+
+/** Import de relevé (CSV/XLSX) : original conservé, lignes dédoublonnées (réimport sans doublon). */
+export async function importBankStatementAction(accountId: string, form: FormData): Promise<ActionState> {
+  try {
+    await requireCapability("finance.edit");
+    const a = uuid.parse(accountId);
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "business.import.badFile" };
+    if (file.size > MAX_UPLOAD_BYTES) return { error: "business.import.tooLarge" };
+    const buf = Buffer.from(await file.arrayBuffer());
+    const filename = path.basename(file.name).slice(0, 300);
+    const kind = detectKind(filename, buf);
+    if (kind !== "csv" && kind !== "xlsx") return { error: "business.import.badFile" };
+    const sheets = await readSpreadsheet(kind, buf);
+    const parsed = parseBankStatement(sheets.find((s) => s.rows.length > 0)?.rows ?? []);
+    if (parsed.lines.length === 0) return { error: "finance.bank.noLines" };
+    const keys = bankDedupeKeys(parsed.lines);
+    const inserted = await dbAsCurrentUser(async (tx, u) => {
+      const [acc] = await tx`SELECT id FROM bank_accounts WHERE id = ${a}`;
+      if (!acc) throw forbidden();
+      const { key, hash } = await putObject(u.tenantId, buf);
+      await tx`INSERT INTO documents (tenant_id, filename, mime_type, size_bytes, sha256, storage_key, category)
+               VALUES (${u.tenantId}, ${filename}, ${kind === "csv" ? "text/csv" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}, ${buf.length}, ${hash}, ${key}, 'releve_bancaire')
+               ON CONFLICT (tenant_id, sha256) DO NOTHING`;
+      const [doc] = await tx`SELECT id FROM documents WHERE sha256 = ${hash}`;
+      let n = 0;
+      for (const [i, l] of parsed.lines.entries()) {
+        const r = await tx`INSERT INTO bank_transactions ${tx({
+          tenant_id: u.tenantId, bank_account_id: a, booked_on: l.booked_on, amount: l.amount, label: l.label, reference: l.reference,
+          dedupe_key: keys[i]!, document_id: doc?.id ?? null,
+        })} ON CONFLICT (bank_account_id, dedupe_key) DO NOTHING`;
+        n += r.count;
+      }
+      return n;
+    });
+    refresh();
+    return { ok: true, data: { inserted: String(inserted), duplicates: String(parsed.lines.length - inserted), errors: String(parsed.errors) } };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+export async function reconcileAction(transactionId: string, paymentId: string | null): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const p = paymentId ? uuid.parse(paymentId) : null;
+    const res = await dbAsCurrentUser((tx) => p
+      ? tx`UPDATE bank_transactions SET payment_id = ${p} WHERE id = ${uuid.parse(transactionId)} AND payment_id IS NULL`
+      : tx`UPDATE bank_transactions SET payment_id = NULL, reconciled_by = NULL, reconciled_at = NULL WHERE id = ${uuid.parse(transactionId)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+/* ---------------------------------------------------------------- Clôture */
+
+export async function closeMonthAction(entityId: string, month: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const m = z.string().regex(/^\d{4}-\d{2}$/).parse(month);
+    if (`${m}-01` >= new Date().toISOString().slice(0, 7) + "-01") return { error: "finance.close.future" };
+    await dbAsCurrentUser((tx, u) => tx`INSERT INTO period_closures (tenant_id, legal_entity_id, month) VALUES (${u.tenantId}, ${uuid.parse(entityId)}, ${`${m}-01`})`);
+  });
+}

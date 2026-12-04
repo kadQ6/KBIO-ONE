@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
+import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
@@ -25,10 +26,13 @@ const dec = (min = 0) => decStr.pipe(z.string().regex(/^-?\d+(\.\d+)?$/)).refine
 const optDec = (min = 0) => dec(min).nullish().or(z.literal("")).transform((v) => v || null);
 const pct = decStr.pipe(z.string().regex(/^\d+(\.\d+)?$/)).refine((v: string) => Number(v) <= 100).nullish().transform((v) => v ?? "0");
 const optInt = z.coerce.number().int().min(0).nullish().or(z.literal("")).transform((v) => (v === "" || v === null || v === undefined ? null : v));
+const signedDec = decStr.pipe(z.string().regex(/^-?\d+(\.\d+)?$/));
+const reqDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const monthStart = z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullish().or(z.literal("")).transform((v) => (v ? `${v.slice(0, 7)}-01` : null));
 const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v || null);
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
-export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs";
+export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts";
 
 export interface FieldSpec {
   name: string;
@@ -406,6 +410,146 @@ export const RECORD_DEFS = {
       { name: "notes", type: "textarea", full: true },
     ],
     revalidate: ["layout:/business"],
+  },
+  contract: {
+    table: "contracts",
+    capability: "finance.edit",
+    schema: z.object({
+      project_id: reqId, kind: z.enum(["contrat", "avenant"]), reference: req(200), title: txt(300), client_org_id: id, signed_on: date,
+      currency, amount_ht: signedDec, notes: txt(5000),
+    }).refine((d) => d.kind === "avenant" || Number(d.amount_ht) >= 0, { path: ["amount_ht"], message: "<0" }),
+    fields: [
+      projectId,
+      { name: "kind", type: "select", options: ["contrat", "avenant"], enumKey: "contractKind", required: true, defaultValue: "contrat" },
+      { name: "reference", type: "text", required: true }, { name: "title", type: "text", full: true },
+      { name: "client_org_id", type: "select", source: "organizations", full: true }, { name: "signed_on", type: "date" },
+      { name: "currency", type: "text", max: 3, required: true }, { name: "amount_ht", type: "text", required: true },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["/projects/:project", "layout:/finance"],
+  },
+  budgetLine: {
+    table: "budget_lines",
+    capability: "finance.edit",
+    schema: z.object({ budget_id: reqId, category: z.enum(BUDGET_CATEGORIES), label: req(500), amount: dec(0), month: monthStart }),
+    fields: [
+      { name: "budget_id", type: "text", hidden: true, required: true },
+      { name: "category", type: "select", options: BUDGET_CATEGORIES, enumKey: "budgetCategory", required: true, defaultValue: "equipement" },
+      { name: "amount", type: "text", required: true }, { name: "label", type: "text", required: true, full: true },
+      { name: "month", type: "date" },
+    ],
+    revalidate: ["layout:/projects", "layout:/finance"],
+  },
+  purchaseOrder: {
+    table: "purchase_orders",
+    capability: "purchases.edit",
+    schema: z.object({
+      project_id: reqId, supplier_org_id: reqId, reference: req(100), currency, ordered_on: date,
+      budget_category: z.enum(BUDGET_CATEGORIES).nullish().or(z.literal("")).transform((v) => v || null), notes: txt(5000),
+    }),
+    fields: [
+      projectId,
+      { name: "supplier_org_id", type: "select", source: "suppliers", required: true, full: true },
+      { name: "reference", type: "text", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "ordered_on", type: "date" }, { name: "budget_category", type: "select", options: BUDGET_CATEGORIES, enumKey: "budgetCategory" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["/projects/:project"],
+  },
+  poLine: {
+    table: "po_lines",
+    capability: "purchases.edit",
+    schema: z.object({ po_id: reqId, line_no: z.coerce.number().int().min(1), designation: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0), tax_pct: pct }),
+    fields: [
+      { name: "po_id", type: "text", hidden: true, required: true },
+      { name: "line_no", type: "number", required: true, min: 1 }, { name: "unit", type: "text" },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "quantity", type: "text", required: true, defaultValue: "1" }, { name: "unit_price", type: "text", required: true },
+      { name: "tax_pct", type: "text", defaultValue: "0" },
+    ],
+    revalidate: ["layout:/projects"],
+  },
+  receipt: {
+    table: "receipts",
+    capability: "purchases.edit",
+    schema: z.object({ po_line_id: reqId, received_on: reqDate, quantity: dec(0.0001), notes: txt(2000) }),
+    fields: [
+      { name: "po_line_id", type: "text", hidden: true, required: true },
+      { name: "received_on", type: "date", required: true }, { name: "quantity", type: "text", required: true },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/projects"],
+  },
+  invoice: {
+    table: "invoices",
+    capability: "finance.edit",
+    schema: z.object({
+      project_id: reqId, direction: z.enum(["client", "fournisseur"]), kind: z.enum(["facture", "avoir"]), credited_invoice_id: id,
+      org_id: reqId, po_id: id, number: req(100), issue_date: reqDate, due_date: date, currency, amount_ht: dec(0), tax_amount: optDec().transform((v) => v ?? "0"),
+      notes: txt(5000),
+    }),
+    fields: [
+      projectId,
+      { name: "direction", type: "text", hidden: true, required: true },
+      { name: "kind", type: "text", hidden: true, required: true, defaultValue: "facture" },
+      { name: "credited_invoice_id", type: "text", hidden: true },
+      { name: "org_id", type: "select", source: "organizations", required: true, full: true },
+      { name: "po_id", type: "select", source: "pos", full: true },
+      { name: "number", type: "text", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "issue_date", type: "date", required: true }, { name: "due_date", type: "date" },
+      { name: "amount_ht", type: "text", required: true }, { name: "tax_amount", type: "text", defaultValue: "0" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["/projects/:project", "layout:/finance"],
+  },
+  expense: {
+    table: "expenses",
+    capability: "finance.edit",
+    schema: z.object({
+      project_id: reqId, employee_id: id, spent_on: reqDate, category: z.enum(EXPENSE_CATEGORIES), label: req(500), currency,
+      amount_ttc: dec(0), tax_amount: optDec().transform((v) => v ?? "0"),
+    }).refine((d) => Number(d.tax_amount) <= Number(d.amount_ttc), { path: ["tax_amount"], message: ">" }),
+    fields: [
+      projectId,
+      { name: "employee_id", type: "select", source: "users" }, { name: "spent_on", type: "date", required: true },
+      { name: "category", type: "select", options: EXPENSE_CATEGORIES, enumKey: "expenseCategory", required: true, defaultValue: "transport" },
+      { name: "currency", type: "text", max: 3, required: true },
+      { name: "label", type: "text", required: true, full: true },
+      { name: "amount_ttc", type: "text", required: true }, { name: "tax_amount", type: "text", defaultValue: "0" },
+    ],
+    revalidate: ["/projects/:project", "layout:/finance"],
+  },
+  bankAccount: {
+    table: "bank_accounts",
+    capability: "finance.edit",
+    schema: z.object({
+      legal_entity_id: reqId, name: req(200), bank: txt(200), account_ref: txt(60), currency, opening_balance: signedDec, opening_date: reqDate,
+    }),
+    fields: [
+      { name: "legal_entity_id", type: "select", source: "entities", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "name", type: "text", required: true, full: true }, { name: "bank", type: "text" }, { name: "account_ref", type: "text" },
+      { name: "opening_balance", type: "text", required: true, defaultValue: "0" }, { name: "opening_date", type: "date", required: true },
+    ],
+    revalidate: ["layout:/finance"],
+  },
+  payment: {
+    table: "payments",
+    capability: "finance.edit",
+    schema: z.object({
+      legal_entity_id: reqId, direction: z.enum(["encaissement", "decaissement"]), org_id: reqId, paid_on: reqDate, currency, amount: dec(0.01),
+      method: z.enum(PAYMENT_METHODS).nullish().or(z.literal("")).transform((v) => v || null), reference: txt(200), bank_account_id: id, notes: txt(2000),
+    }),
+    fields: [
+      { name: "legal_entity_id", type: "select", source: "entities", required: true },
+      { name: "direction", type: "select", options: ["encaissement", "decaissement"], enumKey: "paymentDirection", required: true },
+      { name: "org_id", type: "select", source: "organizations", required: true, full: true },
+      { name: "paid_on", type: "date", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "amount", type: "text", required: true },
+      { name: "method", type: "select", options: PAYMENT_METHODS, enumKey: "paymentMethod", defaultValue: "virement" },
+      { name: "reference", type: "text" }, { name: "bank_account_id", type: "select", source: "bankAccounts" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/finance", "layout:/projects"],
   },
 } satisfies Record<string, RecordDef>;
 

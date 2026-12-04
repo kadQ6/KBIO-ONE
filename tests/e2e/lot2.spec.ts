@@ -1,14 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { login, uniq } from "./helpers";
-
-async function createOrg(page: Page, name: string, kind: "Fournisseur" | "Hôpital") {
-  await page.goto("/resources?tab=organizations&reset=1");
-  await page.getByRole("button", { name: "Nouvelle organisation" }).click();
-  await page.fill("#f-organization-name", name);
-  await page.getByLabel(kind, { exact: true }).check();
-  await page.locator("dialog[open] button[type=submit]").click();
-  await expect(page.getByRole("button", { name })).toBeVisible();
-}
+import { createOrg, login, uniq } from "./helpers";
 
 async function importQuote(page: Page, file: { name: string; body: string }, supplier: string, currency: string) {
   await page.getByRole("button", { name: "Importer un devis (XLSX/CSV)" }).click();

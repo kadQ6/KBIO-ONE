@@ -11,14 +11,17 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { PROJECT_TABS, TAB_LOT, type ProjectTab } from "@/lib/domain/projects";
 import type { ProjectStatus } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
+import { can } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
+import { FinanceTab, loadProjectFinanceTab } from "./finance-tab";
+import { PurchasesTab, loadPurchases } from "./purchases-tab";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 
 const HIDEABLE = new Set<ProjectTab>(["technique", "achats", "finances", "documents", "reporting", "risques", "planning"]);
 type R = Record<string, unknown>;
 
-export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
-  await requirePage("projects.view");
+export default async function ProjectPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; budget?: string }> }) {
+  const user = await requirePage("projects.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const sp = await searchParams;
@@ -36,8 +39,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       WHERE p.id = ${id}`;
     if (!project) return null;
     const hidden = new Set(project.hidden_tabs as string[]);
+    const denied = new Set<string>();
+    if (!can(user.role, "purchases.view")) denied.add("achats");
+    if (!can(user.role, "finance.project")) denied.add("finances");
     const requested = PROJECT_TABS.includes(sp.tab as ProjectTab) ? (sp.tab as ProjectTab) : "synthese";
-    const tab: ProjectTab = hidden.has(requested) ? "synthese" : requested;
+    const tab: ProjectTab = hidden.has(requested) || denied.has(requested) ? "synthese" : requested;
     const options = await loadOptions(tx, ["users", "sites", "milestones", "organizations", "entities"], { projectId: id });
     const counts = (await tx`SELECT
         (SELECT count(*)::int FROM actions WHERE project_id = ${id} AND status IN ('a_faire','en_cours','bloquee')) AS open_actions,
@@ -45,6 +51,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         (SELECT count(*)::int FROM reservations WHERE project_id = ${id} AND status <> 'levee' AND is_blocking) AS blocking,
         (SELECT title || '|' || due_date FROM milestones WHERE project_id = ${id} AND status NOT IN ('atteint','annule') ORDER BY due_date LIMIT 1) AS next_ms`)[0]!;
     const q: Record<string, R[]> = {};
+    let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
+    let finance: Awaited<ReturnType<typeof loadProjectFinanceTab>> | null = null;
     if (tab === "synthese") {
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
@@ -62,17 +70,21 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       q.risks = await tx`SELECT r.*, u.full_name AS owner_name FROM risks r LEFT JOIN users u ON u.id = r.owner_id WHERE r.project_id = ${id} ORDER BY (r.status = 'clos'), r.criticity DESC`;
       q.reservations = await tx`SELECT r.*, s.name AS site_name, u.full_name AS lifted_by_name FROM reservations r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN users u ON u.id = r.lifted_by
         WHERE r.project_id = ${id} ORDER BY (r.status = 'levee'), r.is_blocking DESC, r.created_at DESC`;
+    } else if (tab === "achats") {
+      purchases = await loadPurchases(tx, id);
+    } else if (tab === "finances") {
+      finance = await loadProjectFinanceTab(tx, id, sp.budget);
     } else if (tab === "equipe") {
       q.members = await tx`SELECT pm.*, u.full_name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ${id} ORDER BY pm.project_role, u.full_name`;
     }
-    return { project, tab, hidden, options, counts, q };
+    return { project, tab, hidden, denied, options, counts, q, purchases, finance };
   });
   if (!data) notFound();
-  const { project: p, tab, hidden, options, counts, q } = data;
+  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
   const ctx = { project_id: id };
-  const visibleTabs = PROJECT_TABS.filter((x) => !hidden.has(x));
+  const visibleTabs = PROJECT_TABS.filter((x) => !hidden.has(x) && !denied.has(x));
   const [msTitle, msDue] = counts.next_ms ? String(counts.next_ms).split("|") : [];
 
   return (
@@ -293,6 +305,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           ]} />
         </>
       )}
+
+      {tab === "achats" && purchases && (
+        <PurchasesTab projectId={id} currency={String(p.currency)} data={purchases} canEdit={can(user.role, "purchases.edit") && p.status !== "cloture_final"} canApprove={can(user.role, "purchases.approve")} />
+      )}
+
+      {tab === "finances" && finance && <FinanceTab projectId={id} currency={String(p.currency)} data={finance} canEdit={can(user.role, "finance.edit")} />}
 
       {TAB_LOT[tab] !== undefined && (
         <EmptyState title={t(`projects.tabs.${tab}`)} action={canManage && HIDEABLE.has(tab) ? <TabToggle projectId={id} tab={tab} hidden={false} label={t("projects.hideTab")} /> : undefined}>

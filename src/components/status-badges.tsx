@@ -15,6 +15,10 @@ const TONES: Record<string, Record<string, Tone>> = {
   rfqSupplierStatus: { a_envoyer: "neutral", envoyee: "info", relancee: "warn", repondu: "ok", decline: "danger" },
   quoteStatus: { brouillon: "neutral", valide: "ok" },
   proposalStatus: { brouillon: "neutral", validee: "ok" },
+  poStatus: { demande: "info", approuvee: "accent", envoyee: "warn", recue_partielle: "warn", recue: "ok", annulee: "neutral" },
+  invoiceStatus: { brouillon: "neutral", validee: "ok", annulee: "neutral" },
+  expenseStatus: { soumise: "info", approuvee: "accent", remboursee: "ok", rejetee: "neutral" },
+  budgetStatus: { brouillon: "neutral", valide: "ok" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

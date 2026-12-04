@@ -1,0 +1,223 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/feedback";
+import { Input, Select, Textarea } from "@/components/ui/field";
+import { SidePanel } from "@/components/ui/side-panel";
+import type { Option } from "@/components/records/record-form";
+import {
+  allocatePaymentAction, closeMonthAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
+  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, validateBudgetAction,
+} from "@/lib/actions/finance";
+import type { ActionState } from "@/lib/actions/result";
+import { PAYMENT_METHODS } from "@/lib/domain/finance";
+
+function useRun() {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [state, setState] = useState<ActionState>();
+  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
+    const r = await fn();
+    setState(r);
+    if (r?.ok) { after?.(r); router.refresh(); }
+  });
+  return { pending, state, run };
+}
+
+function InlineErr({ state }: { state: ActionState }) {
+  const t = useTranslations();
+  return state?.error ? <span className="text-xs text-danger" role="alert">{t(state.error)}</span> : null;
+}
+
+/** Boutons d'action simples (statut, suppression) avec erreur en ligne. */
+export function ActionButtons({ items }: { items: { label: string; action: () => Promise<ActionState>; variant?: "outline" | "ghost" | "accent"; confirm?: string }[] }) {
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {items.map((i) => (
+        <Button key={i.label} size="sm" variant={i.variant ?? "ghost"} disabled={pending}
+          onClick={() => { if (!i.confirm || confirm(i.confirm)) run(i.action); }}>{i.label}</Button>
+      ))}
+      <InlineErr state={state} />
+    </span>
+  );
+}
+
+export function PoActions({ id, status, canApprove }: { id: string; status: string; canApprove: boolean }) {
+  const t = useTranslations("finance.po");
+  const tc = useTranslations("common");
+  const items: Parameters<typeof ActionButtons>[0]["items"] = [];
+  if (status === "demande" && canApprove) items.push({ label: t("approve"), action: () => setPoStatusAction(id, "approuvee"), variant: "outline" });
+  if (status === "approuvee" && canApprove) items.push({ label: t("send"), action: () => setPoStatusAction(id, "envoyee"), variant: "outline" });
+  if (status === "approuvee") items.push({ label: t("backToRequest"), action: () => setPoStatusAction(id, "demande") });
+  if (["demande", "approuvee", "envoyee"].includes(status)) items.push({ label: t("cancel"), action: () => setPoStatusAction(id, "annulee"), confirm: tc("confirmDelete") });
+  if (status === "demande") items.push({ label: tc("delete"), action: () => deleteFinanceRowAction("purchaseOrder", id), confirm: tc("confirmDelete") });
+  return items.length ? <ActionButtons items={items} /> : null;
+}
+
+export function DeleteRow({ kind, id }: { kind: Parameters<typeof deleteFinanceRowAction>[0]; id: string }) {
+  const t = useTranslations("common");
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex items-center gap-1">
+      <InlineErr state={state} />
+      <button type="button" disabled={pending} aria-label={t("delete")} title={t("delete")}
+        onClick={() => { if (confirm(t("confirmDelete"))) run(() => deleteFinanceRowAction(kind, id)); }}
+        className="rounded px-1.5 text-muted hover:bg-danger/10 hover:text-danger">×</button>
+    </span>
+  );
+}
+
+export function InvoiceActions({ id, status, deletable }: { id: string; status: string; deletable: boolean }) {
+  const t = useTranslations("finance.invoices");
+  const tc = useTranslations("common");
+  const items: Parameters<typeof ActionButtons>[0]["items"] = [];
+  if (status === "brouillon") items.push({ label: t("validate"), action: () => setInvoiceStatusAction(id, "validee"), variant: "outline" });
+  if (status === "validee") items.push({ label: t("cancel"), action: () => setInvoiceStatusAction(id, "annulee"), confirm: tc("confirmDelete") });
+  if (deletable && status === "brouillon") items.push({ label: tc("delete"), action: () => deleteFinanceRowAction("invoice", id), confirm: tc("confirmDelete") });
+  return <ActionButtons items={items} />;
+}
+
+export function ExpenseActions({ id, status }: { id: string; status: string }) {
+  const t = useTranslations("finance.expenses");
+  const items: Parameters<typeof ActionButtons>[0]["items"] = [];
+  if (status === "soumise") items.push({ label: t("approve"), action: () => setExpenseStatusAction(id, "approuvee"), variant: "outline" }, { label: t("reject"), action: () => setExpenseStatusAction(id, "rejetee") });
+  if (status === "approuvee") items.push({ label: t("reimburse"), action: () => setExpenseStatusAction(id, "remboursee"), variant: "outline" });
+  return items.length ? <ActionButtons items={items} /> : null;
+}
+
+/** Paiement total ou partiel d'une facture (montant pré-rempli avec le reste dû). */
+export function PayInvoiceButton({ invoiceId, open, currency, bankAccounts, payments }: {
+  invoiceId: string; open: string; currency: string; bankAccounts: Option[]; payments: Option[];
+}) {
+  const t = useTranslations();
+  const [show, setShow] = useState(false);
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  const [form, setForm] = useState({ amount: open, paid_on: new Date().toISOString().slice(0, 10), method: "virement", reference: "", bank_account_id: "", payment_id: "" });
+  const { pending, state, run } = useRun();
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setShow(true)}>{t("finance.invoices.pay")}</Button>
+      <SidePanel open={show} onClose={() => setShow(false)} title={t("finance.invoices.pay")}>
+        <form className="space-y-3 text-sm" onSubmit={(e) => {
+          e.preventDefault();
+          run(() => mode === "new"
+            ? recordInvoicePaymentAction(invoiceId, { ...form, method: form.method as (typeof PAYMENT_METHODS)[number] })
+            : allocatePaymentAction(form.payment_id, invoiceId, form.amount), () => setShow(false));
+        }}>
+          {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
+          {payments.length > 0 && (
+            <div className="flex gap-3">
+              <label className="flex items-center gap-1"><input type="radio" checked={mode === "new"} onChange={() => setMode("new")} />{t("finance.payments.save")}</label>
+              <label className="flex items-center gap-1"><input type="radio" checked={mode === "existing"} onChange={() => setMode("existing")} />{t("finance.invoices.allocate")}</label>
+            </div>
+          )}
+          {mode === "existing" && (
+            <label className="block space-y-1"><span className="font-medium">{t("finance.payments.title")} *</span>
+              <Select required value={form.payment_id} onChange={(e) => setForm({ ...form, payment_id: e.target.value })}>
+                <option value="">—</option>{payments.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              </Select></label>
+          )}
+          <label className="block space-y-1"><span className="font-medium">{t("finance.payments.amount")} ({currency}) *</span>
+            <Input required inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></label>
+          {mode === "new" && (
+            <>
+              <label className="block space-y-1"><span className="font-medium">{t("fields.paid_on")} *</span>
+                <Input type="date" required value={form.paid_on} onChange={(e) => setForm({ ...form, paid_on: e.target.value })} /></label>
+              <label className="block space-y-1"><span className="font-medium">{t("fields.method")}</span>
+                <Select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+                  {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`enums.paymentMethod.${m}`)}</option>)}
+                </Select></label>
+              <label className="block space-y-1"><span className="font-medium">{t("fields.reference")}</span>
+                <Input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></label>
+              {bankAccounts.length > 0 && (
+                <label className="block space-y-1"><span className="font-medium">{t("fields.bank_account_id")}</span>
+                  <Select value={form.bank_account_id} onChange={(e) => setForm({ ...form, bank_account_id: e.target.value })}>
+                    <option value="">—</option>{bankAccounts.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}
+                  </Select></label>
+              )}
+            </>
+          )}
+          <Button type="submit" disabled={pending}>{t("common.save")}</Button>
+        </form>
+      </SidePanel>
+    </>
+  );
+}
+
+export function BudgetButtons({ projectId, hasBudget, hasOffer }: { projectId: string; hasBudget: boolean; hasOffer: boolean }) {
+  const t = useTranslations("finance.budget");
+  const items: Parameters<typeof ActionButtons>[0]["items"] = [];
+  if (hasOffer) items.push({ label: t("fromOffer"), action: () => createBudgetAction(projectId, "offer"), variant: "outline" });
+  if (hasBudget) items.push({ label: t("copy"), action: () => createBudgetAction(projectId, "copy"), variant: "outline" });
+  items.push({ label: t("create"), action: () => createBudgetAction(projectId, "empty"), variant: "outline" });
+  return <ActionButtons items={items} />;
+}
+
+export function ValidateBudget({ budgetId }: { budgetId: string }) {
+  const t = useTranslations("finance.budget");
+  const [reason, setReason] = useState("");
+  const { pending, state, run } = useRun();
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); run(() => validateBudgetAction(budgetId, reason)); }}>
+      <Input className="h-8 w-56" placeholder={t("reason")} aria-label={t("reason")} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} />
+      <Button type="submit" size="sm" variant="accent" disabled={pending}>{t("validate")}</Button>
+      <InlineErr state={state} />
+    </form>
+  );
+}
+
+export function BankImport({ accountId }: { accountId: string }) {
+  const t = useTranslations();
+  const { pending, state, run } = useRun();
+  return (
+    <form className="flex flex-wrap items-center gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(() => importBankStatementAction(accountId, fd)); }}>
+      <Input type="file" name="file" required accept=".csv,.xlsx" className="h-9 max-w-64" aria-label={t("finance.bank.import")} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("finance.bank.import")}</Button>
+      {state?.ok && <span role="status" className="text-xs text-muted">{t("finance.bank.imported", { inserted: Number(state.data?.inserted), duplicates: Number(state.data?.duplicates), errors: Number(state.data?.errors) })}</span>}
+      <InlineErr state={state} />
+    </form>
+  );
+}
+
+export function Reconcile({ transactionId, paymentId, label }: { transactionId: string; paymentId: string | null; label: string }) {
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Button size="sm" variant={paymentId ? "outline" : "ghost"} disabled={pending} onClick={() => run(() => reconcileAction(transactionId, paymentId))}>{label}</Button>
+      <InlineErr state={state} />
+    </span>
+  );
+}
+
+export function CloseMonth({ entities }: { entities: Option[] }) {
+  const t = useTranslations("finance.close");
+  const [entity, setEntity] = useState(entities[0]?.value ?? "");
+  const [month, setMonth] = useState("");
+  const { pending, state, run } = useRun();
+  return (
+    <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); if (confirm(t("confirm"))) run(() => closeMonthAction(entity, month)); }}>
+      <Select aria-label="Entité" value={entity} onChange={(e) => setEntity(e.target.value)} className="h-9 w-56">
+        {entities.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+      </Select>
+      <label className="space-y-1"><span className="block text-xs text-muted">{t("month")}</span>
+        <Input type="month" required value={month} onChange={(e) => setMonth(e.target.value)} className="h-9" /></label>
+      <Button type="submit" size="sm" disabled={pending || !entity}>{t("submit")}</Button>
+      <InlineErr state={state} />
+    </form>
+  );
+}
+
+export function CopyText({ text, label }: { text: string; label: string }) {
+  const t = useTranslations("common");
+  const [copied, setCopied] = useState(false);
+  return (
+    <details>
+      <summary className="cursor-pointer text-xs text-accent">{label}</summary>
+      <Textarea readOnly value={text} rows={9} className="mt-2 font-mono text-xs" aria-label={label} />
+      <Button size="sm" variant="outline" className="mt-1" onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); }}>{copied ? t("copied") : t("copy")}</Button>
+    </details>
+  );
+}

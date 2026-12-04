@@ -15,6 +15,11 @@ export const CAPABILITIES = {
   "field.use": ["admin", "chef_projet", "technicien"],
   "finance.view": ["admin", "direction", "finance"],
   "finance.edit": ["admin", "finance"],
+  /** Onglet Finances d'un projet (la RLS limite le chef de projet à ses projets) */
+  "finance.project": ["admin", "direction", "finance", "chef_projet"],
+  "purchases.view": ["admin", "direction", "chef_projet", "finance", "lecture"],
+  "purchases.edit": ["admin", "direction", "chef_projet", "finance"],
+  "purchases.approve": ["admin", "direction", "finance"],
   "resources.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
   "resources.edit": ["admin", "direction", "chef_projet"],
   "inbox.use": ["admin", "direction", "chef_projet", "finance"],

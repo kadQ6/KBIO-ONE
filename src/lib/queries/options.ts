@@ -41,6 +41,15 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
       case "opportunities":
         out.opportunities = await map(tx`SELECT id AS value, title AS label FROM opportunities WHERE archived_at IS NULL ORDER BY updated_at DESC LIMIT 500`);
         break;
+      case "pos":
+        out.pos = ctx.projectId
+          ? await map(tx`SELECT po.id AS value, po.reference || ' — ' || o.name || ' (' || po.currency || ')' AS label FROM purchase_orders po
+              JOIN organizations o ON o.id = po.supplier_org_id WHERE po.project_id = ${ctx.projectId} AND po.status NOT IN ('demande','annulee') ORDER BY po.reference`)
+          : [];
+        break;
+      case "bankAccounts":
+        out.bankAccounts = await map(tx`SELECT id AS value, name || ' (' || currency || ')' AS label FROM bank_accounts WHERE archived_at IS NULL ORDER BY name`);
+        break;
       case "rfqs":
         out.rfqs = ctx.opportunityId
           ? await map(tx`SELECT id AS value, title AS label FROM rfqs WHERE opportunity_id = ${ctx.opportunityId} ORDER BY created_at`)

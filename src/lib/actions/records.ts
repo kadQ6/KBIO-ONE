@@ -5,6 +5,7 @@ import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
 import type { Tx } from "@/lib/db";
 import type { ProjectType } from "@/lib/domain/enums";
+import { resolveFx } from "@/lib/queries/fx";
 import { PROJECT_TEMPLATES } from "@/lib/domain/projects";
 import { RECORD_DEFS, formDataToRecord, type RecordKind } from "@/lib/records/defs";
 import { mapError, zodFieldErrors, type ActionState } from "./result";
@@ -21,6 +22,22 @@ function revalidate(kind: RecordKind, projectId: unknown, recordId?: string) {
 }
 
 type Row = Record<string, string | number | boolean | string[] | null>;
+
+/** Pièces financières : date de référence du taux (taux daté vers la devise du projet, conservé sur la pièce). */
+const FX_DATE: Partial<Record<RecordKind, string>> = { contract: "signed_on", purchaseOrder: "ordered_on", invoice: "issue_date", expense: "spent_on" };
+
+async function applyFx(tx: Tx, kind: RecordKind, data: Row, editId: string | null) {
+  const col = FX_DATE[kind];
+  if (!col) return;
+  const [p] = await tx`SELECT currency FROM projects WHERE id = ${data.project_id as string}`;
+  if (!p) throw Object.assign(new Error("project"), { code: "42501" });
+  const day = (data[col] as string | null) ?? new Date().toISOString().slice(0, 10);
+  if (editId) {
+    const [cur] = await tx`SELECT currency, ${tx(col)}::text AS d, fx_rate::text AS fx_rate FROM ${tx(RECORD_DEFS[kind].table)} WHERE id = ${editId}`;
+    if (cur && cur.currency === data.currency && (cur.d ?? null) === (data[col] ?? null)) return; // taux conservé
+  }
+  Object.assign(data, await resolveFx(tx, String(data.currency), String(p.currency), day));
+}
 
 /** Projet : code auto (ENTITÉ-AAAA-NNN), devise par défaut de l'entité, modèle (onglets, jalons). */
 async function saveProject(tx: Tx, tenantId: string, data: Row, id: string | null, version: number, newId: string) {
@@ -71,6 +88,7 @@ export async function saveRecordAction(kind: RecordKind, _prev: ActionState, for
                  ON CONFLICT (project_id, user_id) DO UPDATE SET project_role = EXCLUDED.project_role`;
         return;
       }
+      await applyFx(tx, kind, data, editId);
       if (typeof id === "string" && id) {
         const res = await tx`UPDATE ${tx(def.table)} SET ${tx(data)} WHERE id = ${id} AND version = ${version}`;
         if (res.count === 0) throw new Error("VERSION_CONFLICT");

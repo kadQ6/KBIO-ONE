@@ -1,7 +1,264 @@
-import { PendingModule } from "@/components/pending-module";
+import Link from "next/link";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { DataTable } from "@/components/list/data-table";
+import { CreateRecordButton } from "@/components/records/record-panel";
+import { BankImport, CloseMonth, CopyText, Reconcile } from "@/components/finance/finance-client";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { dunningDraft, invoiceOpen, suggestReconciliations, type FinInvoice, type PaymentCandidate } from "@/lib/domain/finance";
+import { D, Decimal } from "@/lib/domain/money";
+import { loadFinance } from "@/lib/queries/finance";
+import { loadOptions } from "@/lib/queries/options";
+import { cn } from "@/lib/utils";
 
-export default async function Page() {
-  await requirePage("finance.view");
-  return <PendingModule moduleKey="finance" lot={3} />;
+export const metadata = { title: "Finances" };
+const VIEWS = ["synthese", "creances", "fournisseurs", "paiements", "banque", "clotures"] as const;
+type View = (typeof VIEWS)[number];
+type SP = { view?: string; entity?: string; account?: string };
+
+export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
+  const user = await requirePage("finance.view");
+  const sp = await searchParams;
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const lang = (await getLocale()) === "en" ? "en" : "fr";
+  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "synthese";
+  const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
+  const canEdit = can(user.role, "finance.edit");
+  const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const today = new Date().toISOString().slice(0, 10);
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const options = await loadOptions(tx, ["entities", "organizations", "bankAccounts"]);
+    const r: Record<string, Record<string, unknown>[]> = {};
+    let fin: Awaited<ReturnType<typeof loadFinance>> = new Map();
+    if (view === "synthese") {
+      r.projects = await tx`SELECT p.id, p.code, p.title, p.currency, p.status, le.code AS entity_code FROM projects p JOIN legal_entities le ON le.id = p.legal_entity_id
+        WHERE p.archived_at IS NULL AND p.status <> 'annule' AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.code LIMIT 300`;
+      fin = await loadFinance(tx, r.projects.map((p) => String(p.id)));
+    } else if (view === "creances" || view === "fournisseurs") {
+      r.invoices = await tx`SELECT i.*, o.name AS org_name, p.code AS project_code, p.id AS pid,
+          (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE invoice_id = i.id) AS allocated,
+          (SELECT coalesce(sum(amount_ttc), 0)::text FROM invoices x WHERE x.credited_invoice_id = i.id AND x.status = 'validee') AS credited
+        FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
+        WHERE i.status = 'validee' AND i.kind = 'facture' AND i.direction = ${view === "creances" ? "client" : "fournisseur"}
+          AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
+          AND ${view === "creances" ? tx`i.due_date < current_date` : tx`true`}
+        ORDER BY i.due_date NULLS LAST LIMIT 500`;
+    } else if (view === "paiements") {
+      r.payments = await tx`SELECT p.*, o.name AS org_name, le.code AS entity_code, ba.name AS account_name,
+          (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE payment_id = p.id) AS allocated,
+          (SELECT string_agg(i.number, ', ') FROM payment_allocations a JOIN invoices i ON i.id = a.invoice_id WHERE a.payment_id = p.id) AS invoices,
+          EXISTS (SELECT 1 FROM bank_transactions bt WHERE bt.payment_id = p.id) AS reconciled
+        FROM payments p JOIN organizations o ON o.id = p.org_id JOIN legal_entities le ON le.id = p.legal_entity_id LEFT JOIN bank_accounts ba ON ba.id = p.bank_account_id
+        WHERE ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.paid_on DESC LIMIT 300`;
+    } else if (view === "banque") {
+      r.accounts = await tx`SELECT a.*, le.code AS entity_code, (a.opening_balance + coalesce((SELECT sum(amount) FROM bank_transactions WHERE bank_account_id = a.id AND booked_on >= a.opening_date), 0))::text AS balance,
+          (SELECT count(*)::int FROM bank_transactions WHERE bank_account_id = a.id AND payment_id IS NULL) AS pending
+        FROM bank_accounts a JOIN legal_entities le ON le.id = a.legal_entity_id WHERE a.archived_at IS NULL ORDER BY a.name`;
+      const acc = r.accounts.find((a) => a.id === sp.account) ?? r.accounts[0];
+      if (acc) {
+        r.current = [acc];
+        r.txs = await tx`SELECT bt.*, p.reference AS pay_ref, o.name AS pay_org FROM bank_transactions bt LEFT JOIN payments p ON p.id = bt.payment_id LEFT JOIN organizations o ON o.id = p.org_id
+          WHERE bt.bank_account_id = ${acc.id as string} ORDER BY bt.booked_on DESC, bt.created_at DESC LIMIT 300`;
+        r.candidates = await tx`SELECT p.id, p.paid_on::text AS paid_on, p.amount::text AS amount, p.direction, p.reference, o.name AS org_name FROM payments p JOIN organizations o ON o.id = p.org_id
+          WHERE p.currency = ${acc.currency as string} AND p.legal_entity_id = ${acc.legal_entity_id as string} AND NOT EXISTS (SELECT 1 FROM bank_transactions WHERE payment_id = p.id)`;
+      }
+    } else {
+      r.closures = await tx`SELECT c.*, le.code AS entity_code, u.full_name AS author FROM period_closures c JOIN legal_entities le ON le.id = c.legal_entity_id
+        LEFT JOIN users u ON u.id = c.created_by ORDER BY c.month DESC, le.code`;
+    }
+    return { options, r, fin };
+  });
+  const { options, r, fin } = data;
+
+  const entityFilter = (
+    <form method="get" className="mb-4 flex flex-wrap items-end gap-2 text-sm">
+      <input type="hidden" name="view" value={view} />
+      <select name="entity" defaultValue={entity ?? ""} aria-label={t("fields.legal_entity_id")} className="h-9 rounded-md border border-border bg-surface px-2">
+        <option value="">{t("fields.legal_entity_id")} : {t("common.all")}</option>
+        {(options.entities ?? []).map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+      </select>
+      <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
+    </form>
+  );
+
+  return (
+    <>
+      <PageHeader title={t("finance.title")} actions={
+        <form method="get" action="/finance/export" className="flex flex-wrap items-end gap-2 text-sm">
+          {entity && <input type="hidden" name="entity" value={entity} />}
+          <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.from")}</span><input type="date" name="from" required defaultValue={`${today.slice(0, 4)}-01-01`} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
+          <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.to")}</span><input type="date" name="to" required defaultValue={today} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
+          <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("finance.export")}</button>
+        </form>
+      } />
+      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("finance.title")}>
+        {VIEWS.map((v) => (
+          <Link key={v} href={`/finance?view=${v}${entity ? `&entity=${entity}` : ""}`} aria-current={view === v ? "page" : undefined}
+            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
+            {t(`finance.views.${v}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {view === "synthese" && (() => {
+        const rows = (r.projects ?? []).map((p) => ({ p, f: fin.get(String(p.id))! })).filter((x) => x.f);
+        const active = rows.filter(({ f }) => !f.contracted.isZero() || !f.committed.isZero() || !f.invoiced.isZero() || f.budget);
+        const byCcy = new Map<string, Record<string, Decimal>>();
+        for (const { p, f } of active) {
+          const c = byCcy.get(String(p.currency)) ?? { contracted: D(0), invoiced: D(0), collected: D(0), committed: D(0), treasury: D(0), receivableDue: D(0), payableOpen: D(0) };
+          for (const k of Object.keys(c)) c[k] = c[k]!.plus((f as unknown as Record<string, Decimal>)[k]!);
+          byCcy.set(String(p.currency), c);
+        }
+        return (
+          <>
+            {entityFilter}
+            {byCcy.size > 0 && (
+              <Card className="mb-4">
+                <p className="mb-2 text-xs text-muted">{t("finance.byCurrency")}</p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="text-left text-xs text-muted"><tr><th className="py-1 pr-3">{t("fields.currency")}</th>
+                      {["contracted", "invoiced", "collected", "committed", "payableOpen", "receivableDue", "treasury"].map((k) => <th key={k} className="py-1 pr-3 text-right">{t(`finance.kpi.${k}`)}</th>)}</tr></thead>
+                    <tbody>{[...byCcy.entries()].map(([ccy, c]) => (
+                      <tr key={ccy} className="border-t border-border"><td className="py-1 pr-3 font-medium">{ccy}</td>
+                        {["contracted", "invoiced", "collected", "committed", "payableOpen", "receivableDue", "treasury"].map((k) => <td key={k} className={cn("py-1 pr-3 text-right", k === "receivableDue" && c[k]!.gt(0) && "text-danger")}>{money(c[k]!.toString(), ccy)}</td>)}
+                      </tr>))}</tbody>
+                  </table>
+                </div>
+              </Card>
+            )}
+            {active.length === 0 ? <EmptyState title={t("finance.projectsEmpty")} /> : (
+              <DataTable rows={active} rowKey={(x) => String(x.p.id)} rowClassName={(x) => (x.f.overBudget ? "bg-danger/5" : undefined)} columns={[
+                { key: "p", header: t("projects.title"), render: ({ p }) => <Link href={`/projects/${p.id}?tab=finances`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}<span className="block text-xs text-muted">{String(p.entity_code)} · {String(p.currency)}</span></Link> },
+                { key: "c", header: t("finance.kpi.contracted"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.contracted.toString(), String(p.currency)) },
+                { key: "i", header: t("finance.kpi.invoiced"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.invoiced.toString(), String(p.currency)) },
+                { key: "e", header: t("finance.kpi.committed"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.overBudget ? "text-danger" : undefined}>{money(f.committed.toString(), String(p.currency))}{f.budget ? <span className="block text-xs text-muted">/ {money(f.budget.toString(), String(p.currency))}</span> : null}</span> },
+                { key: "t", header: t("finance.kpi.treasury"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.treasury.isNegative() ? "text-danger" : undefined}>{money(f.treasury.toString(), String(p.currency))}</span> },
+                { key: "r", header: t("finance.kpi.receivableDue"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.receivableDue.gt(0) ? "text-danger" : undefined}>{money(f.receivableDue.toString(), String(p.currency))}</span> },
+                { key: "m", header: t("finance.kpi.margin"), className: "text-right whitespace-nowrap", render: ({ p, f }) => f.margin ? <>{money(f.margin.toString(), String(p.currency))}<span className="block text-xs text-muted">{fmt.number(f.marginRate!.mul(100).toNumber(), { maximumFractionDigits: 1 })} %</span></> : "—" },
+              ]} />
+            )}
+          </>
+        );
+      })()}
+
+      {(view === "creances" || view === "fournisseurs") && (() => {
+        const rows = (r.invoices ?? []).map((i) => ({ i, open: invoiceOpen(i as unknown as FinInvoice) })).filter((x) => x.open.gt(0));
+        return (
+          <>
+            {entityFilter}
+            {rows.length === 0 ? <EmptyState title={t(view === "creances" ? "finance.receivables.empty" : "finance.payables.empty")} /> : (
+              <DataTable rows={rows} rowKey={(x) => String(x.i.id)} columns={[
+                { key: "n", header: t("fields.number"), render: ({ i }) => <Link href={`/projects/${i.pid}?tab=finances`} className="hover:underline"><span className="font-medium">{String(i.number)}</span><span className="block text-xs text-muted">{String(i.org_name)} · {String(i.project_code)}</span></Link> },
+                { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: ({ i }) => {
+                  const late = i.due_date && String(i.due_date) < today ? Math.floor((Date.parse(today) - Date.parse(String(i.due_date))) / 86_400_000) : 0;
+                  return <>{d(i.due_date)}{late > 0 ? <span className="block"><Badge tone="danger">{t("finance.receivables.daysLate", { n: late })}</Badge></span> : null}</>;
+                } },
+                { key: "ttc", header: t("fields.amount_ttc"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ i }) => money(i.amount_ttc, String(i.currency)) },
+                { key: "open", header: t("finance.invoices.open"), className: "text-right whitespace-nowrap font-medium", render: ({ i, open }) => money(open.toString(), String(i.currency)) },
+                { key: "draft", header: "", render: ({ i, open }) => view === "creances" ? <CopyText label={t("finance.invoices.dunning")}
+                  text={dunningDraft({ number: String(i.number), issue_date: d(i.issue_date), due_date: d(i.due_date), open: fmt.number(open.toNumber(), { minimumFractionDigits: 2 }), currency: String(i.currency) }, String(i.org_name), lang)} /> : null },
+              ]} />
+            )}
+          </>
+        );
+      })()}
+
+      {view === "paiements" && (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            {entityFilter}
+            {canEdit && <CreateRecordButton kind="payment" title={t("finance.payments.new")} label={t("finance.payments.new")} options={options} />}
+          </div>
+          {(r.payments ?? []).length === 0 ? <EmptyState title={t("finance.payments.empty")} /> : (
+            <DataTable rows={r.payments!} rowKey={(p) => String(p.id)} columns={[
+              { key: "date", header: t("fields.paid_on"), className: "whitespace-nowrap", render: (p) => d(p.paid_on) },
+              { key: "org", header: t("fields.org_id"), render: (p) => <>{String(p.org_name)}<span className="block text-xs text-muted">{t(`enums.paymentDirection.${p.direction}`)} · {String(p.entity_code)}{p.reference ? ` · ${p.reference}` : ""}</span></> },
+              { key: "amt", header: t("fields.amount"), className: "text-right whitespace-nowrap", render: (p) => <span className={p.direction === "decaissement" ? "text-danger" : undefined}>{p.direction === "decaissement" ? "−" : "+"}{money(p.amount, String(p.currency))}</span> },
+              { key: "alloc", header: t("finance.payments.allocated"), hideOnMobile: true, render: (p) => {
+                const free = D(p.amount as string).minus(p.allocated as string);
+                return <>{String(p.invoices ?? "—")}{free.gt(0) ? <span className="block"><Badge tone="warn">{t("finance.payments.unallocated")} {money(free.toString(), String(p.currency))}</Badge></span> : null}</>;
+              } },
+              { key: "rec", header: t("finance.bank.reconciled"), hideOnMobile: true, render: (p) => p.reconciled ? <Badge tone="ok">✓</Badge> : "—" },
+            ]} />
+          )}
+        </>
+      )}
+
+      {view === "banque" && (() => {
+        const acc = r.current?.[0];
+        const txs = r.txs ?? [];
+        const suggestions = acc ? suggestReconciliations(
+          txs.filter((x) => !x.payment_id).map((x) => ({ id: String(x.id), booked_on: String(x.booked_on instanceof Date ? x.booked_on.toISOString().slice(0, 10) : x.booked_on), amount: String(x.amount), label: String(x.label), reference: (x.reference as string) ?? null })),
+          (r.candidates ?? []) as unknown as PaymentCandidate[]) : [];
+        const sugBy = new Map(suggestions.map((s) => [s.transactionId, s]));
+        const cand = new Map((r.candidates ?? []).map((c) => [String(c.id), c]));
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold">{t("finance.bank.accounts")}</h2>
+              {canEdit && <CreateRecordButton kind="bankAccount" title={t("finance.bank.newAccount")} label={t("finance.bank.newAccount")} size="sm" variant="outline" options={options} />}
+            </div>
+            {(r.accounts ?? []).length === 0 ? <EmptyState title={t("finance.bank.accountsEmpty")} /> : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {r.accounts!.map((a) => (
+                  <Link key={String(a.id)} href={`/finance?view=banque&account=${a.id}`} className={cn("rounded-lg border bg-surface p-3 hover:bg-surface-2", acc?.id === a.id ? "border-accent" : "border-border")}>
+                    <p className="font-medium">{String(a.name)}</p>
+                    <p className="text-xs text-muted">{String(a.entity_code)} · {String(a.bank ?? "")} {String(a.account_ref ?? "")}</p>
+                    <p className="mt-1 text-lg font-semibold">{money(a.balance, String(a.currency))}</p>
+                    {Number(a.pending) > 0 && <Badge tone="warn">{t("finance.bank.toReconcile")} : {String(a.pending)}</Badge>}
+                  </Link>
+                ))}
+              </div>
+            )}
+            {acc && (
+              <Card>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div><h2 className="font-medium">{t("finance.bank.transactions")} — {String(acc.name)}</h2><p className="text-xs text-muted">{t("finance.bank.balanceHint")}</p></div>
+                  {canEdit && <BankImport accountId={String(acc.id)} />}
+                </div>
+                {txs.length === 0 ? <p className="text-sm text-muted">—</p> : (
+                  <DataTable rows={txs} rowKey={(x) => String(x.id)} columns={[
+                    { key: "d", header: t("finance.payments.date"), className: "whitespace-nowrap", render: (x) => d(x.booked_on) },
+                    { key: "l", header: t("fields.label"), render: (x) => <>{String(x.label)}{x.reference ? <span className="block text-xs text-muted">{String(x.reference)}</span> : null}</> },
+                    { key: "a", header: t("fields.amount"), className: "text-right whitespace-nowrap", render: (x) => <span className={Number(x.amount) < 0 ? "text-danger" : undefined}>{money(x.amount, String(acc.currency))}</span> },
+                    { key: "r", header: t("finance.bank.reconciled"), render: (x) => {
+                      if (x.payment_id) return <span className="inline-flex flex-wrap items-center gap-1"><Badge tone="ok">✓ {String(x.pay_org ?? "")} {String(x.pay_ref ?? "")}</Badge>{canEdit && <Reconcile transactionId={String(x.id)} paymentId={null} label={t("finance.bank.unreconcile")} />}</span>;
+                      const s = sugBy.get(String(x.id));
+                      if (!s) return <span className="text-xs text-muted">{t("finance.bank.noSuggestion")}</span>;
+                      const p = cand.get(s.paymentId)!;
+                      return <span className="inline-flex flex-wrap items-center gap-1 text-xs">{t("finance.bank.suggestion")} : {String(p.org_name)} · {d(p.paid_on)} {p.reference ? `· ${p.reference}` : ""}
+                        {canEdit && <Reconcile transactionId={String(x.id)} paymentId={s.paymentId} label={t("finance.bank.reconcile")} />}</span>;
+                    } },
+                  ]} />
+                )}
+              </Card>
+            )}
+          </div>
+        );
+      })()}
+
+      {view === "clotures" && (
+        <div className="space-y-4">
+          <Card>
+            <h2 className="mb-1 font-medium">{t("finance.close.title")}</h2>
+            <p className="mb-3 text-xs text-muted">{t("finance.close.hint")}</p>
+            {canEdit && <CloseMonth entities={options.entities ?? []} />}
+          </Card>
+          {(r.closures ?? []).length === 0 ? <EmptyState title={t("finance.close.empty")} /> : (
+            <DataTable rows={r.closures!} rowKey={(c) => String(c.id)} columns={[
+              { key: "m", header: t("fields.month"), render: (c) => fmt.dateTime(new Date(String(c.month)), { month: "long", year: "numeric" }) },
+              { key: "e", header: t("fields.legal_entity_id"), render: (c) => String(c.entity_code) },
+              { key: "a", header: "", render: (c) => <span className="text-xs text-muted">{String(c.author ?? "")} · {d(c.created_at)}</span> },
+            ]} />
+          )}
+        </div>
+      )}
+    </>
+  );
 }
