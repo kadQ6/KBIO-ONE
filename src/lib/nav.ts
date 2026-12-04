@@ -23,6 +23,7 @@ export const NAV: NavItem[] = [
 /** Entrées du menu « + Nouveau ». N'y ajouter qu'un parcours réellement implémenté. */
 export interface NewItem { labelKey: string; href: string; capability: Capability }
 export const NEW_ITEMS: NewItem[] = [
+  { labelKey: "business.new", href: "/business?new=1", capability: "business.edit" },
   { labelKey: "projects.new", href: "/projects?new=1", capability: "projects.create" },
   { labelKey: "projects.newAction", href: "/today?newAction=1", capability: "projects.view" },
   { labelKey: "resources.newOrganization", href: "/resources?tab=organizations&new=1", capability: "resources.edit" },

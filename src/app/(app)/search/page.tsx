@@ -18,6 +18,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     (SELECT 'project' AS type, p.id, p.code || ' — ' || p.title AS label, p.status::text AS sub, '/projects/' || p.id AS href, ts_rank(p.search, q.q) AS rank
        FROM projects p, q WHERE p.search @@ q.q ORDER BY rank DESC LIMIT 10)
     UNION ALL
+    (SELECT 'opportunity', o.id, o.code || ' — ' || o.title, o.stage::text, '/business/' || o.id, ts_rank(o.search, q.q)
+       FROM opportunities o, q WHERE o.search @@ q.q AND o.archived_at IS NULL ORDER BY 6 DESC LIMIT 10)
+    UNION ALL
+    (SELECT 'tender', t.id, coalesce(t.reference || ' — ', '') || left(t.object, 120), o.code, '/business/' || t.opportunity_id || '?tab=ao', ts_rank(t.search, q.q)
+       FROM tenders t JOIN opportunities o ON o.id = t.opportunity_id, q WHERE t.search @@ q.q ORDER BY 6 DESC LIMIT 10)
+    UNION ALL
     (SELECT 'organization', o.id, o.name, o.city, '/resources?tab=organizations&q=' || o.name, ts_rank(o.search, q.q)
        FROM organizations o, q WHERE o.search @@ q.q AND o.archived_at IS NULL ORDER BY 6 DESC LIMIT 10)
     UNION ALL
@@ -52,7 +58,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   <Link href={h.href} className="flex items-center gap-3 px-3 py-2 hover:bg-surface-2">
                     <Badge tone="accent">{t(`search.types.${h.type}`)}</Badge>
                     <span className="min-w-0 flex-1 truncate font-medium">{h.label}</span>
-                    {h.sub && <span className="truncate text-xs text-muted">{h.type === "project" ? t(`enums.projectStatus.${h.sub}`) : h.sub}</span>}
+                    {h.sub && <span className="truncate text-xs text-muted">{h.type === "project" ? t(`enums.projectStatus.${h.sub}`) : h.type === "opportunity" ? t(`enums.oppStage.${h.sub}`) : h.sub}</span>}
                   </Link>
                 </li>
               ))}

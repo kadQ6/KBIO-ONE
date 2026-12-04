@@ -49,6 +49,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
       q.sites = await tx`SELECT s.id, s.name FROM project_sites ps JOIN sites s ON s.id = ps.site_id WHERE ps.project_id = ${id}`;
+      // Opportunité d'origine (visible seulement si l'utilisateur a accès au Business : RLS)
+      q.origin = await tx`SELECT id, code FROM opportunities WHERE converted_project_id = ${id}`;
     } else if (tab === "journal") {
       q.activities = await tx`SELECT a.*, u.full_name AS author, s.name AS site_name FROM activities a LEFT JOIN users u ON u.id = a.created_by LEFT JOIN sites s ON s.id = a.site_id
         WHERE a.project_id = ${id} ORDER BY occurred_on DESC, a.created_at DESC LIMIT 100`;
@@ -135,6 +137,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   [t("fields.currency"), p.currency], [t("fields.contract_ref"), p.contract_ref ?? "—"],
                   [t("projects.sites"), (q.sites ?? []).map((s) => s.name).join(", ") || "—"],
                 ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{k}</dt><dd>{String(v)}</dd></div>)}
+                {(q.origin ?? []).map((o) => (
+                  <div key={String(o.id)}><dt className="text-xs text-muted">{t("projects.origin")}</dt>
+                    <dd><Link href={`/business/${o.id}`} className="font-mono text-accent hover:underline">{String(o.code)}</Link></dd></div>
+                ))}
               </dl>
               {p.description && <p className="mt-4 whitespace-pre-wrap border-t border-border pt-3 text-sm">{p.description}</p>}
             </Card>

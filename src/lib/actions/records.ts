@@ -11,9 +11,21 @@ import { mapError, zodFieldErrors, type ActionState } from "./result";
 
 const ARCHIVABLE = new Set<RecordKind>(["organization", "contact", "site", "location"]);
 
-function revalidate(kind: RecordKind, projectId: unknown, recordId?: string) {
+/** Numérotation automatique des lignes dans leur parent (si non saisie). */
+const AUTO_NUMBER: Partial<Record<RecordKind, { column: string; parent: string }>> = {
+  requirement: { column: "line_no", parent: "rfq_id" },
+  quoteLine: { column: "line_no", parent: "quote_id" },
+  proposalLine: { column: "line_no", parent: "version_id" },
+  proposalVersion: { column: "version_no", parent: "opportunity_id" },
+};
+
+/** Éléments de travail supprimables (la RLS et les triggers restent la barrière : versions validées immuables). */
+const DELETABLE = new Set<RecordKind>(["requirement", "rfqSupplier", "supplierQuote", "quoteLine", "proposalLine", "proposalVersion"]);
+
+function revalidate(kind: RecordKind, projectId: unknown, recordId?: string, opportunityId?: unknown) {
   for (const p of RECORD_DEFS[kind].revalidate as string[]) {
-    if (p.includes(":project")) { if (typeof projectId === "string") revalidatePath(p.replace(":project", projectId)); }
+    if (p.includes(":opportunity")) { if (typeof opportunityId === "string") revalidatePath(p.replace(":opportunity", opportunityId)); }
+    else if (p.includes(":project")) { if (typeof projectId === "string") revalidatePath(p.replace(":project", projectId)); }
     else if (p.includes(":id")) { if (recordId) revalidatePath(p.replace(":id", recordId)); }
     else revalidatePath(p);
   }
@@ -50,6 +62,24 @@ async function saveProject(tx: Tx, tenantId: string, data: Row, id: string | nul
   }
 }
 
+/** Opportunité : code OPP-AAAA-NNN, devise par défaut de l'entité, responsable par défaut = créateur. */
+async function saveOpportunity(tx: Tx, tenantId: string, userId: string, data: Row, id: string | null, version: number, newId: string) {
+  if (id) {
+    const patch = { ...data };
+    if (!patch.currency) delete patch.currency;
+    const res = await tx`UPDATE opportunities SET ${tx(patch)} WHERE id = ${id} AND version = ${version}`;
+    if (res.count === 0) throw new Error("VERSION_CONFLICT");
+    return;
+  }
+  const [entity] = await tx`SELECT currency, country FROM legal_entities WHERE id = ${data.legal_entity_id as string}`;
+  if (!entity) throw Object.assign(new Error("entity"), { code: "42501" });
+  const [{ c }] = (await tx`SELECT app.next_code('OPP') AS c`) as unknown as [{ c: string }];
+  await tx`INSERT INTO opportunities ${tx({
+    ...data, id: newId, tenant_id: tenantId, code: c, currency: data.currency ?? entity.currency, country: data.country ?? entity.country,
+    owner_id: data.owner_id ?? userId,
+  })}`;
+}
+
 /** Création / modification générique : capacité → Zod → RLS → verrou optimiste. */
 export async function saveRecordAction(kind: RecordKind, _prev: ActionState, form: FormData): Promise<ActionState> {
   try {
@@ -65,6 +95,13 @@ export async function saveRecordAction(kind: RecordKind, _prev: ActionState, for
     const editId = typeof id === "string" && id ? id : null;
     await dbAsCurrentUser(async (tx, u) => {
       if (kind === "project") return saveProject(tx, u.tenantId, data, editId, version, newId);
+      if (kind === "opportunity") return saveOpportunity(tx, u.tenantId, u.userId, data, editId, version, newId);
+      const auto = AUTO_NUMBER[kind];
+      if (auto && !editId && data[auto.column] == null && typeof data[auto.parent] === "string") {
+        const [{ n }] = (await tx`SELECT coalesce(max(${tx(auto.column)}), 0) + 1 AS n FROM ${tx(def.table)} WHERE ${tx(auto.parent)} = ${data[auto.parent] as string}`) as unknown as [{ n: number }];
+        data[auto.column] = n;
+      }
+      if (auto && editId && data[auto.column] == null) delete data[auto.column];
       if (kind === "projectMember") {
         await tx`INSERT INTO project_members ${tx({ ...data, tenant_id: u.tenantId, created_by: u.userId })}
                  ON CONFLICT (project_id, user_id) DO UPDATE SET project_role = EXCLUDED.project_role`;
@@ -77,8 +114,23 @@ export async function saveRecordAction(kind: RecordKind, _prev: ActionState, for
         await tx`INSERT INTO ${tx(def.table)} ${tx({ ...data, id: newId, tenant_id: u.tenantId })}`;
       }
     });
-    revalidate(kind, data.project_id, editId ?? newId);
+    revalidate(kind, data.project_id, editId ?? newId, data.opportunity_id);
     return { ok: true, data: { id: editId ?? newId } };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Suppression d'un élément de travail Business (lignes, fournisseurs consultés, devis, brouillons d'offre). */
+export async function deleteRecordAction(kind: RecordKind, id: string): Promise<ActionState> {
+  try {
+    if (!DELETABLE.has(kind)) return { error: "errors.validation" };
+    const def = RECORD_DEFS[kind];
+    await requireCapability(def.capability);
+    const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(def.table)} WHERE id = ${z.uuid().parse(id)} RETURNING opportunity_id`);
+    if (res.count === 0) return { error: "errors.forbidden" };
+    revalidate(kind, null, undefined, res[0]!.opportunity_id);
+    return { ok: true };
   } catch (e) {
     return mapError(e);
   }

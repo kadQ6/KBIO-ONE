@@ -14,6 +14,11 @@ src/lib/db/           pool + withUser / withSystem
 src/lib/auth/         crypto, sessions, permissions, gardes
 src/lib/actions/      Server Actions (validation Zod + capacité + RLS)
 src/lib/validation/   schémas Zod partagés
+src/lib/domain/       règles métier pures (priorisation, transitions, calculs Business)
+src/lib/import/       extraction de devis XLSX/CSV
+src/lib/storage/      adaptateur de stockage privé des originaux
+src/lib/export/       exports XLSX
+src/app/api/          téléchargements (documents, exports) contrôlés par RLS
 tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 ```
 
@@ -30,6 +35,10 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 10. **Périmètre projet (RLS)** : lecteurs globaux = admin/direction/finance/lecture (dans leurs entités) ; autres rôles = responsable ou membre. Écriture : `project_write_ok` (non observateur) ; gestion (fiche, statut, équipe, levée de réserve) : `project_manage_ok`.
 11. **Insertions** : l'id est généré côté serveur (`randomUUID`) ; pas de `RETURNING` dépendant de la policy SELECT.
 12. **Recherche** : colonnes `search tsvector` générées (`app.norm` = lower+unaccent), requêtes préfixées via `toPrefixQuery` ; chaque sous-requête reste sous RLS.
+
+13. **Montants et taux** : jamais de `number` JS vers une colonne `NUMERIC` (le driver le refuse) — toujours une chaîne décimale ; calculs via `decimal.js` (`src/lib/domain/business.ts`), formules identiques aux fonctions SQL quand la base calcule aussi (totaux d'offre).
+14. **Business** : voir ADR 0004 (périmètre par entité, tables filles à clés composites, workflow SQL, versions d'offre immuables, conversion idempotente).
+15. **Fichiers** : dépôt → empreinte → stockage `<tenant>/<sha256>` → ligne `documents` ; lecture uniquement via route RLS. Toute extraction est une proposition (aperçu) et est recalculée côté serveur à la validation.
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).
