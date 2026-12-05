@@ -1,7 +1,8 @@
-import { getTranslations } from "next-intl/server";
+import { getTimeZone, getTranslations } from "next-intl/server";
 import { MobileNav } from "@/components/shell/mobile-nav";
 import { OfflineBanner } from "@/components/shell/offline-banner";
 import { Sidebar } from "@/components/shell/sidebar";
+import { TimeZoneSync } from "@/components/shell/timezone-sync";
 import { Topbar } from "@/components/shell/topbar";
 import { can } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
@@ -10,6 +11,7 @@ import { NAV, NEW_ITEMS } from "@/lib/nav";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const t = await getTranslations();
+  const timeZone = await getTimeZone();
   const nav = NAV.filter((i) => !i.capability || can(user.role, i.capability));
   const newItems = NEW_ITEMS.filter((i) => can(user.role, i.capability));
   const newLabels = Object.fromEntries(newItems.map((i) => [i.labelKey, t(i.labelKey)]));
@@ -30,6 +32,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main id="main" className="flex-1 px-4 py-6 pb-20 md:px-8 md:pb-8">{children}</main>
       </div>
       <MobileNav items={nav} />
+      <TimeZoneSync current={timeZone} />
     </div>
   );
 }

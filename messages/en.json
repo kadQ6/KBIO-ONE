@@ -2278,5 +2278,51 @@
       "empty": "No unavailability.",
       "hint": "No medical or personal reason is stored: only type and dates."
     }
+  },
+  "agenda": {
+    "title": "Calendar",
+    "pageTitle": "Calendar",
+    "pageHint": "Your appointments for the next 7 days, read from your calendar (read-only).",
+    "defaultLabel": "Calendar",
+    "next14": "Upcoming days",
+    "connection": "Calendar connection",
+    "open": "Open",
+    "connect": "Connect my calendar",
+    "fix": "Fix the connection",
+    "notConnected": "No calendar connected. Add the private iCal address of your Google calendar (or Outlook, iCloud) to see your appointments here.",
+    "empty": "No appointment in the next {days} days.",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "allDay": "All day",
+    "more": "+ {n} more",
+    "refresh": "Refresh",
+    "readAt": "read at {date}",
+    "lastSuccess": "Last successful read: {date}.",
+    "f": {
+      "label": "Calendar name",
+      "url": "Private iCal address",
+      "urlKept": "Address saved (type to replace it)",
+      "urlHint": "Starts with https://calendar.google.com/… or webcal://. It is encrypted and never shown again."
+    },
+    "save": "Save and test",
+    "testing": "Testing…",
+    "tested": "Calendar connected: {n} event(s) read for the coming days.",
+    "disconnect": "Disconnect",
+    "confirmDisconnect": "Disconnect the calendar? The saved address will be erased; your appointments stay in your calendar.",
+    "howTo": "Where to find the address in Google Calendar",
+    "step1": "Open Google Calendar on a computer, then ⚙ Settings.",
+    "step2": "In the left column, click your calendar (under “Settings for my calendars”).",
+    "step3": "Scroll to “Secret address in iCal format” and copy it.",
+    "step4": "Paste it above, then “Save and test”.",
+    "privacy": "This address gives read access to your calendar: do not share it. You can reset it at any time in Google Calendar (the old one then stops working).",
+    "err": {
+      "invalid": "Invalid address: it must start with https:// or webcal://.",
+      "host": "Address refused: only Google Calendar, Outlook and iCloud are accepted.",
+      "network": "Calendar unreachable for now. Try again later.",
+      "notFound": "Address refused by the calendar service (reset or incorrect).",
+      "format": "The response is not a readable iCal calendar.",
+      "tooLarge": "Calendar too large (over 5 MB).",
+      "noKey": "Connector encryption key missing on the server: cannot connect."
+    }
   }
 }

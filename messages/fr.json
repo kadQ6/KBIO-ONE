@@ -2278,5 +2278,51 @@
       "empty": "Aucune indisponibilité.",
       "hint": "Aucun motif médical ou personnel n'est enregistré : seulement le type et les dates."
     }
+  },
+  "agenda": {
+    "title": "Agenda",
+    "pageTitle": "Agenda",
+    "pageHint": "Vos rendez-vous des 7 prochains jours, lus depuis votre agenda (lecture seule).",
+    "defaultLabel": "Agenda",
+    "next14": "Prochains jours",
+    "connection": "Connexion de l'agenda",
+    "open": "Ouvrir",
+    "connect": "Connecter mon agenda",
+    "fix": "Corriger la connexion",
+    "notConnected": "Aucun agenda connecté. Ajoutez l'adresse iCal privée de votre agenda Google (ou Outlook, iCloud) pour voir vos rendez-vous ici.",
+    "empty": "Aucun rendez-vous dans les {days} prochains jours.",
+    "today": "Aujourd'hui",
+    "tomorrow": "Demain",
+    "allDay": "Journée",
+    "more": "+ {n} autre(s)",
+    "refresh": "Actualiser",
+    "readAt": "lu à {date}",
+    "lastSuccess": "Dernière lecture réussie : {date}.",
+    "f": {
+      "label": "Nom de l'agenda",
+      "url": "Adresse iCal privée",
+      "urlKept": "Adresse enregistrée (saisir pour la remplacer)",
+      "urlHint": "Commence par https://calendar.google.com/… ou webcal://. Elle est chiffrée et jamais réaffichée."
+    },
+    "save": "Enregistrer et tester",
+    "testing": "Test en cours…",
+    "tested": "Agenda connecté : {n} évènement(s) lu(s) sur les prochains jours.",
+    "disconnect": "Déconnecter",
+    "confirmDisconnect": "Déconnecter l'agenda ? L'adresse enregistrée sera effacée ; vos rendez-vous restent dans votre agenda.",
+    "howTo": "Où trouver l'adresse dans Google Agenda",
+    "step1": "Ouvrez Google Agenda sur ordinateur, puis ⚙ Paramètres.",
+    "step2": "Dans la colonne de gauche, cliquez sur votre agenda (sous « Paramètres de mes agendas »).",
+    "step3": "Descendez jusqu'à « Adresse secrète au format iCal » et copiez-la.",
+    "step4": "Collez-la ci-dessus puis « Enregistrer et tester ».",
+    "privacy": "Cette adresse donne accès en lecture à votre agenda : ne la partagez pas. Vous pouvez la réinitialiser à tout moment dans Google Agenda (l'ancienne cesse alors de fonctionner).",
+    "err": {
+      "invalid": "Adresse invalide : elle doit commencer par https:// ou webcal://.",
+      "host": "Adresse refusée : seuls Google Agenda, Outlook et iCloud sont acceptés.",
+      "network": "Agenda injoignable pour le moment. Réessayez plus tard.",
+      "notFound": "Adresse refusée par le service d'agenda (réinitialisée ou incorrecte).",
+      "format": "La réponse n'est pas un agenda iCal lisible.",
+      "tooLarge": "Agenda trop volumineux (plus de 5 Mo).",
+      "noKey": "Clé de chiffrement des connecteurs absente sur le serveur : connexion impossible."
+    }
   }
 }

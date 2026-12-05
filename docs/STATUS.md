@@ -163,6 +163,14 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Correctif transverse : après une erreur serveur, React 19 réinitialisait les formulaires (saisies perdues, **listes revenues silencieusement au premier choix** — risque d'enregistrer une autre valeur que celle choisie). Tous les formulaires à action conservent désormais leurs valeurs (`src/lib/form.ts`).
 - Tests : db +1 ; E2E logistique étendu (réservation refusée au-delà du stock, puis acceptée avec la même pièce, consommation imputée, disponible affiché). `npm test` 228/228, E2E 27/27, lint, typecheck, build OK.
 
+## Agenda (lecture seule) et fuseau horaire — livré (2026-12-06, retour utilisateur)
+- Connexion par **adresse iCal privée** (Google Agenda ; Outlook et iCloud acceptés), par utilisateur : migration `0019_calendar` (+ down) ajoute `calendar` aux fournisseurs de `connections` ; adresse **chiffrée** (`connection_secrets`, AES-256-GCM), jamais réaffichée (champ vidé après succès), effacée à la déconnexion. Hôtes autorisés uniquement (pas de SSRF, redirections contrôlées), 10 s, 5 Mo max, cache 10 min, état dernier succès / erreur visible.
+- Lecture `ical.js` : fuseaux VTIMEZONE, récurrences, exceptions déplacées, dates exclues, annulés ignorés (`src/lib/domain/calendar.ts`, tests unitaires).
+- Aujourd'hui : carte **Agenda** (7 jours, groupés par jour, actualiser, lien vers `/today/agenda`) ; états « non connecté » (bouton Connecter), « erreur » (motif + lien de correction). Page `/today/agenda` : prochains jours, connexion, renommage sans ressaisir l'adresse, mode d'emploi Google Agenda.
+- **Fuseau horaire** : détecté sur l'appareil (cookie `kbio_tz`, Europe/Paris par défaut) ; la date de fraîcheur et la date du jour d'Aujourd'hui sont désormais locales (ex. Djibouti) au lieu de Paris/UTC. E2E fixés sur Europe/Paris.
+- Limite connue : lecture seule (pas de création d'évènement). L'écriture nécessitera l'API Google Calendar avec un client OAuth Google (identifiants à créer par K'BIO).
+- Vérifié : connexion réelle à un agenda Google public, refus d'un hôte non autorisé, renommage, déconnexion (secret effacé). `npm test` 226/226, E2E 26/26, lint, typecheck, build.
+
 ## Refonte de la rubrique Aujourd'hui — livré (2026-12-06, retour utilisateur)
 - 4 chiffres clés cliquables (ancre vers le détail) : actions à 7 jours (dont en retard), à arbitrer, projets en vigilance (sur actifs), créances échues avec montants **par devise sans addition** — remplacée par échéances commerciales ou jalons selon les droits.
 - Briefing du jour **déterministe** (3 lignes calculées depuis les mêmes données affichées : actions, prochaine échéance, points bloquants), sans IA ; le briefing IA reste accessible si l'assistant est activé.

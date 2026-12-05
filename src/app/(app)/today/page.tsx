@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { Suspense } from "react";
+import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { Badge, Card, PageHeader, Skeleton } from "@/components/ui/feedback";
+import { AgendaCard } from "@/components/agenda/agenda-card";
 import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize, projectHealth, totalsByCurrency, type Health } from "@/lib/domain/today";
@@ -17,7 +19,7 @@ type R = Record<string, unknown>;
 
 function Section({ id, title, count, children }: { id?: string; title: string; count?: number; children: React.ReactNode }) {
   return (
-    <Card className="scroll-mt-20" {...(id ? { id } : {})}>
+    <Card className="scroll-mt-20" id={id}>
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-fg">{title}{count !== undefined && <Badge>{count}</Badge>}</h2>
       {children}
     </Card>
@@ -30,7 +32,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const t = await getTranslations();
   const fmt = await getFormatter();
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const timeZone = await getTimeZone();
+  // Date du jour dans le fuseau de l'utilisateur (et non en UTC)
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const d = (v: unknown) => fmt.dateTime(new Date(String(v)), { dateStyle: "medium" });
 
   const data = await dbAsCurrentUser(async (tx) => {
@@ -229,6 +233,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </div>
 
         <div className="space-y-4">
+          <Suspense fallback={<Card><Skeleton className="h-24 w-full" /></Card>}>
+            <AgendaCard userId={user.userId} tenantId={user.tenantId} />
+          </Suspense>
+
           <Section id="decisions" title={t("today.decisions")} count={decisions.length}>
             {decisions.length === 0 ? <p className="text-sm text-muted">{t("today.decisionsEmpty")}</p> : (
               <ul className="space-y-2.5 text-sm">
@@ -338,7 +346,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             )}
           </Section>
 
-          <Alert tone="info">{t("today.agendaPending")}</Alert>
         </div>
       </div>
     </div>
