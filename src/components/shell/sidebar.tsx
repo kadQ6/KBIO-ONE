@@ -7,6 +7,7 @@ import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "@/lib/nav";
 import { ICONS } from "./icons";
+import { BrandLogo } from "@/components/brand/brand-logo";
 
 const KEY = "kbio.sidebar.collapsed";
 
@@ -53,11 +54,14 @@ export function Sidebar({ items }: { items: NavItem[] }) {
 
   return (
     <aside className={cn("hidden shrink-0 flex-col bg-sidebar text-sidebar-fg md:flex", collapsed ? "w-16" : "w-60")}>
-      <div className={cn("flex h-14 items-center gap-2 px-4", collapsed && "justify-center px-0")}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.svg" alt="" className="h-7 w-7" />
-        {!collapsed && <span className="font-semibold tracking-tight text-white">K&apos;BIO ONE</span>}
-      </div>
+      <Link href="/today" className={cn("flex items-center px-5 py-5", collapsed && "justify-center px-0 py-4")}>
+        {collapsed ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src="/icon.svg" alt="K’BIO ONE" className="h-8 w-8" />
+        ) : (
+          <BrandLogo size="md" />
+        )}
+      </Link>
       <nav aria-label={t("mainNav")} className="flex flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
         <ul className="space-y-1">{render("main")}</ul>
         <ul className="space-y-1 border-t border-white/10 pt-3">{render("secondary")}</ul>

@@ -19,9 +19,13 @@
   --warn: #8a4f00;
   --danger: #b42318;
   --info: #1f5fa8;
-  --sidebar: #0f2240;
+  --sidebar: #1a2b3e;
   --sidebar-fg: #d6e0ee;
-  --sidebar-active: #1a3a66;
+  --sidebar-active: #2b4058;
+  /* Logo K'BIO ONE */
+  --brand-bg: #1a2b3e;
+  --brand-accent: #7dc7c2;
+  --brand-tagline: #b3c3d0;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -54,6 +58,9 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-fg: var(--sidebar-fg);
   --color-sidebar-active: var(--sidebar-active);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-accent: var(--brand-accent);
+  --color-brand-tagline: var(--brand-tagline);
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 

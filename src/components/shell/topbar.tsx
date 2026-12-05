@@ -50,6 +50,10 @@ export function Topbar({ user, memberships, newItems, newLabels }: Props) {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-surface/95 px-3 backdrop-blur md:px-6">
+      <Link href="/today" className="shrink-0 md:hidden" aria-label="K’BIO ONE">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/icon.svg" alt="" className="h-8 w-8" />
+      </Link>
       <form role="search" className="relative flex-1 max-w-xl"
         onSubmit={(e) => { e.preventDefault(); if (q.trim()) router.push(`/search?q=${encodeURIComponent(q.trim())}`); }}>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
