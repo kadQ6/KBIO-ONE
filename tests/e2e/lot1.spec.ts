@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { login, uniq } from "./helpers";
+import { closeRisks, login, uniq } from "./helpers";
+
+const createdRisks: string[] = [];
 
 test.describe("parcours projet (lot 1)", () => {
+  test.afterAll(() => closeRisks(createdRisks));
   test("organisation → projet avec modèle → journal → action → Aujourd'hui → recherche", async ({ page }) => {
     const id = uniq();
     await login(page, "cdp@exemple.test");
@@ -46,6 +49,7 @@ test.describe("parcours projet (lot 1)", () => {
     await page.getByRole("link", { name: "Risques & réserves" }).click();
     await page.getByRole("button", { name: "Nouveau risque" }).click();
     await page.fill("dialog[open] #f-risk-title", `Risque ${id}`);
+    createdRisks.push(`Risque ${id}`);
     await page.selectOption("dialog[open] #f-risk-probability", "5");
     await page.selectOption("dialog[open] #f-risk-impact", "4");
     await page.locator("dialog[open] button[type=submit]").click();

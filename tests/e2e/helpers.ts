@@ -23,3 +23,12 @@ export async function createOrg(page: Page, name: string, kind: "Fournisseur" | 
   await page.goto(`/resources?tab=organizations&q=${encodeURIComponent(name)}`);
   await expect(page.getByRole("button", { name })).toBeVisible();
 }
+
+/** Nettoyage de fin de recette : clôt les risques [test] créés, pour ne pas évincer ceux des recettes suivantes dans Aujourd'hui. */
+export async function closeRisks(titles: string[]) {
+  if (!titles.length) return;
+  const { default: postgres } = await import("postgres");
+  await import("dotenv/config");
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  try { await sql`UPDATE risks SET status = 'clos' WHERE title = ANY(${titles}) AND status <> 'clos'`; } finally { await sql.end(); }
+}

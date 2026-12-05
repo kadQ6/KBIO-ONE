@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { startFakeAnthropic, type FakeAnthropic } from "../fake-anthropic";
-import { login, uniq } from "./helpers";
+import { closeRisks, login, uniq } from "./helpers";
+
+const createdRisks: string[] = [];
 
 const PROJECT = "DEMO-DJ-2026-001";
 const FAKE_PORT = Number(process.env.E2E_FAKE_ANTHROPIC_PORT ?? 4599);
@@ -19,9 +21,11 @@ async function setAi(page: Page, consent: boolean, enabled: boolean) {
   await page.locator("input[name=data_consent]").setChecked(consent);
   await page.locator("input[name=enabled]").setChecked(enabled);
   await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.waitForLoadState("networkidle"); // fin de l'action serveur avant toute navigation
 }
 
 test.describe("recette 6 — journal → action et risque → Aujourd'hui → rapport sourcé ; assistant IA (lot 6)", () => {
+  test.afterAll(() => closeRisks(createdRisks));
   test("rapport sourcé sans IA", async ({ page }) => {
     const id = uniq();
     page.on("dialog", (d) => void d.accept());
@@ -42,6 +46,7 @@ test.describe("recette 6 — journal → action et risque → Aujourd'hui → ra
     await expect(page.locator("dialog[open]")).toHaveCount(0);
     await page.getByRole("button", { name: "Créer un risque" }).first().click();
     await page.fill("dialog[open] #f-risk-title", `Retard mise en service ${id}`);
+    createdRisks.push(`Retard mise en service ${id}`);
     await page.selectOption("dialog[open] #f-risk-probability", "5");
     await page.selectOption("dialog[open] #f-risk-impact", "5");
     await page.locator("dialog[open] button[type=submit]").click();

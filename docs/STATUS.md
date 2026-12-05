@@ -81,8 +81,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Tests : db stockage 5 contre un serveur S3 local (s3rver) : écriture/relecture, idempotence, préfixe, fichier altéré refusé, identifiant inconnu et bucket absent → santé en erreur, configuration incomplète refusée, clé invalide, pilote local. **Recette E2E complète 22/22 exécutée avec l'application sur S3** (aucun fichier écrit en local). Aller-retour 66 pièces local → S3 → local identique ; sauvegarde depuis S3 et restauration vers S3 exécutées. Santé 200 puis 503 à l'arrêt du S3.
 - Limite des tests : s3rver ne recalcule pas la signature SigV4 ; **non testé contre un vrai fournisseur S3** (aucun bucket fourni).
 
+## Amorçage production — livré (complément lot 7)
+- `npm run db:bootstrap` (`scripts/bootstrap.ts`, logique `src/lib/ops/bootstrap.ts`) : espace + première entité + invitation administrateur à usage unique ; aucun mot de passe en ligne de commande ; `--dry-run` ; refus si espaces existants (sauf `--allow-additional-tenant`), identifiant pris, données [FICTIF] ou adresse de démonstration en production ; journalisé (source `bootstrap`).
+- Tests : db amorçage 2 (création complète, jeton stocké haché, audit, mot de passe faible refusé, invitation acceptée puis inutilisable, connexion admin ; tous les refus). Exécution réelle sur une base vierge migrée : paramètres invalides (code 2), simulation sans écriture, adresse de démo refusée en mode production, création, relance refusée ; invitation acceptée dans le navigateur → Aujourd'hui, admin et entité visibles dans Paramètres, lien rejoué refusé.
+- Stabilité des recettes : la recette 6 attend la fin de l'enregistrement des paramètres IA avant de recharger ; les recettes 1 et 6 clôturent leurs risques de test en fin de parcours (ils évinçaient ceux des recettes suivantes dans Aujourd'hui). Total : `npm test` 183/183, E2E 22/22, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
-- Script d'amorçage du premier espace/administrateur en production : à écrire au moment du déploiement.
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
 ## Lot 6 — livré

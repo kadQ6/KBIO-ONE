@@ -23,7 +23,17 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 ## 3. Mise en ligne (staging puis production)
 1. Créer la base, le rôle propriétaire (`CREATEROLE`) ; `DATABASE_URL=… npm run db:migrate`.
 2. Staging seulement : `npm run db:seed` (comptes fictifs `*@exemple.test`). **Jamais en production.**
-3. Production : créer le premier administrateur et l'espace (script d'amorçage à écrire au moment du déploiement — non fait, voir §7).
+3. Production : amorcer l'espace et son premier administrateur (base vierge, **sans seed**) :
+   ```bash
+   DATABASE_URL=… APP_URL=https://… npm run db:bootstrap -- --tenant-name "K'BIO" --slug kbio \
+     --entity-code KBIO-FR --entity-name "…" --country FR --currency EUR --admin-email prenom.nom@domaine --dry-run
+   ```
+   Relancer sans `--dry-run`. Le script crée l'espace, la première entité juridique et une **invitation administrateur à usage unique**
+   (24 h par défaut, `--invite-hours`) et affiche le lien : le transmettre par un canal sûr ; l'administrateur choisit lui-même son mot de passe
+   (aucun mot de passe en ligne de commande ni en base en clair ; seul le haché du jeton est stocké). Refus si un espace existe déjà
+   (`--allow-additional-tenant` pour un espace supplémentaire), si l'identifiant est pris, et, en production (`NODE_ENV=production` ou `APP_URL` en https),
+   si des données [FICTIF] sont présentes ou si l'adresse est une adresse de démonstration. Opération journalisée (audit, source `bootstrap`).
+   Les autres entités et membres se créent ensuite dans Paramètres.
 4. Déployer (`vercel deploy` → vérifier → `vercel deploy --prod` après accord).
 5. Vérifier : `GET /api/health` → `{"status":"ok","db":"ok"}` ; en-têtes (`curl -I`) : CSP, HSTS, X-Frame-Options ; connexion ; 404 réel.
 6. Tâches planifiées (`vercel.json`) : Vercel envoie `Authorization: Bearer $CRON_SECRET`.
@@ -61,5 +71,4 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 ## 7. Blocages avant production
 1. Bucket S3 (ou compatible) et identifiants : à créer ; puis migrer les pièces de staging avec `storage-sync.ts`.
 2. Accès Vercel et base PostgreSQL de staging.
-3. Script d'amorçage du premier espace / administrateur en production.
-4. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).
+3. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).

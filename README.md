@@ -32,7 +32,8 @@ npm run dev          # http://localhost:3000
 | `npm test` | Tests unitaires + intégration PostgreSQL (`TEST_DATABASE_URL`, base réinitialisée) |
 | `npm run db:migrate` / `db:rollback` | Migrations (montée / annulation de la dernière) |
 | `npm run db:reset` | Recrée le schéma (refusé en production) |
-| `npm run db:seed` | Données fictives |
+| `npm run db:seed` | Données fictives (jamais en production) |
+| `npm run db:bootstrap -- …` | Production : premier espace + invitation administrateur (voir `docs/DEPLOYMENT.md`) |
 | `scripts/backup.sh` / `scripts/restore.sh` | Sauvegarde (base + pièces + empreintes) / restauration vers une cible vide |
 | `node scripts/s3-test-server.mjs [port]` | Serveur S3 local de test (bucket `kbio-test`, identifiants `S3RVER`) |
 | `npx tsx --conditions=react-server scripts/storage-sync.ts to-s3\|from-s3 <dossier>` | Migration / rapatriement des pièces entre local et S3 |
