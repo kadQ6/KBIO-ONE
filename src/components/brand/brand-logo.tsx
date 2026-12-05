@@ -8,10 +8,11 @@ import { cn } from "@/lib/utils";
 export const BRAND_NAME = "K’BIO ONE";
 export const BRAND_TAGLINE = "Executive Platform";
 
+// Le slogan est réparti lettre par lettre sur la largeur exacte du wordmark (jamais plus large).
 const SIZES = {
-  sm: { word: "text-lg", tag: "text-[9px] tracking-[0.22em]", gap: "mt-0.5" },
-  md: { word: "text-2xl", tag: "text-[10px] tracking-[0.24em]", gap: "mt-1" },
-  lg: { word: "text-4xl", tag: "text-xs tracking-[0.28em]", gap: "mt-2" },
+  sm: { word: "text-lg", tag: "text-[7px]", gap: "mt-1" },
+  md: { word: "text-2xl", tag: "text-[9px]", gap: "mt-1.5" },
+  lg: { word: "text-4xl", tag: "text-[13px]", gap: "mt-2" },
 } as const;
 
 interface Props {
@@ -29,8 +30,11 @@ export function BrandLogo({ size = "md", tagline = true, className }: Props) {
         <span className="text-brand-accent">ONE</span>
       </span>
       {tagline && (
-        <span className={cn("font-medium uppercase text-brand-tagline", s.tag, s.gap)} aria-hidden>
-          {BRAND_TAGLINE}
+        // w-0 + min-w-full : le slogan prend la largeur du wordmark sans jamais l'élargir.
+        <span className={cn("flex w-0 min-w-full justify-between font-medium uppercase text-brand-tagline", s.tag, s.gap)} aria-hidden>
+          {Array.from(BRAND_TAGLINE.toUpperCase()).map((ch, i) => (
+            <span key={i}>{ch === " " ? "\u00a0" : ch}</span>
+          ))}
         </span>
       )}
     </span>
