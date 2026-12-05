@@ -73,7 +73,9 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
 
   test("aujourd'hui : échéance commerciale proche affichée", async ({ page }) => {
     const id = Math.random().toString(36).slice(2, 7).toUpperCase();
-    const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    // J+3 dans le fuseau d'affichage (Europe/Paris, cf. playwright.config.ts), et non en UTC
+    const parisToday = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
+    const due = new Date(Date.parse(`${parisToday}T00:00:00Z`) + 3 * 86_400_000).toISOString().slice(0, 10);
     await login(page, "direction@exemple.test");
     await page.goto("/business");
     await page.getByRole("button", { name: "Nouvelle opportunité" }).click();
