@@ -104,6 +104,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Vérifié : démarrage de production sur base vierge (migrations, invitation, HSTS, santé), redémarrage sans ré-amorçage ; syntaxe du script et du compose.
 - Non vérifié : construction de l'image Docker (pas de Docker dans l'environnement de développement) et exécution sur le VPS. La création du projet via l'API Docker de Hostinger a été bloquée par le pare-feu Cloudflare de l'API ; installation à lancer en SSH par l'utilisateur.
 
+## Retours de recette en ligne (2026-12-05)
+- **Paiements corrigeables et supprimables** (retour : avance de 39 711,22 € à une date erronée) : date/montant/référence/mode/compte modifiables depuis la facture (onglet Finances du projet, ligne « Payé le … ») et depuis Finances › Paiements (clic sur la date) ; suppression (×) avec ses affectations. Migration `0010_payment_edit` (+ down) : paiement rapproché en banque figé (annuler le rapprochement d'abord), paiement affecté : tiers/sens/devise/entité figés et montant ≥ total affecté ; mois clôturé : bloqué ; taux des affectations recalculés à la nouvelle date.
+- Accessibilité : tableaux défilants atteignables au clavier (axe `scrollable-region-focusable` sur Paramètres › IA).
+- `scripts/project-import.ts` : création d'un projet complet (entité, client, fournisseurs, jalons chaînés, actions, note) depuis un JSON sur l'entrée standard, sous l'identité d'un admin/direction (RLS, audit) ; données hors dépôt.
+- Tests : db paiements 1 + import 2 ; E2E recette 3 (paiement corrigé depuis la facture puis supprimé) ; lot1 rendu robuste à la pagination. `npm test` 186/186, E2E 22/22, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

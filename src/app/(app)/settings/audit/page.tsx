@@ -23,7 +23,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   if (page.length === 0) return <EmptyState title={t("settings.auditEmpty")} />;
   return (
     <>
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-accent">
         <table className="w-full text-sm">
           <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
             <tr>

@@ -1039,7 +1039,8 @@
       "allocated": "Allocated",
       "amount": "Amount",
       "date": "Date",
-      "save": "Save payment"
+      "save": "Save payment",
+      "paidLine": "Paid {date}: {amount}"
     },
     "po": {
       "title": "Purchase orders",

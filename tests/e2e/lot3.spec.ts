@@ -125,6 +125,21 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await page.locator("dialog[open] label", { hasText: "Référence" }).locator("input").fill(`PAY-${id}`);
     await submit(page);
 
+    // Paiement client saisi à une mauvaise date : corrigé depuis la facture, puis supprimé (la créance redevient entière)
+    const fc = page.getByRole("row").filter({ hasText: `FC-${id}` });
+    await fc.getByRole("button", { name: "Enregistrer un paiement" }).click();
+    await page.locator("dialog[open] input[inputmode=decimal]").fill("1000");
+    await page.locator("dialog[open] input[type=date]").fill(iso(-5));
+    await submit(page);
+    const fmtDay = (n: number) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(iso(n)));
+    await fc.getByRole("button", { name: new RegExp(`Payé le ${fmtDay(-5)}`) }).click();
+    await page.fill("dialog[open] #f-payment-paid_on", iso(-3));
+    await submit(page);
+    await expect(fc.getByRole("button", { name: new RegExp(`Payé le ${fmtDay(-3)}`) })).toBeVisible();
+    page.once("dialog", (dlg) => dlg.accept());
+    await fc.getByRole("button", { name: "Supprimer" }).click();
+    await expect(fc.getByRole("button", { name: /Payé le/ })).toHaveCount(0);
+
     // Indicateurs (EUR, taux 0,9) : engagé = max(commandé 1000, facturé 600) USD ; encouru = max(reçu 600, facturé 600)
     await expect(kpi(page, "Contractualisé HT")).toHaveText(/5[\s ]000,00/);
     await expect(kpi(page, "Budget \\(coût\\)")).toHaveText(/2[\s ]000,00/);

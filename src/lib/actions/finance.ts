@@ -46,10 +46,10 @@ const DELETABLE = {
   poLine: { table: "po_lines", cap: "purchases.edit" }, purchaseOrder: { table: "purchase_orders", cap: "purchases.edit" },
   receipt: { table: "receipts", cap: "purchases.edit" }, budgetLine: { table: "budget_lines", cap: "finance.edit" },
   invoice: { table: "invoices", cap: "finance.edit" }, expense: { table: "expenses", cap: "finance.edit" },
-  allocation: { table: "payment_allocations", cap: "finance.edit" },
+  allocation: { table: "payment_allocations", cap: "finance.edit" }, payment: { table: "payments", cap: "finance.edit" },
 } as const;
 
-/** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations ; jamais une pièce validée). */
+/** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations, paiements non rapprochés ; jamais une pièce validée). */
 export async function deleteFinanceRowAction(kind: keyof typeof DELETABLE, id: string): Promise<ActionState> {
   return run(async () => {
     const d = DELETABLE[z.enum(Object.keys(DELETABLE) as [keyof typeof DELETABLE]).parse(kind)];

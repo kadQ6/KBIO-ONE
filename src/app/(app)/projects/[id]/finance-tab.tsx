@@ -28,10 +28,13 @@ export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?
   const freePayments = await tx`SELECT p.id, p.org_id, p.currency, p.direction, p.paid_on, p.amount - coalesce((SELECT sum(amount) FROM payment_allocations WHERE payment_id = p.id), 0) AS free
     FROM payments p WHERE p.org_id IN (SELECT org_id FROM invoices WHERE project_id = ${projectId})
       AND p.amount > coalesce((SELECT sum(amount) FROM payment_allocations WHERE payment_id = p.id), 0)`;
+  // Paiements affectés aux factures du projet (consultation, correction, suppression)
+  const invoicePayments = await tx`SELECT a.invoice_id, a.amount AS allocated, p.*, EXISTS (SELECT 1 FROM bank_transactions bt WHERE bt.payment_id = p.id) AS reconciled
+    FROM payment_allocations a JOIN payments p ON p.id = a.payment_id JOIN invoices i ON i.id = a.invoice_id WHERE i.project_id = ${projectId} ORDER BY p.paid_on, p.created_at`;
   const monthly = await loadMonthly(tx, projectId);
   const [offer] = await tx`SELECT source_proposal_version_id IS NOT NULL AS has FROM projects WHERE id = ${projectId}`;
-  const options = await loadOptions(tx, ["organizations", "users", "bankAccounts", "pos"], { projectId });
-  return { fin, contracts, budgets, budget, budgetLines, invoices, expenses, freePayments, monthly, hasOffer: !!offer?.has, options };
+  const options = await loadOptions(tx, ["entities", "organizations", "users", "bankAccounts", "pos"], { projectId });
+  return { fin, contracts, budgets, budget, budgetLines, invoices, expenses, freePayments, invoicePayments, monthly, hasOffer: !!offer?.has, options };
 }
 
 export async function FinanceTab({ projectId, currency, data, canEdit }: {
@@ -67,7 +70,17 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
         { key: "ttc", header: t("fields.amount_ttc"), hideOnMobile: true, className: "whitespace-nowrap text-right", render: (i) => money(i.amount_ttc, String(i.currency)) },
         { key: "open", header: t("finance.invoices.open"), className: "whitespace-nowrap text-right", render: (i) => {
           const open = invoiceOpen(i as unknown as FinInvoice);
-          return i.status === "validee" && i.kind === "facture" ? money(open.toString(), String(i.currency)) : "—";
+          const pays = data.invoicePayments.filter((p) => p.invoice_id === i.id);
+          return <>{i.status === "validee" && i.kind === "facture" ? money(open.toString(), String(i.currency)) : "—"}
+            {pays.map((p) => (
+              <span key={String(p.id)} className="flex items-center justify-end gap-1 text-xs text-muted">
+                {canEdit
+                  ? <EditRecordTrigger kind="payment" title={`${t("finance.payments.title")} — ${i.number}`} initial={p} options={data.options} className="hover:text-accent hover:underline">
+                      {t("finance.payments.paidLine", { date: d(p.paid_on), amount: money(p.allocated, String(p.currency)) })}</EditRecordTrigger>
+                  : t("finance.payments.paidLine", { date: d(p.paid_on), amount: money(p.allocated, String(p.currency)) })}
+                {canEdit && !p.reconciled && <DeleteRow kind="payment" id={String(p.id)} />}
+              </span>
+            ))}</>;
         } },
         { key: "st", header: t("fields.status"), render: (i) => <StatusBadge kind="invoiceStatus" value={String(i.status)} /> },
         { key: "act", header: "", className: "text-right", render: (i) => {

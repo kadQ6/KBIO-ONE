@@ -15,6 +15,8 @@ test.describe("parcours projet (lot 1)", () => {
     await page.fill("#f-organization-name", `[FICTIF] CHU Test ${id}`);
     await page.getByLabel("Hôpital").check();
     await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.goto(`/resources?tab=organizations&q=${id}`); // liste paginée : filtre sur l'identifiant unique
     await expect(page.getByRole("button", { name: `[FICTIF] CHU Test ${id}` })).toBeVisible();
 
     // Projet avec jalons du modèle

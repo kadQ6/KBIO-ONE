@@ -1039,7 +1039,8 @@
       "allocated": "Affecté",
       "amount": "Montant",
       "date": "Date",
-      "save": "Enregistrer le paiement"
+      "save": "Enregistrer le paiement",
+      "paidLine": "Payé le {date} : {amount}"
     },
     "po": {
       "title": "Commandes",

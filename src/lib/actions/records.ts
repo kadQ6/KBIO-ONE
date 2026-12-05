@@ -39,6 +39,16 @@ async function applyFx(tx: Tx, kind: RecordKind, data: Row, editId: string | nul
   Object.assign(data, await resolveFx(tx, String(data.currency), String(p.currency), day));
 }
 
+/** Paiement corrigé : taux des affectations recalculés à la (nouvelle) date de paiement. */
+async function refreshAllocationFx(tx: Tx, paymentId: string) {
+  const rows = await tx`SELECT a.id, p.paid_on::text AS paid_on, p.currency, pr.currency AS project_currency FROM payment_allocations a
+    JOIN payments p ON p.id = a.payment_id JOIN invoices i ON i.id = a.invoice_id JOIN projects pr ON pr.id = i.project_id WHERE a.payment_id = ${paymentId}`;
+  for (const r of rows) {
+    const fx = await resolveFx(tx, String(r.currency), String(r.project_currency), String(r.paid_on));
+    await tx`UPDATE payment_allocations SET ${tx(fx)} WHERE id = ${r.id as string}`;
+  }
+}
+
 /** Projet : code auto (ENTITÉ-AAAA-NNN), devise par défaut de l'entité, modèle (onglets, jalons). */
 async function saveProject(tx: Tx, tenantId: string, data: Row, id: string | null, version: number, newId: string) {
   const { apply_template, ...row } = data;
@@ -92,6 +102,7 @@ export async function saveRecordAction(kind: RecordKind, _prev: ActionState, for
       if (typeof id === "string" && id) {
         const res = await tx`UPDATE ${tx(def.table)} SET ${tx(data)} WHERE id = ${id} AND version = ${version}`;
         if (res.count === 0) throw new Error("VERSION_CONFLICT");
+        if (kind === "payment") await refreshAllocationFx(tx, id);
       } else {
         await tx`INSERT INTO ${tx(def.table)} ${tx({ ...data, id: newId, tenant_id: u.tenantId })}`;
       }

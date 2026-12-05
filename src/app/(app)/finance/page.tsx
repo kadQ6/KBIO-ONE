@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
-import { CreateRecordButton } from "@/components/records/record-panel";
-import { BankImport, CloseMonth, CopyText, Reconcile } from "@/components/finance/finance-client";
+import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { BankImport, CloseMonth, CopyText, DeleteRow, Reconcile } from "@/components/finance/finance-client";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
@@ -177,7 +177,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           </div>
           {(r.payments ?? []).length === 0 ? <EmptyState title={t("finance.payments.empty")} /> : (
             <DataTable rows={r.payments!} rowKey={(p) => String(p.id)} columns={[
-              { key: "date", header: t("fields.paid_on"), className: "whitespace-nowrap", render: (p) => d(p.paid_on) },
+              { key: "date", header: t("fields.paid_on"), className: "whitespace-nowrap", render: (p) => canEdit
+                ? <EditRecordTrigger kind="payment" title={`${t("finance.payments.title")} — ${p.org_name}`} initial={p} options={options}>{d(p.paid_on)}</EditRecordTrigger>
+                : d(p.paid_on) },
               { key: "org", header: t("fields.org_id"), render: (p) => <>{String(p.org_name)}<span className="block text-xs text-muted">{t(`enums.paymentDirection.${p.direction}`)} · {String(p.entity_code)}{p.reference ? ` · ${p.reference}` : ""}</span></> },
               { key: "amt", header: t("fields.amount"), className: "text-right whitespace-nowrap", render: (p) => <span className={p.direction === "decaissement" ? "text-danger" : undefined}>{p.direction === "decaissement" ? "−" : "+"}{money(p.amount, String(p.currency))}</span> },
               { key: "alloc", header: t("finance.payments.allocated"), hideOnMobile: true, render: (p) => {
@@ -185,6 +187,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 return <>{String(p.invoices ?? "—")}{free.gt(0) ? <span className="block"><Badge tone="warn">{t("finance.payments.unallocated")} {money(free.toString(), String(p.currency))}</Badge></span> : null}</>;
               } },
               { key: "rec", header: t("finance.bank.reconciled"), hideOnMobile: true, render: (p) => p.reconciled ? <Badge tone="ok">✓</Badge> : "—" },
+              ...(canEdit ? [{ key: "del", header: "", className: "text-right", render: (p: Record<string, unknown>) => p.reconciled ? null : <DeleteRow kind="payment" id={String(p.id)} /> }] : []),
             ]} />
           )}
         </>

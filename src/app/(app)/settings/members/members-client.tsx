@@ -53,7 +53,7 @@ export function MembersClient({ members, invitations, meId, openInvite }: { memb
       <div className="flex justify-end">
         <Button onClick={() => setInviteOpen(true)}><UserPlus className="h-4 w-4" aria-hidden />{t("settings.member.invite")}</Button>
       </div>
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+      <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-accent">
         <table className="w-full text-sm">
           <thead className="bg-surface-2 text-left text-xs uppercase text-muted">
             <tr>
