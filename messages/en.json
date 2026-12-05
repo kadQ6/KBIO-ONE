@@ -399,7 +399,11 @@
     "accessories_in": "Accessories received",
     "diagnosis": "Diagnosis",
     "repair_done": "Repair done",
-    "returned_to": "Returned to"
+    "returned_to": "Returned to",
+    "acquisition_value": "Acquisition value (base currency)",
+    "language": "Language",
+    "issued_on": "Issue date",
+    "doc_type": "Document type"
   },
   "enums": {
     "orgKind": {
@@ -788,6 +792,15 @@
       "defectueux": "Defective",
       "remplace": "Replaced",
       "retire": "Removed"
+    },
+    "modelDocType": {
+      "notice_utilisation": "User manual",
+      "manuel_service": "Service manual",
+      "fiche_technique": "Data sheet",
+      "protocole_maintenance": "Manufacturer procedure",
+      "certificat": "Certificate / CE marking",
+      "schema": "Diagram",
+      "autre": "Other"
     }
   },
   "resources": {
@@ -1801,7 +1814,8 @@
       "budget": "Budget",
       "referentiels": "Reference data",
       "atelier": "Workshop",
-      "stock": "Stock"
+      "stock": "Stock",
+      "documents": "Documentation"
     },
     "settings": {
       "title": "CMMS settings"
@@ -1823,7 +1837,24 @@
       "preventive": "Preventive completed",
       "preventiveDetail": "{done} done, {late} overdue",
       "budget": "Budget used",
-      "definitions": "Indicator definitions"
+      "definitions": "Indicator definitions",
+      "more": "Additional indicators",
+      "ranking": "Most costly and most failing equipment",
+      "noRanking": "No cost or failure in the period.",
+      "cost": "Maintenance cost",
+      "costRatio": "Cost / value",
+      "failuresCol": "Failures",
+      "downtime": "Downtime",
+      "unallocated": "{v} of costs without identified equipment (not allocated).",
+      "failureRate": "Failure rate",
+      "failureRateUnit": "failures per item per year",
+      "preventiveShare": "Preventive share",
+      "preventiveShareDetail": "{p} preventive / {c} corrective · {ph} h / {ch} h",
+      "backlog": "Backlog",
+      "backlogDetail": "open requests + open workshop jobs + overdue preventive",
+      "costPerEquipment": "Average cost per item",
+      "costToValue": "Cost / fleet value",
+      "valued": "{n} of {total} items valued"
     },
     "def": {
       "availability": "Availability = 1 − downtime hours / (tracked equipment × period hours). Downtime comes from requests flagged “equipment down”, from report to resolution.",
@@ -1831,7 +1862,13 @@
       "mttr": "MTTR = mean time between report and resolution of resolved failures.",
       "response": "Response time = mean time between report and acknowledgement. Targets per priority in settings.",
       "preventive": "Preventive completed = completed or validated preventive interventions / (completed + overdue due dates).",
-      "budget": "Actual = recorded costs + labour (hours of completed or validated interventions × hourly rate)."
+      "budget": "Actual = recorded costs + labour (technician hours × rate, else duration × base rate) + parts used (base store average cost).",
+      "failureRate": "Failure rate = reported failures (equipment down) / (tracked items × period in years).",
+      "preventiveShare": "Preventive share = preventive or control interventions / (preventive + corrective), completed or validated in the year; hours shown.",
+      "backlog": "Backlog = pending work: open requests + open workshop jobs + overdue preventive due dates.",
+      "costPerEquipment": "Average cost per item = actual maintenance cost (budget) / tracked items.",
+      "costToValue": "Cost / fleet value = actual cost / sum of known acquisition values of tracked items (partial if some values are missing).",
+      "ranking": "Ranking: costs attached to the item + labour and parts of interventions, split equally among the intervention's items."
     },
     "parc": {
       "empty": "No equipment in this base.",
@@ -1910,7 +1947,8 @@
       "repairRequired": "Describe the repair before release.",
       "workshopDiagnosis": "Diagnosis required for this step.",
       "workshopDates": "Release cannot precede intake.",
-      "workshopOpen": "This equipment already has an open workshop job."
+      "workshopOpen": "This equipment already has an open workshop job.",
+      "badDocument": "File not accepted (PDF, Word, Excel, CSV, text or image)."
     },
     "equipment": {
       "base": "CMMS base",
@@ -2036,6 +2074,26 @@
       "title": "Accessories",
       "new": "New accessory",
       "empty": "No accessory recorded."
+    },
+    "docs": {
+      "heading": "Model technical documentation",
+      "hint": "Documents attached to the model (manufacturer + model), shared by all identical equipment across bases. 'All models': valid for the whole manufacturer.",
+      "withoutMaker": "{n} equipment item(s) without manufacturer: documentation cannot be attached.",
+      "noModel": "No model in this base.",
+      "noModelName": "model not set",
+      "nEq": "{n} item(s)",
+      "missing": "No technical documentation for this model.",
+      "allModels": "all models",
+      "add": "Add document",
+      "addFor": "Add document for {model}",
+      "file": "File",
+      "type": "Type",
+      "title": "Title (optional)",
+      "revision": "Revision",
+      "scope": "Applies to",
+      "upload": "Upload",
+      "cancel": "Cancel",
+      "needMaker": "Set manufacturer and model to attach documentation."
     }
   }
 }

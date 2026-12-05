@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import QRCode from "qrcode";
 import { BioDelete } from "@/components/biomedical/bio-client";
-import { GmaoDelete } from "@/components/gmao/gmao-client";
+import { GmaoDelete, ModelDocUpload } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -15,6 +15,7 @@ import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { planState } from "@/lib/domain/biomedical";
+import { loadEquipmentModelDocs } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 
 export const metadata = { title: "Équipement" };
@@ -46,8 +47,9 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       tx`SELECT * FROM equipment_accessories WHERE equipment_id = ${id} ORDER BY status = 'retire', designation`,
       tx`SELECT id, code, status, outcome, received_on, released_on, diagnosis, project_id FROM workshop_jobs WHERE equipment_id = ${id} ORDER BY received_on DESC LIMIT 50`,
     ]);
+    const modelDocs = await loadEquipmentModelDocs(tx, (eq.manufacturer as string | null) ?? null, (eq.model as string | null) ?? null);
     const [base] = eq.project_id ? await tx`SELECT id, code, title FROM projects WHERE id = ${eq.project_id as string}` : [];
-    return { eq, history, plans, transfers, base, reservations, options, accessories, workshop };
+    return { eq, history, plans, transfers, base, reservations, options, accessories, workshop, modelDocs };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "equipment", id));
@@ -75,7 +77,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {([["fields.code", <span key="c" className="font-mono">{String(eq.code)}</span>], ["fields.family", eq.family], ["fields.organization_id", eq.org_name],
               ["fields.site_id", [eq.site_name, eq.location_name].filter(Boolean).join(" — ")], ["fields.commissioned_on", eq.commissioned_on ? d(eq.commissioned_on) : null],
-              ["fields.warranty_end", warranty]] as [string, unknown][]).map(([k, v]) => (
+              ["fields.warranty_end", warranty], ["fields.acquisition_value", eq.acquisition_value !== null && eq.acquisition_value !== undefined ? fmt.number(Number(eq.acquisition_value)) : null]] as [string, unknown][]).map(([k, v]) => (
               <div key={k}><dt className="text-xs text-muted">{t(k)}</dt><dd>{(v as React.ReactNode) || "—"}</dd></div>
             ))}
           </dl>
@@ -105,6 +107,20 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
               return <span className="inline-flex items-center gap-1">{d(r.next_due_on)} <Badge tone={st === "overdue" ? "danger" : st === "soon" ? "warn" : "ok"}>{t(`bio.maintenance.${st}`)}</Badge></span>;
             } },
           ]} />
+        )}
+      </section>
+
+      <section className="mt-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.docs.heading")}</h2>
+          {canEdit && eq.manufacturer ? <ModelDocUpload manufacturer={String(eq.manufacturer)} model={(eq.model as string | null) ?? null} /> : null}</div>
+        {!eq.manufacturer ? <p className="text-sm text-muted">{t("gmao.docs.needMaker")}</p>
+          : data.modelDocs.length === 0 ? <p className="text-sm text-muted">{t("gmao.docs.missing")}</p> : (
+          <ul className="space-y-1 text-sm">{data.modelDocs.map((doc) => (
+            <li key={String(doc.id)} className="flex flex-wrap items-center gap-2">
+              <Badge tone="info">{t(`enums.modelDocType.${doc.doc_type}`)}</Badge>
+              <a href={`/documents/${doc.document_id}`} className="text-accent underline">{String(doc.title)}</a>
+              <span className="text-xs text-muted">{[doc.revision ? `${t("fields.revision")} ${doc.revision}` : null, doc.language, doc.model ? null : t("gmao.docs.allModels")].filter(Boolean).join(" · ")}</span>
+            </li>))}</ul>
         )}
       </section>
 

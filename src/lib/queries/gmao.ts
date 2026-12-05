@@ -1,6 +1,9 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
-import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, labourOf, workshopKpis, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
+import {
+  COST_CATEGORIES, DEFAULT_TARGETS, allocateCosts, computeExtraKpis, computeKpis, downtimeHours, labourOf, natureOf, periodOf, planOccurrences, planningRow,
+  workshopKpis, type GmaoKpis, type GmaoTargets, type WoLite,
+} from "@/lib/domain/gmao";
 import { D } from "@/lib/domain/money";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -221,4 +224,97 @@ export async function loadWorkshop(tx: Tx, projectId: string, year: number, all:
     WHERE j.project_id = ${projectId} ORDER BY (j.status = 'sorti'), j.received_on DESC LIMIT 1000`;
   const kpis = workshopKpis(jobs.map((j) => ({ status: String(j.status), received_on: String(j.received), released_on: (j.released as string | null) ?? null, outcome: (j.outcome as string | null) ?? null })), year);
   return { jobs: all ? jobs : jobs.filter((j) => j.status !== "sorti" || String(j.released ?? "").startsWith(String(year))), kpis };
+}
+
+/** Interventions terminées/validées de l'année avec main-d'œuvre, pièces valorisées et équipements concernés. */
+async function yearInterventions(tx: Tx, projectId: string, year: number, hourlyRate: number | null) {
+  const yStart = `${year}-01-01`, yEnd = `${year + 1}-01-01`;
+  const rows = await tx`WITH pmp AS (SELECT part_id, sum(quantity * unit_cost) / sum(quantity) AS c FROM stock_movements
+        WHERE project_id = ${projectId} AND kind = 'entree' AND unit_cost IS NOT NULL GROUP BY part_id)
+    SELECT i.id, i.types, i.duration_hours::float AS duration_hours,
+      coalesce((SELECT json_agg(json_build_object('hours', w.hours::float, 'rate', t.hourly_rate::float)) FROM intervention_workers w
+        JOIN gmao_technicians t ON t.id = w.technician_id WHERE w.intervention_id = i.id), '[]'::json) AS workers,
+      coalesce((SELECT sum(-sm.quantity * pmp.c) FROM stock_movements sm JOIN pmp ON pmp.part_id = sm.part_id WHERE sm.intervention_id = i.id), 0)::float AS parts,
+      coalesce((SELECT array_agg(ie.equipment_id::text) FROM intervention_equipment ie WHERE ie.intervention_id = i.id), '{}') AS equipment_ids
+    FROM interventions i WHERE i.project_id = ${projectId} AND i.status IN ('terminee','validee')
+      AND i.started_on >= ${yStart}::date AND i.started_on < ${yEnd}::date`;
+  return rows.map((r) => {
+    const lab = labourOf({ duration_hours: r.duration_hours as number | null, workers: r.workers as { hours: number; rate: number | null }[] }, hourlyRate);
+    return { types: r.types as string[], hours: lab.hours, cost: lab.cost + Number(r.parts), equipmentIds: r.equipment_ids as string[] };
+  });
+}
+
+/**
+ * Indicateurs complémentaires (taux de panne, part du préventif, backlog, coûts rapportés au parc) et classement des équipements
+ * (coût de maintenance réparti, pannes, heures d'arrêt) pour l'année.
+ */
+export async function loadExtraIndicators(tx: Tx, projectId: string, year: number, k: GmaoKpis, totalCost: number, hourlyRate: string | null) {
+  const yStart = `${year}-01-01`, yEnd = `${year + 1}-01-01`;
+  const now = new Date();
+  const { start, end, hours } = periodOf(year, now);
+  const rate = hourlyRate === null ? null : Number(hourlyRate);
+  const [itv, [ws], [parc], direct, orders, equipment] = await Promise.all([
+    yearInterventions(tx, projectId, year, rate),
+    tx`SELECT count(*)::int AS n FROM workshop_jobs WHERE project_id = ${projectId} AND status <> 'sorti'`,
+    tx`SELECT coalesce(sum(acquisition_value), 0)::float AS v, count(acquisition_value)::int AS n FROM equipment
+       WHERE project_id = ${projectId} AND archived_at IS NULL AND status NOT IN ('reforme','hors_service','en_stock')`,
+    tx`SELECT equipment_id::text AS e, amount::float AS amount FROM maintenance_costs WHERE project_id = ${projectId}
+       AND incurred_on >= ${yStart}::date AND incurred_on < ${yEnd}::date`,
+    tx`SELECT priority, status, equipment_down, equipment_id::text AS equipment_id, reported_at, acknowledged_at, resolved_at FROM work_orders
+       WHERE project_id = ${projectId} AND equipment_id IS NOT NULL AND reported_at < ${yEnd}::date AND (resolved_at IS NULL OR resolved_at >= ${yStart}::date)`,
+    tx`SELECT id::text AS id, code, designation, manufacturer, model, acquisition_value::float AS acquisition_value FROM equipment WHERE project_id = ${projectId}`,
+  ]);
+  const extra = computeExtraKpis({
+    failures: k.failures, tracked: k.inServiceBase, periodHours: hours, interventions: itv,
+    openOrders: k.openOrders, openWorkshop: Number(ws?.n ?? 0), preventiveLate: k.preventiveLate,
+    totalCost, parcValue: Number(parc?.v ?? 0),
+  });
+  const alloc = allocateCosts([
+    ...direct.map((c) => ({ equipmentIds: c.e ? [String(c.e)] : [], amount: Number(c.amount) })),
+    ...itv.map((i) => ({ equipmentIds: i.equipmentIds, amount: i.cost })),
+  ]);
+  const stats = new Map<string, { failures: number; downtime: number }>();
+  for (const w of orders as unknown as WoLite[]) {
+    if (!w.equipment_id || w.status === "rejete") continue;
+    const x = stats.get(w.equipment_id) ?? { failures: 0, downtime: 0 };
+    if (w.equipment_down && w.reported_at >= start && w.reported_at < end) x.failures += 1;
+    x.downtime += downtimeHours(w, start, end);
+    stats.set(w.equipment_id, x);
+  }
+  const ranking = equipment.map((e) => ({
+    id: String(e.id), code: String(e.code), designation: String(e.designation), acquisition_value: e.acquisition_value as number | null,
+    cost: alloc.byEquipment.get(String(e.id)) ?? 0, failures: stats.get(String(e.id))?.failures ?? 0, downtime: stats.get(String(e.id))?.downtime ?? 0,
+  })).filter((r) => r.cost > 0 || r.failures > 0 || r.downtime > 0)
+    .sort((a, b) => b.cost - a.cost || b.failures - a.failures || b.downtime - a.downtime).slice(0, 10);
+  return { extra, ranking, unallocated: alloc.unallocated, valuedEquipment: Number(parc?.n ?? 0) };
+}
+
+/**
+ * Documentation technique d'une base, par modèle (fabricant + modèle) présent dans le parc :
+ * nombre d'équipements, documents du modèle et documents « tous modèles » du fabricant.
+ */
+export async function loadModelDocs(tx: Tx, projectId: string) {
+  const [models, docs] = await Promise.all([
+    tx`SELECT e.manufacturer, e.model, app.model_key(e.manufacturer, e.model) AS key, app.model_key(e.manufacturer, '') AS mkey,
+         count(*)::int AS n, min(e.family) AS family
+       FROM equipment e WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND coalesce(btrim(e.manufacturer), '') <> ''
+       GROUP BY 1, 2, 3, 4 ORDER BY lower(e.manufacturer), lower(coalesce(e.model, ''))`,
+    tx`SELECT md.*, d.filename, d.size_bytes, d.mime_type FROM model_documents md JOIN documents d ON d.id = md.document_id
+       WHERE md.model_key IN (SELECT app.model_key(e.manufacturer, e.model) FROM equipment e WHERE e.project_id = ${projectId}
+                              UNION SELECT app.model_key(e.manufacturer, '') FROM equipment e WHERE e.project_id = ${projectId})
+       ORDER BY md.doc_type, md.title`,
+  ]);
+  const [{ n: withoutMaker }] = await tx`SELECT count(*)::int AS n FROM equipment WHERE project_id = ${projectId} AND archived_at IS NULL
+    AND coalesce(btrim(manufacturer), '') = ''` as unknown as [{ n: number }];
+  return {
+    models: models.map((m) => Object.assign({} as Record<string, unknown>, m, { docs: docs.filter((d) => d.model_key === m.key || d.model_key === m.mkey) as Record<string, unknown>[] })),
+    withoutMaker,
+  };
+}
+
+/** Documents applicables à un équipement (son modèle ou tous modèles de son fabricant). */
+export async function loadEquipmentModelDocs(tx: Tx, manufacturer: string | null, model: string | null) {
+  if (!manufacturer?.trim()) return [];
+  return tx`SELECT md.*, d.filename FROM model_documents md JOIN documents d ON d.id = md.document_id
+    WHERE md.model_key IN (app.model_key(${manufacturer}, ${model}), app.model_key(${manufacturer}, '')) ORDER BY md.doc_type, md.title`;
 }

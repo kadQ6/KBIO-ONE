@@ -8,7 +8,7 @@ import type { Capability } from "@/lib/auth/permissions";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
 import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
 import {
-  ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
+  ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, MODEL_DOC_TYPES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
 } from "@/lib/domain/gmao";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
@@ -581,7 +581,7 @@ export const RECORD_DEFS = {
       code: z.string().trim().toUpperCase().regex(/^[A-Z0-9._/-]{1,40}$/).nullish().or(z.literal("")).transform((v) => v || ""),
       designation: req(300), family: txt(100), manufacturer: txt(200), model: txt(200), serial_number: txt(100),
       organization_id: id, site_id: id, location_id: id, status: z.enum(EQUIPMENT_STATUSES), criticality: z.enum(CRITICALITIES),
-      commissioned_on: date, warranty_end: date, notes: txt(5000), project_id: id,
+      commissioned_on: date, warranty_end: date, notes: txt(5000), project_id: id, acquisition_value: optDec(),
     }),
     fields: [
       { name: "project_id", type: "select", source: "projects", full: true },
@@ -593,6 +593,7 @@ export const RECORD_DEFS = {
       { name: "organization_id", type: "select", source: "organizations", full: true },
       { name: "site_id", type: "select", source: "sites" }, { name: "location_id", type: "select", source: "locations" },
       { name: "commissioned_on", type: "date" }, { name: "warranty_end", type: "date" },
+      { name: "acquisition_value", type: "text" },
       { name: "notes", type: "textarea", full: true },
     ],
     revalidate: ["layout:/biomedical"],
@@ -907,6 +908,20 @@ export const RECORD_DEFS = {
       { name: "condition_in", type: "textarea", full: true }, { name: "accessories_in", type: "text", full: true },
       { name: "diagnosis", type: "textarea", full: true }, { name: "repair_done", type: "textarea", full: true },
       { name: "returned_to", type: "text" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  modelDocument: {
+    table: "model_documents",
+    capability: "biomedical.edit",
+    schema: z.object({
+      manufacturer: req(200), model: txt(200), doc_type: z.enum(MODEL_DOC_TYPES), title: req(300), revision: txt(30), language: txt(10), issued_on: date,
+    }),
+    fields: [
+      { name: "title", type: "text", required: true, full: true },
+      { name: "doc_type", type: "select", options: MODEL_DOC_TYPES, enumKey: "modelDocType", required: true },
+      { name: "manufacturer", type: "text", required: true }, { name: "model", type: "text" },
+      { name: "revision", type: "text" }, { name: "language", type: "text" }, { name: "issued_on", type: "date" },
     ],
     revalidate: ["layout:/biomedical"],
   },

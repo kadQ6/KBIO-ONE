@@ -1,9 +1,11 @@
 "use server";
 import { randomUUID } from "node:crypto";
+import path from "node:path";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
-import { CHECK_OUTCOMES, WORKSHOP_OUTCOMES, WORKSHOP_STATUSES, WO_STATUSES } from "@/lib/domain/gmao";
+import { detectInboxKind, MAX_UPLOAD_BYTES, putObject } from "@/lib/storage";
+import { CHECK_OUTCOMES, MODEL_DOC_TYPES, WORKSHOP_OUTCOMES, WORKSHOP_STATUSES, WO_STATUSES } from "@/lib/domain/gmao";
 import { mapError, type ActionState } from "./result";
 
 const uuid = z.uuid();
@@ -69,6 +71,7 @@ const DELETABLE = {
   calibration: { table: "tool_calibrations", cap: "biomedical.edit" },
   stockLevel: { table: "stock_levels", cap: "biomedical.edit" },
   accessory: { table: "equipment_accessories", cap: "biomedical.edit" },
+  modelDoc: { table: "model_documents", cap: "biomedical.edit" },
 } as const;
 export type GmaoDeletable = keyof typeof DELETABLE;
 
@@ -215,6 +218,50 @@ export async function interventionFromWorkshopAction(id: string): Promise<Action
     if (!res) return { error: "errors.forbidden" };
     refresh(res.project);
     return { ok: true, data: { id: res.itv } };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+const modelDocSchema = z.object({
+  manufacturer: z.string().trim().min(1).max(200), model: z.string().trim().max(200).nullish().transform((v) => v || null),
+  doc_type: z.enum(MODEL_DOC_TYPES), title: z.string().trim().max(300).nullish().transform((v) => v || null),
+  revision: z.string().trim().max(30).nullish().transform((v) => v || null), language: z.string().trim().max(10).nullish().transform((v) => v || null),
+  issued_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().or(z.literal("")).transform((v) => v || null),
+});
+
+/**
+ * Documentation technique d'un modèle (fabricant + modèle ; modèle vide = tous les modèles du fabricant) :
+ * PDF, Word, Excel, texte ou image vérifiés par signature ; fichier dédoublonné par empreinte.
+ */
+export async function uploadModelDocumentAction(form: FormData): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const meta = modelDocSchema.safeParse(Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")));
+    if (!meta.success) return { error: "errors.validation" };
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "gmao.err.badDocument" };
+    if (file.size > MAX_UPLOAD_BYTES) return { error: "business.import.tooLarge" };
+    const buf = Buffer.from(await file.arrayBuffer());
+    const kind = detectInboxKind(file.name, buf);
+    if (!kind || kind.mime === "message/rfc822") return { error: "gmao.err.badDocument" };
+    const ok = await dbAsCurrentUser(async (tx, u) => {
+      const { key, hash } = await putObject(u.tenantId, buf);
+      const name = `${path.basename(file.name, path.extname(file.name)).slice(0, 200) || "document"}.${kind.ext}`;
+      await tx`INSERT INTO documents (id, tenant_id, filename, mime_type, size_bytes, sha256, storage_key, category)
+        VALUES (${randomUUID()}, ${u.tenantId}, ${name}, ${kind.mime}, ${buf.length}, ${hash}, ${key}, 'documentation_technique')
+        ON CONFLICT (tenant_id, sha256) DO NOTHING`;
+      const [doc] = await tx`SELECT id FROM documents WHERE sha256 = ${hash}`;
+      if (!doc) return false;
+      const m = meta.data;
+      await tx`INSERT INTO model_documents (tenant_id, manufacturer, model, doc_type, title, revision, language, issued_on, document_id)
+        VALUES (${u.tenantId}, ${m.manufacturer}, ${m.model}, ${m.doc_type}, ${m.title ?? path.basename(file.name).slice(0, 300)}, ${m.revision}, ${m.language}, ${m.issued_on}, ${doc.id as string})
+        ON CONFLICT (tenant_id, model_key, document_id) DO NOTHING`;
+      return true;
+    });
+    if (!ok) return { error: "errors.forbidden" };
+    refresh();
+    return { ok: true };
   } catch (e) {
     return mapError(e);
   }

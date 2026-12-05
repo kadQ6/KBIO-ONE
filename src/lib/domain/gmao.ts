@@ -242,3 +242,58 @@ export function workshopKpis(jobs: { status: string; received_on: string; releas
     repairRate: out.length ? out.filter((j) => j.outcome === "repare").length / out.length : null,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Documentation technique et indicateurs complémentaires
+// ---------------------------------------------------------------------------
+export const MODEL_DOC_TYPES = ["notice_utilisation", "manuel_service", "fiche_technique", "protocole_maintenance", "certificat", "schema", "autre"] as const;
+
+/** Clé fabricant|modèle — miroir de app.model_key (sans les accents, casse ignorée). Modèle vide = tous les modèles du fabricant. */
+export function modelKey(manufacturer: string | null, model: string | null): string {
+  const n = (s: string | null) => (s ?? "").trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return `${n(manufacturer)}|${n(model)}`;
+}
+
+export interface ExtraKpis {
+  failureRate: number | null; preventiveShare: number | null; preventiveCount: number; correctiveCount: number;
+  preventiveHours: number; correctiveHours: number;
+  backlog: number; costPerEquipment: number | null; costToValue: number | null;
+}
+/**
+ * - taux de panne = pannes / (équipements suivis × années de la période) ;
+ * - part du préventif = interventions préventives / (préventives + correctives) terminées ou validées ;
+ * - backlog = demandes ouvertes + passages atelier en cours + échéances préventives dépassées ;
+ * - coût par équipement = coût de maintenance réalisé / équipements suivis ;
+ * - coût / valeur du parc = coût réalisé / Σ valeurs d'acquisition renseignées (null si aucune).
+ */
+export function computeExtraKpis(i: {
+  failures: number; tracked: number; periodHours: number;
+  interventions: { types: string[]; hours: number }[];
+  openOrders: number; openWorkshop: number; preventiveLate: number;
+  totalCost: number; parcValue: number;
+}): ExtraKpis {
+  const years = i.periodHours / 8760;
+  const prev = i.interventions.filter((x) => natureOf(x.types) === "preventif");
+  const corr = i.interventions.filter((x) => natureOf(x.types) === "correctif");
+  const sum = (xs: { hours: number }[]) => xs.reduce((a, x) => a + x.hours, 0);
+  return {
+    failureRate: i.tracked > 0 && years > 0 ? i.failures / (i.tracked * years) : null,
+    preventiveShare: prev.length + corr.length ? prev.length / (prev.length + corr.length) : null,
+    preventiveCount: prev.length, correctiveCount: corr.length, preventiveHours: sum(prev), correctiveHours: sum(corr),
+    backlog: i.openOrders + i.openWorkshop + i.preventiveLate,
+    costPerEquipment: i.tracked > 0 ? i.totalCost / i.tracked : null,
+    costToValue: i.parcValue > 0 ? i.totalCost / i.parcValue : null,
+  };
+}
+
+/** Répartit des montants sur les équipements concernés (parts égales si plusieurs équipements ; sans équipement : non affecté). */
+export function allocateCosts(items: { equipmentIds: string[]; amount: number }[]): { byEquipment: Map<string, number>; unallocated: number } {
+  const byEquipment = new Map<string, number>();
+  let unallocated = 0;
+  for (const it of items) {
+    if (!it.equipmentIds.length) { unallocated += it.amount; continue; }
+    const share = it.amount / it.equipmentIds.length;
+    for (const e of it.equipmentIds) byEquipment.set(e, (byEquipment.get(e) ?? 0) + share);
+  }
+  return { byEquipment, unallocated };
+}

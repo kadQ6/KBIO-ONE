@@ -1,16 +1,16 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import type { Option } from "@/components/records/record-form";
 import {
   deleteGmaoRowAction, interventionFromWorkOrderAction, interventionFromWorkshopAction, setWorkshopStatusAction, transferStockAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
-  type GmaoDeletable,
+  type GmaoDeletable, uploadModelDocumentAction,
 } from "@/lib/actions/gmao";
 import type { ActionState } from "@/lib/actions/result";
-import { WORKSHOP_OUTCOMES, WORKSHOP_TRANSITIONS, WO_TRANSITIONS, type WorkshopStatus, type WoStatus } from "@/lib/domain/gmao";
+import { MODEL_DOC_TYPES, WORKSHOP_OUTCOMES, WORKSHOP_TRANSITIONS, WO_TRANSITIONS, type WorkshopStatus, type WoStatus } from "@/lib/domain/gmao";
 
 function useRun() {
   const router = useRouter();
@@ -225,5 +225,34 @@ export function WorkshopActions({ id, status, hasIntervention, today }: { id: st
       ))}
       <Err state={state} />
     </span>
+  );
+}
+
+/** Ajout d'un document technique à un modèle (fabricant + modèle ; « tous modèles » possible). */
+export function ModelDocUpload({ manufacturer, model }: { manufacturer: string; model: string | null }) {
+  const t = useTranslations("gmao.docs");
+  const te = useTranslations("enums.modelDocType");
+  const { pending, state, run } = useRun();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLFormElement>(null);
+  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t("add")}</Button>;
+  return (
+    <form ref={ref} aria-label={t("addFor", { model: [manufacturer, model].filter(Boolean).join(" ") })} className="mt-2 flex w-full flex-wrap items-end gap-2 rounded border border-border p-2"
+      onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); run(() => uploadModelDocumentAction(fd), () => { ref.current?.reset(); setOpen(false); }); }}>
+      <input type="hidden" name="manufacturer" value={manufacturer} />
+      <label className="flex flex-col text-xs">{t("file")}
+        <Input type="file" name="file" required className="h-9 max-w-64" accept=".pdf,.docx,.xlsx,.csv,.txt,image/jpeg,image/png,image/webp" /></label>
+      <label className="flex flex-col text-xs">{t("type")}
+        <Select name="doc_type" className="h-9 w-48" defaultValue="manuel_service">{MODEL_DOC_TYPES.map((d) => <option key={d} value={d}>{te(d)}</option>)}</Select></label>
+      <label className="flex flex-col text-xs">{t("title")}<Input name="title" className="h-9 w-56" maxLength={300} /></label>
+      <label className="flex flex-col text-xs">{t("revision")}<Input name="revision" className="h-9 w-20" maxLength={30} /></label>
+      <label className="flex flex-col text-xs">{t("scope")}
+        <Select name="model" className="h-9 w-48" defaultValue={model ?? ""}>
+          {model ? <option value={model}>{model}</option> : null}<option value="">{t("allModels")}</option>
+        </Select></label>
+      <Button type="submit" size="sm" disabled={pending}>{t("upload")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button>
+      <Err state={state} />
+    </form>
   );
 }

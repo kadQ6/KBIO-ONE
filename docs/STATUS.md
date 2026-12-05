@@ -122,7 +122,6 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Écrans : onglet **Référentiels** de la base (techniciens avec heures cumulées, protocoles, ECME et outillage avec validité) ; pages Protocole (points de contrôle) et Instrument (étalonnages, interventions où il a servi, alerte si dernier étalonnage non conforme) ; fiche intervention : Intervenants et heures, Checklists (saisie point par point, avancement, non-conformités), ECME et outillage utilisés.
 - Budget : main-d'œuvre = heures des intervenants × taux du technicien (à défaut taux de la base) ; sans intervenant : durée × taux de la base ; heures sans taux signalées.
 - Tests : unit +2 ; db référentiels 3 ; E2E référentiels 1 (+ axe onglet Référentiels). `npm test` 205/205, E2E 24/24, lint, typecheck, build OK.
-- Suite prévue : lot 3 (documents techniques par modèle, indicateurs complémentaires).
 
 ## GMAO lot 2 — logistique — livré (2026-12-05)
 - Migration `0013_gmao_logistics` (+ down testé). **Stock par magasin** : `stock_movements.project_id` = magasin de la base (NULL = magasin central). Reprise : tous les mouvements existants sont rattachés au magasin central (le lien projet reste porté par l'intervention). Niveau jamais négatif par magasin ; une consommation d'intervention est prélevée dans le magasin de sa base (approvisionner par entrée ou transfert). Transferts = deux mouvements `transfert` opposés liés (`transfer_id`, contrôle différé en fin de transaction). `unit_cost` sur les entrées d'un magasin de base (devise du projet) ⇒ coût moyen pondéré, valeur du stock, **pièces consommées valorisées dans le budget** (poste Pièces, nature préventif/correctif). `stock_levels` : seuil et emplacement par base.
@@ -131,6 +130,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Écrans : onglets **Atelier** et **Stock** de la base ; fiche équipement : accessoires et passages en atelier ; Biomédical › Stock : niveau tous magasins.
 - Correctif transverse : dates renvoyées par la base comparées comme texte (`String(Date)`) ⇒ retards de jalons/actions/factures, garantie et échéances de plans mal signalés, date par défaut de « Consommer une pièce » vide. Remplacé par `isoDay` (`src/lib/utils.ts`).
 - Tests : unit +3 ; db logistique 3 ; E2E logistique 1 (+ axe onglets Stock et Atelier). `npm test` 211/211, E2E 25/25, lint, typecheck, build OK.
+
+## GMAO lot 3 — documentation technique et indicateurs — livré (2026-12-05)
+- Migration `0014_gmao_docs_kpis` (+ down testé) : `model_documents` (fabricant + modèle normalisés — casse, accents, espaces ignorés —, modèle vide = tous modèles du fabricant ; type : notice d'utilisation, manuel de service, fiche technique, protocole fabricant, certificat/CE, schéma, autre ; révision, langue, date) partagés entre bases, lisibles dans le périmètre biomédical ; `equipment.acquisition_value`.
+- Écrans : onglet **Documentation** de la base (modèles du parc, documents existants, modèles sans documentation signalés, téléversement PDF/Word/Excel/CSV/texte/image vérifié par signature) ; fiche équipement : documentation de son modèle, valeur d'acquisition.
+- Tableau de bord : **indicateurs complémentaires** — taux de panne (par équipement et par an), part du préventif (nombre et heures), backlog (demandes ouvertes + atelier + préventif en retard), coût moyen par équipement, coût / valeur du parc (partiel si valeurs manquantes, nombre d'équipements valorisés affiché) — et **classement des équipements** (coût de maintenance réparti, pannes, heures d'arrêt, coût/valeur). Définitions affichées ; budget réalisé = coûts + main-d'œuvre + pièces.
+- Tests : unit +3 ; db documentation 1 ; E2E documentation/indicateurs 1 (+ axe onglet Documentation). `npm test` 215/215, E2E 26/26, lint, typecheck, build OK.
+- GMAO : les trois lots demandés sont livrés.
 
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.

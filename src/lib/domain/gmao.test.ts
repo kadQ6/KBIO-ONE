@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TARGETS, WORKSHOP_TRANSITIONS, weightedCost, workshopKpis, addMonths, checklistProgress, computeKpis, labourOf, toolUsable, toolValidity, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
+import { DEFAULT_TARGETS, allocateCosts, computeExtraKpis, modelKey, WORKSHOP_TRANSITIONS, weightedCost, workshopKpis, addMonths, checklistProgress, computeKpis, labourOf, toolUsable, toolValidity, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
 
 const wo = (o: Partial<WoLite>): WoLite => ({ priority: "normale", status: "demande", equipment_down: false, equipment_id: "e", reported_at: new Date("2027-01-10T08:00:00Z"),
   acknowledged_at: null, resolved_at: null, ...o });
@@ -111,5 +111,28 @@ describe("logistique", () => {
       { status: "entree", received_on: "2026-12-01", released_on: null, outcome: null },
     ], 2026);
     expect(k).toEqual({ open: 2, waitingParts: 1, released: 2, avgDays: 7, repairRate: 0.5 });
+  });
+});
+
+describe("documentation et indicateurs complémentaires", () => {
+  it("clé modèle : casse, accents et espaces ignorés", () => {
+    expect(modelKey(" Mindray ", "BeneVision N12")).toBe(modelKey("MINDRAY", "benevision n12"));
+    expect(modelKey("Dräger", null)).toBe("drager|");
+  });
+  it("taux de panne, part du préventif, backlog, coûts", () => {
+    const k = computeExtraKpis({
+      failures: 6, tracked: 4, periodHours: 8760 / 2,
+      interventions: [{ types: ["preventive"], hours: 2 }, { types: ["preventive", "controle"], hours: 1 }, { types: ["corrective"], hours: 4 }, { types: ["formation"], hours: 3 }],
+      openOrders: 2, openWorkshop: 1, preventiveLate: 3, totalCost: 2000, parcValue: 40000,
+    });
+    expect(k).toEqual({ failureRate: 3, preventiveShare: 2 / 3, preventiveCount: 2, correctiveCount: 1, preventiveHours: 3, correctiveHours: 4,
+      backlog: 6, costPerEquipment: 500, costToValue: 0.05 });
+    expect(computeExtraKpis({ failures: 0, tracked: 0, periodHours: 0, interventions: [], openOrders: 0, openWorkshop: 0, preventiveLate: 0, totalCost: 0, parcValue: 0 }))
+      .toMatchObject({ failureRate: null, preventiveShare: null, costPerEquipment: null, costToValue: null });
+  });
+  it("répartition des coûts par équipement", () => {
+    const r = allocateCosts([{ equipmentIds: ["a", "b"], amount: 100 }, { equipmentIds: ["a"], amount: 30 }, { equipmentIds: [], amount: 7 }]);
+    expect(Object.fromEntries(r.byEquipment)).toEqual({ a: 80, b: 50 });
+    expect(r.unallocated).toBe(7);
   });
 });

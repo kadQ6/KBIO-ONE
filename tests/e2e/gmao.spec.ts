@@ -306,3 +306,49 @@ test.describe("GMAO — logistique (stock par base, accessoires, atelier)", () =
     await expect(page.getByRole("row").filter({ hasText: `Défibrillateur ${id}` }).getByText("En service")).toBeVisible();
   });
 });
+
+test.describe("GMAO — documentation technique et indicateurs complémentaires", () => {
+  test("modèle sans documentation → manuel téléversé → visible sur la fiche ; indicateurs complémentaires et classement", async ({ page }) => {
+    test.setTimeout(90_000);
+    const id = uniq();
+    const maker = `[FICTIF] Fabricant ${id}`;
+    await login(page, "cdp@exemple.test");
+    await page.goto("/biomedical");
+    await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
+    await page.waitForURL(/\/biomedical\/bases\//);
+    const base = page.url().split("?")[0]!;
+
+    await page.goto(`${base}?tab=parc`);
+    await page.getByRole("button", { name: "Nouvel équipement" }).click();
+    await page.fill("dialog[open] #f-equipment-designation", `[FICTIF] Ventilateur ${id}`);
+    await page.fill("dialog[open] #f-equipment-manufacturer", maker);
+    await page.fill("dialog[open] #f-equipment-model", "V-300");
+    await page.fill("dialog[open] #f-equipment-acquisition_value", "1500000");
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+
+    await page.goto(`${base}?tab=documents`);
+    const card = page.getByRole("heading", { name: new RegExp(`Fabricant ${id} V-300`) }).locator("xpath=../..");
+    await expect(card.getByText("Aucune documentation technique pour ce modèle.")).toBeVisible();
+    await card.getByRole("button", { name: "Ajouter un document" }).click();
+    const form = page.getByRole("form", { name: new RegExp(`Ajouter un document pour .*${id}`) });
+    await form.getByLabel("Fichier").setInputFiles({ name: "manuel-service.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%[FICTIF]\n%%EOF\n") });
+    await form.getByLabel("Titre (facultatif)").fill(`[FICTIF] Manuel de service ${id}`);
+    await form.getByRole("button", { name: "Téléverser" }).click();
+    const link = page.getByRole("link", { name: `[FICTIF] Manuel de service ${id}` });
+    await expect(link).toBeVisible();
+    const res = await page.request.get((await link.getAttribute("href"))!);
+    expect(res.status()).toBe(200);
+
+    await page.goto(`${base}?tab=parc&q=${id}`);
+    await page.getByRole("link", { name: new RegExp(`Ventilateur ${id}`) }).click();
+    await expect(page.getByRole("heading", { name: "Documentation technique du modèle" })).toBeVisible();
+    await expect(page.getByRole("link", { name: `[FICTIF] Manuel de service ${id}` })).toBeVisible();
+
+    await page.goto(base);
+    await expect(page.getByRole("heading", { name: "Indicateurs complémentaires" })).toBeVisible();
+    await expect(page.getByText("Taux de panne", { exact: true })).toBeVisible();
+    await expect(page.getByText("Backlog", { exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Équipements les plus coûteux et les plus en panne" })).toBeVisible();
+  });
+});

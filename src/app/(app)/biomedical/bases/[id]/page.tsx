@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AddEquipmentByCode, BioDelete, EquipmentImport } from "@/components/biomedical/bio-client";
-import { GmaoDelete, ProjectSiteLink, ProjectSiteUnlink, StockTransfer, WorkOrderActions, WorkshopActions } from "@/components/gmao/gmao-client";
+import { GmaoDelete, ModelDocUpload, ProjectSiteLink, ProjectSiteUnlink, StockTransfer, WorkOrderActions, WorkshopActions } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
@@ -14,13 +14,13 @@ import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { CRITICALITIES, EQUIPMENT_STATUSES } from "@/lib/domain/biomedical";
 import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, toolValidity, type WoLite, type WoStatus, type WorkshopStatus } from "@/lib/domain/gmao";
-import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadReferentials, loadStock, loadWorkOrders, loadWorkshop } from "@/lib/queries/gmao";
+import { loadBaseHeader, loadBaseSites, loadBudget, loadExtraIndicators, loadKpis, loadModelDocs, loadParc, loadPlanning, loadReferentials, loadStock, loadWorkOrders, loadWorkshop } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "GMAO" };
-const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "atelier", "stock", "referentiels", "budget"] as const;
+const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "atelier", "stock", "documents", "referentiels", "budget"] as const;
 type Tab = (typeof TABS)[number];
 type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string; all?: string };
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
@@ -53,6 +53,11 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
     const r: Record<string, unknown> = {};
     if (tab === "tableau") r.kpis = await loadKpis(tx, id, year, head.targets);
     if (tab === "tableau" || tab === "budget") r.budget = await loadBudget(tx, id, year, (head.settings?.hourly_rate as string) ?? null);
+    if (tab === "tableau") {
+      const b = r.budget as Awaited<ReturnType<typeof loadBudget>>;
+      r.extra = await loadExtraIndicators(tx, id, year, r.kpis as Awaited<ReturnType<typeof loadKpis>>, Number(b.actual), (head.settings?.hourly_rate as string) ?? null);
+    }
+    if (tab === "documents") r.docs = await loadModelDocs(tx, id);
     if (tab === "parc") {
       const q = sp.q ? toPrefixQuery(sp.q) : null;
       const site = sp.site && /^[0-9a-f-]{36}$/.test(sp.site) ? sp.site : null;
@@ -118,6 +123,15 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
           [t("gmao.kpi.preventive"), pctf(k.preventiveRate), t("gmao.kpi.preventiveDetail", { done: k.preventiveDone, late: k.preventiveLate }), k.preventiveLate > 0 ? "warn" : undefined],
           [t("gmao.kpi.budget"), b.planned.gt(0) ? pctf(Number(b.actual.div(b.planned))) : "—", `${money(b.actual.toString())} / ${money(b.planned.toString())}`, b.planned.gt(0) && b.actual.gt(b.planned) ? "danger" : undefined],
         ];
+        const x = data.x.extra as Awaited<ReturnType<typeof loadExtraIndicators>>;
+        const e = x.extra;
+        const extraTiles: [string, string, string?, ("ok" | "warn" | "danger")?][] = [
+          [t("gmao.kpi.failureRate"), e.failureRate === null ? "—" : fmt.number(e.failureRate, { maximumFractionDigits: 2 }), t("gmao.kpi.failureRateUnit")],
+          [t("gmao.kpi.preventiveShare"), pctf(e.preventiveShare), t("gmao.kpi.preventiveShareDetail", { p: e.preventiveCount, c: e.correctiveCount, ph: fmt.number(e.preventiveHours, { maximumFractionDigits: 1 }), ch: fmt.number(e.correctiveHours, { maximumFractionDigits: 1 }) })],
+          [t("gmao.kpi.backlog"), String(e.backlog), t("gmao.kpi.backlogDetail"), e.backlog > 0 ? "warn" : undefined],
+          [t("gmao.kpi.costPerEquipment"), e.costPerEquipment === null ? "—" : money(e.costPerEquipment)],
+          [t("gmao.kpi.costToValue"), pctf(e.costToValue), t("gmao.kpi.valued", { n: x.valuedEquipment, total: k.inServiceBase })],
+        ];
         return (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.kpi.title")}</h2>{yearNav}</div>
@@ -130,8 +144,31 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
                 </dl></Card>
               ))}
             </div>
+            <h2 className="pt-2 text-sm font-semibold">{t("gmao.kpi.more")}</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {extraTiles.map(([label, value, sub, tone]) => (
+                <Card key={label}><dl>
+                  <dt className="text-xs text-muted">{label}</dt>
+                  <dd className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "danger" && "text-danger", tone === "warn" && "text-warn", tone === "ok" && "text-ok")}>{value}</dd>
+                  {sub ? <dd className="mt-0.5 text-xs text-muted">{sub}</dd> : null}
+                </dl></Card>
+              ))}
+            </div>
+            <section>
+              <h2 className="mb-2 text-sm font-semibold">{t("gmao.kpi.ranking")}</h2>
+              {x.ranking.length === 0 ? <p className="text-sm text-muted">{t("gmao.kpi.noRanking")}</p> : (
+                <DataTable rows={x.ranking} rowKey={(r) => r.id} columns={[
+                  { key: "e", header: t("fields.equipment_id"), render: (r) => <Link href={`/biomedical/equipment/${r.id}`} className="hover:underline"><span className="font-mono text-xs text-muted">{r.code}</span> {r.designation}</Link> },
+                  { key: "c", header: t("gmao.kpi.cost"), className: "text-right whitespace-nowrap", render: (r) => money(r.cost) },
+                  { key: "v", header: t("gmao.kpi.costRatio"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: (r) => (r.acquisition_value ? pctf(r.cost / r.acquisition_value) : "—") },
+                  { key: "f", header: t("gmao.kpi.failuresCol"), className: "text-right", render: (r) => String(r.failures) },
+                  { key: "d", header: t("gmao.kpi.downtime"), className: "text-right whitespace-nowrap", render: (r) => hrs(r.downtime) },
+                ]} />
+              )}
+              {x.unallocated > 0 && <p className="mt-1 text-xs text-muted">{t("gmao.kpi.unallocated", { v: money(x.unallocated) })}</p>}
+            </section>
             <details className="text-xs text-muted"><summary className="cursor-pointer">{t("gmao.kpi.definitions")}</summary>
-              <ul className="mt-2 list-disc space-y-1 pl-5">{(["availability", "mtbf", "mttr", "response", "preventive", "budget"] as const).map((x) => <li key={x}>{t(`gmao.def.${x}`)}</li>)}</ul></details>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{(["availability", "mtbf", "mttr", "response", "preventive", "budget", "failureRate", "preventiveShare", "backlog", "costPerEquipment", "costToValue", "ranking"] as const).map((x) => <li key={x}>{t(`gmao.def.${x}`)}</li>)}</ul></details>
           </div>
         );
       })()}
@@ -380,6 +417,35 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
                 ]} />
               )}
             </section>
+          </div>
+        );
+      })()}
+
+      {tab === "documents" && (() => {
+        const dd = data.x.docs as Awaited<ReturnType<typeof loadModelDocs>>;
+        return (
+          <div className="space-y-3">
+            <p className="text-xs text-muted">{t("gmao.docs.hint")}</p>
+            {dd.withoutMaker > 0 && <p className="text-xs text-muted">{t("gmao.docs.withoutMaker", { n: dd.withoutMaker })}</p>}
+            {dd.models.length === 0 ? <EmptyState title={t("gmao.docs.noModel")} /> : dd.models.map((m) => (
+              <Card key={String(m.key)}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-semibold">{String(m.manufacturer)} {m.model ? String(m.model) : <span className="font-normal text-muted">({t("gmao.docs.noModelName")})</span>}
+                    <span className="ml-2 text-xs font-normal text-muted">{[m.family, t("gmao.docs.nEq", { n: Number(m.n) })].filter(Boolean).join(" · ")}</span></h2>
+                  {canEdit && <ModelDocUpload manufacturer={String(m.manufacturer)} model={(m.model as string | null) ?? null} />}
+                </div>
+                {(m.docs as Record<string, unknown>[]).length === 0 ? <p className="mt-1 text-sm text-danger">{t("gmao.docs.missing")}</p> : (
+                  <ul className="mt-2 space-y-1 text-sm">{(m.docs as Record<string, unknown>[]).map((doc) => (
+                    <li key={String(doc.id)} className="flex flex-wrap items-center gap-2">
+                      <Badge tone="info">{t(`enums.modelDocType.${doc.doc_type}`)}</Badge>
+                      <a href={`/documents/${doc.document_id}`} className="text-accent underline">{String(doc.title)}</a>
+                      <span className="text-xs text-muted">{[doc.revision ? `${t("fields.revision")} ${doc.revision}` : null, doc.language, doc.model ? null : t("gmao.docs.allModels"), String(doc.filename)].filter(Boolean).join(" · ")}</span>
+                      {canEdit && <><EditRecordTrigger kind="modelDocument" title={String(doc.title)} initial={doc} className="text-xs text-muted hover:underline">{t("common.edit")}</EditRecordTrigger>
+                        <GmaoDelete kind="modelDoc" id={String(doc.id)} /></>}
+                    </li>))}</ul>
+                )}
+              </Card>
+            ))}
           </div>
         );
       })()}

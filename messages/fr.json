@@ -399,7 +399,11 @@
     "accessories_in": "Accessoires reçus",
     "diagnosis": "Diagnostic",
     "repair_done": "Réparation effectuée",
-    "returned_to": "Remis à"
+    "returned_to": "Remis à",
+    "acquisition_value": "Valeur d'acquisition (devise de la base)",
+    "language": "Langue",
+    "issued_on": "Date d'édition",
+    "doc_type": "Type de document"
   },
   "enums": {
     "orgKind": {
@@ -788,6 +792,15 @@
       "defectueux": "Défectueux",
       "remplace": "Remplacé",
       "retire": "Retiré"
+    },
+    "modelDocType": {
+      "notice_utilisation": "Notice d'utilisation",
+      "manuel_service": "Manuel de service",
+      "fiche_technique": "Fiche technique",
+      "protocole_maintenance": "Protocole fabricant",
+      "certificat": "Certificat / marquage CE",
+      "schema": "Schéma",
+      "autre": "Autre"
     }
   },
   "resources": {
@@ -1801,7 +1814,8 @@
       "budget": "Budget",
       "referentiels": "Référentiels",
       "atelier": "Atelier",
-      "stock": "Stock"
+      "stock": "Stock",
+      "documents": "Documentation"
     },
     "settings": {
       "title": "Paramètres GMAO"
@@ -1823,7 +1837,24 @@
       "preventive": "Préventif réalisé",
       "preventiveDetail": "{done} réalisé(s), {late} en retard",
       "budget": "Budget consommé",
-      "definitions": "Définitions des indicateurs"
+      "definitions": "Définitions des indicateurs",
+      "more": "Indicateurs complémentaires",
+      "ranking": "Équipements les plus coûteux et les plus en panne",
+      "noRanking": "Aucun coût ni panne sur la période.",
+      "cost": "Coût de maintenance",
+      "costRatio": "Coût / valeur",
+      "failuresCol": "Pannes",
+      "downtime": "Arrêt",
+      "unallocated": "{v} de coûts sans équipement identifié (non répartis).",
+      "failureRate": "Taux de panne",
+      "failureRateUnit": "pannes par équipement et par an",
+      "preventiveShare": "Part du préventif",
+      "preventiveShareDetail": "{p} préventive(s) / {c} corrective(s) · {ph} h / {ch} h",
+      "backlog": "Backlog",
+      "backlogDetail": "demandes ouvertes + atelier en cours + préventif en retard",
+      "costPerEquipment": "Coût moyen par équipement",
+      "costToValue": "Coût / valeur du parc",
+      "valued": "{n} sur {total} équipements valorisés"
     },
     "def": {
       "availability": "Disponibilité = 1 − heures d'arrêt / (équipements suivis × heures de la période). Les arrêts sont ceux des demandes cochées « équipement à l'arrêt », du signalement à la résolution.",
@@ -1831,7 +1862,13 @@
       "mttr": "MTTR = durée moyenne entre signalement et résolution des pannes résolues.",
       "response": "Délai de prise en charge = durée moyenne entre signalement et prise en charge (planification ou début). Délais cibles par priorité dans les paramètres.",
       "preventive": "Préventif réalisé = interventions préventives terminées ou validées / (réalisées + échéances dépassées non réalisées).",
-      "budget": "Réalisé = coûts saisis + main-d'œuvre (heures des interventions terminées ou validées × taux horaire)."
+      "budget": "Réalisé = coûts saisis + main-d'œuvre (heures des intervenants × taux du technicien, à défaut durée × taux de la base) + pièces consommées (coût moyen du magasin de la base).",
+      "failureRate": "Taux de panne = pannes signalées (équipement à l'arrêt) / (équipements suivis × durée de la période en années).",
+      "preventiveShare": "Part du préventif = interventions préventives ou de contrôle / (préventives + correctives), terminées ou validées dans l'année ; heures entre parenthèses.",
+      "backlog": "Backlog = travaux en attente : demandes ouvertes + passages atelier en cours + échéances préventives dépassées.",
+      "costPerEquipment": "Coût moyen par équipement = coût de maintenance réalisé (budget) / équipements suivis.",
+      "costToValue": "Coût / valeur du parc = coût réalisé / somme des valeurs d'acquisition renseignées des équipements suivis (indicateur partiel si certaines valeurs manquent).",
+      "ranking": "Classement : coûts saisis rattachés à l'équipement + main-d'œuvre et pièces des interventions, répartis à parts égales entre les équipements de l'intervention."
     },
     "parc": {
       "empty": "Aucun équipement dans cette base.",
@@ -1910,7 +1947,8 @@
       "repairRequired": "Décrivez la réparation effectuée avant la sortie.",
       "workshopDiagnosis": "Diagnostic requis pour cette étape.",
       "workshopDates": "La sortie ne peut précéder l'entrée.",
-      "workshopOpen": "Cet équipement a déjà un passage en atelier en cours."
+      "workshopOpen": "Cet équipement a déjà un passage en atelier en cours.",
+      "badDocument": "Fichier non accepté (PDF, Word, Excel, CSV, texte ou image)."
     },
     "equipment": {
       "base": "Base GMAO",
@@ -2036,6 +2074,26 @@
       "title": "Accessoires",
       "new": "Nouvel accessoire",
       "empty": "Aucun accessoire enregistré."
+    },
+    "docs": {
+      "heading": "Documentation technique du modèle",
+      "hint": "Documents rattachés au modèle (fabricant + modèle), partagés par tous les équipements identiques, toutes bases confondues. « Tous modèles » : document valable pour tout le fabricant.",
+      "withoutMaker": "{n} équipement(s) sans fabricant renseigné : documentation non rattachable.",
+      "noModel": "Aucun modèle dans le parc de la base.",
+      "noModelName": "modèle non renseigné",
+      "nEq": "{n} équipement(s)",
+      "missing": "Aucune documentation technique pour ce modèle.",
+      "allModels": "tous modèles",
+      "add": "Ajouter un document",
+      "addFor": "Ajouter un document pour {model}",
+      "file": "Fichier",
+      "type": "Type",
+      "title": "Titre (facultatif)",
+      "revision": "Révision",
+      "scope": "Applicable à",
+      "upload": "Téléverser",
+      "cancel": "Annuler",
+      "needMaker": "Renseignez le fabricant et le modèle pour rattacher la documentation."
     }
   }
 }

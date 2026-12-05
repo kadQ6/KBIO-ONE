@@ -55,7 +55,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     for (const url of ["/today", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
       `/projects/${ids.project}?tab=documents`, "/business", "/finance", "/biomedical", "/biomedical?view=parc",
       `/biomedical/bases/${ids.project}`, `/biomedical/bases/${ids.project}?tab=planning`, `/biomedical/bases/${ids.project}?tab=demandes`,
-      `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, `/biomedical/bases/${ids.project}?tab=referentiels`, `/biomedical/bases/${ids.project}?tab=stock`, `/biomedical/bases/${ids.project}?tab=atelier`, "/inbox", "/resources", "/search?q=bloc", "/assistant",
+      `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, `/biomedical/bases/${ids.project}?tab=referentiels`, `/biomedical/bases/${ids.project}?tab=stock`, `/biomedical/bases/${ids.project}?tab=atelier`, `/biomedical/bases/${ids.project}?tab=documents`, "/inbox", "/resources", "/search?q=bloc", "/assistant",
       "/field", "/settings", "/settings/members", "/settings/ai", "/settings/audit"]) {
       found.push(...(await axe(page, url)));
     }
