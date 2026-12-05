@@ -91,6 +91,11 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Validé contre Dovecot + SMTP locaux (succès, mauvais mot de passe → `auth`, sans TLS hors autorisation → refus, envoi à soi accepté).
 - **Non exécuté contre Hostinger** : l'environnement de développement ne résout pas `imap.hostinger.com` (pas d'accès réseau IMAP/SMTP) et aucun identifiant n'a été fourni ; à lancer par l'utilisateur sur son poste.
 
+## Essai Anthropic réel — outillé, en attente de la clé
+- `scripts/ai-check.ts --yes` : essai réel via le code de l'application sur l'espace démo [FICTIF] (synthèse de rapport modèle simple, assistant à outils sous RLS modèle avancé, extraction structurée d'une note), journal `ai_runs` affiché (modèle, jetons, cache, coût estimé), paramètres IA de l'espace restaurés ; refusé en production, sans `--yes`, sans clé ou avec `ANTHROPIC_BASE_URL`.
+- Validé contre le faux serveur local (simulation marquée) ; `api.anthropic.com` joignable depuis l'environnement (401 sans clé).
+- **Non exécuté** : la clé ne peut pas être fournie comme secret réseau pour les hôtes Anthropic ; elle doit être ajoutée comme variable d'environnement `ANTHROPIC_API_KEY` de l'environnement cloud « KBIO-ONE » (créé pour ce dépôt), puis une nouvelle session lancée.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

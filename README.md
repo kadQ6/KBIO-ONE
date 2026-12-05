@@ -38,6 +38,7 @@ npm run dev          # http://localhost:3000
 | `node scripts/s3-test-server.mjs [port]` | Serveur S3 local de test (bucket `kbio-test`, identifiants `S3RVER`) |
 | `npx tsx --conditions=react-server scripts/storage-sync.ts to-s3\|from-s3 <dossier>` | Migration / rapatriement des pièces entre local et S3 |
 | `npx tsx --conditions=react-server scripts/mail-check.ts --email …` | Essai réel d'une boîte IMAP/SMTP (Hostinger par défaut), lecture seule, mot de passe demandé sans écho |
+| `npx tsx --conditions=react-server scripts/ai-check.ts --yes` | Essai RÉEL de l'IA (facturé) sur l'espace démo [FICTIF] : synthèse, assistant à outils, extraction ; paramètres IA restaurés |
 | `npm run test:e2e` | Recettes Playwright (build + seed requis), dont accessibilité axe-core |
 | `scripts/mail-test-server.sh start` | IMAP local de test (Dovecot, 127.0.0.1:1143, comptes fictifs) pour les tests du connecteur messagerie ; ignorés s'il n'est pas lancé |
 
