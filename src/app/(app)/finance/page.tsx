@@ -11,7 +11,7 @@ import { dunningDraft, invoiceOpen, suggestReconciliations, type FinInvoice, typ
 import { D, Decimal } from "@/lib/domain/money";
 import { loadFinance } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Finances" };
 const VIEWS = ["synthese", "creances", "fournisseurs", "paiements", "banque", "clotures"] as const;
@@ -156,7 +156,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <DataTable rows={rows} rowKey={(x) => String(x.i.id)} columns={[
                 { key: "n", header: t("fields.number"), render: ({ i }) => <Link href={`/projects/${i.pid}?tab=finances`} className="hover:underline"><span className="font-medium">{String(i.number)}</span><span className="block text-xs text-muted">{String(i.org_name)} · {String(i.project_code)}</span></Link> },
                 { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: ({ i }) => {
-                  const late = i.due_date && String(i.due_date) < today ? Math.floor((Date.parse(today) - Date.parse(String(i.due_date))) / 86_400_000) : 0;
+                  const late = i.due_date && isoDay(i.due_date) < today ? Math.floor((Date.parse(today) - Date.parse(isoDay(i.due_date))) / 86_400_000) : 0;
                   return <>{d(i.due_date)}{late > 0 ? <span className="block"><Badge tone="danger">{t("finance.receivables.daysLate", { n: late })}</Badge></span> : null}</>;
                 } },
                 { key: "ttc", header: t("fields.amount_ttc"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ i }) => money(i.amount_ttc, String(i.currency)) },

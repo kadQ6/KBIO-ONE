@@ -389,7 +389,17 @@
     "due_on": "Valid until",
     "provider": "Provider",
     "certificate_ref": "Certificate no.",
-    "tool_id": "Instrument"
+    "tool_id": "Instrument",
+    "consumable": "Consumable",
+    "expires_on": "Expiry",
+    "unit_cost": "Unit cost (base currency)",
+    "bin": "Bin",
+    "received_from": "Received from",
+    "condition_in": "Condition on arrival",
+    "accessories_in": "Accessories received",
+    "diagnosis": "Diagnosis",
+    "repair_done": "Repair done",
+    "returned_to": "Returned to"
   },
   "enums": {
     "orgKind": {
@@ -656,7 +666,8 @@
     "stockKind": {
       "entree": "In",
       "sortie": "Out",
-      "ajustement": "Adjustment (+/−)"
+      "ajustement": "Adjustment (+/−)",
+      "transfert": "Transfer"
     },
     "inboxSource": {
       "email": "Email",
@@ -758,6 +769,25 @@
     "protocolItemKind": {
       "check": "Check",
       "mesure": "Measurement"
+    },
+    "workshopStatus": {
+      "entree": "Received",
+      "diagnostic": "Diagnosis",
+      "en_reparation": "Under repair",
+      "attente_pieces": "Awaiting parts",
+      "sorti": "Released"
+    },
+    "workshopOutcome": {
+      "repare": "Repaired",
+      "irreparable": "Beyond repair",
+      "sous_traite": "Subcontracted"
+    },
+    "accessoryStatus": {
+      "present": "Present",
+      "manquant": "Missing",
+      "defectueux": "Defective",
+      "remplace": "Replaced",
+      "retire": "Removed"
     }
   },
   "resources": {
@@ -1302,7 +1332,7 @@
     "stock": {
       "newPart": "New part",
       "movement": "Stock movement",
-      "level": "Stock",
+      "level": "Stock (all stores)",
       "belowMin": "Below minimum",
       "empty": "No parts."
     },
@@ -1769,7 +1799,9 @@
       "demandes": "Requests & WO",
       "interventions": "Interventions",
       "budget": "Budget",
-      "referentiels": "Reference data"
+      "referentiels": "Reference data",
+      "atelier": "Workshop",
+      "stock": "Stock"
     },
     "settings": {
       "title": "CMMS settings"
@@ -1857,7 +1889,9 @@
       "labour": "Labour: {h} h valued at {cost} (technician rates, else base rate: {rate})",
       "noRate": "No hourly rate (CMMS settings): labour is not valued.",
       "currency": "Amounts in {currency} (project currency).",
-      "unpriced": "{h} h without hourly rate (technician or CMMS settings): not valued."
+      "unpriced": "{h} h without hourly rate (technician or CMMS settings): not valued.",
+      "parts": "Parts used by interventions: {value} (average receipt cost of the base store)",
+      "unvaluedParts": "{n} part issue(s) without receipt cost: not valued"
     },
     "err": {
       "transition": "Status change not allowed.",
@@ -1870,7 +1904,13 @@
       "valueRequired": "Measured value required.",
       "ecmeExpired": "Instrument calibration not valid on the intervention date.",
       "toolUnavailable": "Instrument unavailable (out of service, retired or being calibrated).",
-      "inUse": "Already used on interventions: deactivate it instead."
+      "inUse": "Already used on interventions: deactivate it instead.",
+      "stockTransfer": "Inconsistent transfer or unit cost (cost only on base store receipts).",
+      "workshopTransition": "Workshop step not allowed.",
+      "repairRequired": "Describe the repair before release.",
+      "workshopDiagnosis": "Diagnosis required for this step.",
+      "workshopDates": "Release cannot precede intake.",
+      "workshopOpen": "This equipment already has an open workshop job."
     },
     "equipment": {
       "base": "CMMS base",
@@ -1935,6 +1975,67 @@
         "nok": "Not OK",
         "na": "N/A"
       }
+    },
+    "workshop": {
+      "new": "Workshop intake",
+      "empty": "No workshop job.",
+      "hint": "Intake → diagnosis → repair / awaiting parts → release. Equipment goes 'in maintenance' on intake, then 'in service' (repaired) or 'out of service' (beyond repair).",
+      "days": "{n} d",
+      "diag": "Diagnosis",
+      "dates": "Intake → release",
+      "all": "Show full history",
+      "recent": "Hide previous years",
+      "history": "Workshop jobs",
+      "outcome": "Outcome",
+      "releasedOn": "Release date",
+      "returnedTo": "Returned to",
+      "confirmExit": "Confirm release",
+      "cancel": "Cancel",
+      "createItv": "Create intervention",
+      "to": {
+        "diagnostic": "Diagnose",
+        "en_reparation": "Repair",
+        "attente_pieces": "Awaiting parts",
+        "sorti": "Release"
+      },
+      "kpi": {
+        "open": "Open jobs",
+        "waitingParts": "Awaiting parts",
+        "avgDays": "Average turnaround ({year})",
+        "repairRate": "Repair rate ({year})"
+      }
+    },
+    "stock": {
+      "transfer": "Transfer between stores",
+      "part": "Part",
+      "direction": "Direction",
+      "in": "Into this base",
+      "out": "Out of this base",
+      "fromStore": "From store",
+      "toStore": "To store",
+      "central": "Central store",
+      "quantity": "Quantity",
+      "date": "Date",
+      "doTransfer": "Transfer",
+      "cancel": "Cancel",
+      "hint": "Base store: parts used by its interventions are taken from it; supplied by receipts or transfers from the central store.",
+      "entry": "Stock receipt",
+      "follow": "Track a part (minimum)",
+      "empty": "No part in the base store.",
+      "bin": "Bin: {bin}",
+      "level": "Base stock",
+      "min": "Minimum",
+      "pmp": "Average cost",
+      "value": "Value",
+      "totalValue": "Base stock value",
+      "moves": "Base store movements",
+      "fromX": "from {store}",
+      "toX": "to {store}"
+    },
+    "accessories": {
+      "title": "Accessories",
+      "new": "New accessory",
+      "empty": "No accessory recorded."
     }
   }
 }

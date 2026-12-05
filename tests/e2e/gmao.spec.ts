@@ -206,3 +206,103 @@ test.describe("GMAO — référentiels d'intervention", () => {
     await expect(page.getByRole("link", { name: new RegExp(`Préventif ${id}`) })).toBeVisible();
   });
 });
+
+test.describe("GMAO — logistique (stock par base, accessoires, atelier)", () => {
+  test("entrée valorisée → transfert → accessoire → atelier (diagnostic, intervention, pièce, sortie réparée)", async ({ page }) => {
+    test.setTimeout(120_000);
+    const id = uniq();
+    const ref = `P-${id}`;
+    page.on("dialog", (d) => void d.accept());
+    await login(page, "cdp@exemple.test");
+    await page.goto("/biomedical");
+    await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
+    await page.waitForURL(/\/biomedical\/bases\//);
+    const base = page.url().split("?")[0]!;
+    const submit = async () => { await page.locator("dialog[open] button[type=submit]").click(); await expect(page.locator("dialog[open]")).toHaveCount(0); };
+
+    // Pièce (catalogue) puis entrée valorisée dans le magasin de la base
+    await page.goto("/biomedical?view=stock");
+    await page.getByRole("button", { name: "Nouvelle pièce" }).click();
+    await page.fill("dialog[open] #f-part-reference", ref);
+    await page.fill("dialog[open] #f-part-designation", `[FICTIF] Batterie ${id}`);
+    await submit();
+    await page.goto(`${base}?tab=stock`);
+    await page.getByRole("button", { name: "Entrée en stock" }).click();
+    const opt = await page.locator("dialog[open] #f-stockMovement-part_id option", { hasText: ref }).getAttribute("value");
+    await page.selectOption("dialog[open] #f-stockMovement-part_id", opt!);
+    await page.fill("dialog[open] #f-stockMovement-quantity", "5");
+    await page.fill("dialog[open] #f-stockMovement-unit_cost", "20");
+    await submit();
+    const row = page.getByRole("row").filter({ hasText: ref });
+    await expect(row.getByRole("cell", { name: /^5/ }).first()).toBeVisible();
+    await expect(row.getByText("100 DJF")).toBeVisible();
+
+    // Transfert de 2 vers le magasin central
+    await page.getByRole("button", { name: "Transfert entre magasins" }).click();
+    const form = page.getByRole("form", { name: "Transfert entre magasins" });
+    await form.getByLabel("Pièce").selectOption(opt!);
+    await form.getByLabel("Sens").selectOption("out");
+    await form.getByLabel("Quantité").fill("2");
+    await form.getByRole("button", { name: "Transférer" }).click();
+    await expect(row.getByText("60 DJF")).toBeVisible();
+
+    // Équipement de la base + accessoire
+    await page.goto(`${base}?tab=parc`);
+    await page.getByRole("button", { name: "Nouvel équipement" }).click();
+    await page.fill("dialog[open] #f-equipment-designation", `[FICTIF] Défibrillateur ${id}`);
+    await submit();
+    await page.goto(`${base}?tab=parc&q=${id}`);
+    await page.getByRole("link", { name: new RegExp(`Défibrillateur ${id}`) }).click();
+    await page.getByRole("button", { name: "Nouvel accessoire" }).click();
+    await page.fill("dialog[open] #f-equipmentAccessory-designation", "[FICTIF] Palettes adultes");
+    await page.selectOption("dialog[open] #f-equipmentAccessory-status", "manquant");
+    await submit();
+    await expect(page.getByRole("row").filter({ hasText: "Palettes adultes" }).getByText("Manquant")).toBeVisible();
+
+    // Atelier : entrée → diagnostic → réparation
+    await page.goto(`${base}?tab=atelier`);
+    await page.getByRole("button", { name: "Entrée en atelier" }).click();
+    const eqOpt = await page.locator("dialog[open] #f-workshopJob-equipment_id option", { hasText: `Défibrillateur ${id}` }).getAttribute("value");
+    await page.selectOption("dialog[open] #f-workshopJob-equipment_id", eqOpt!);
+    await page.fill("dialog[open] #f-workshopJob-condition_in", "[FICTIF] Ne s'allume pas");
+    await submit();
+    const job = page.getByRole("row").filter({ hasText: `Défibrillateur ${id}` });
+    await expect(job.getByText(/^AT-\d{4}-\d{5}/)).toBeVisible();
+    await job.getByRole("button", { name: "Diagnostic" }).click();
+    await expect(job.getByRole("button", { name: "En réparation" })).toBeVisible();
+    await job.getByRole("button", { name: "En réparation" }).click();
+    await expect(page.getByText("Diagnostic requis pour cette étape.")).toBeVisible();
+    await job.getByRole("button", { name: new RegExp(`Défibrillateur ${id}`) }).click();
+    await page.fill("dialog[open] #f-workshopJob-diagnosis", "[FICTIF] Batterie hors service");
+    await submit();
+    await job.getByRole("button", { name: "En réparation" }).click();
+    await expect(job.getByText("En réparation", { exact: true })).toBeVisible();
+
+    // Intervention liée : pièce prélevée dans le magasin de la base
+    await job.getByRole("button", { name: "Créer l'intervention" }).click();
+    await page.waitForURL(/\/biomedical\/interventions\//);
+    await page.getByRole("button", { name: "Consommer une pièce" }).click();
+    await page.selectOption("dialog[open] #f-stockMovement-part_id", opt!);
+    await page.fill("dialog[open] #f-stockMovement-quantity", "1");
+    await submit();
+    await expect(page.getByText(new RegExp(`Batterie ${id} × 1`))).toBeVisible();
+    await page.goto(`${base}?tab=stock&q=${ref}`);
+    await expect(page.getByRole("row").filter({ hasText: ref }).getByText("40 DJF")).toBeVisible();
+
+    // Sortie : réparation à décrire, puis équipement de nouveau en service
+    await page.goto(`${base}?tab=atelier`);
+    await job.getByRole("button", { name: "Sortie" }).click();
+    await job.getByRole("button", { name: "Valider la sortie" }).click();
+    await expect(page.getByText("Décrivez la réparation effectuée avant la sortie.")).toBeVisible();
+    await job.getByRole("button", { name: "Annuler" }).click();
+    await job.getByRole("button", { name: new RegExp(`Défibrillateur ${id}`) }).click();
+    await page.fill("dialog[open] #f-workshopJob-repair_done", "[FICTIF] Batterie remplacée, test fonctionnel OK");
+    await submit();
+    await job.getByRole("button", { name: "Sortie" }).click();
+    await job.getByLabel("Remis à").fill("[FICTIF] Urgences");
+    await job.getByRole("button", { name: "Valider la sortie" }).click();
+    await expect(job.getByText("Réparé")).toBeVisible();
+    await page.goto(`${base}?tab=parc&q=${id}`);
+    await expect(page.getByRole("row").filter({ hasText: `Défibrillateur ${id}` }).getByText("En service")).toBeVisible();
+  });
+});

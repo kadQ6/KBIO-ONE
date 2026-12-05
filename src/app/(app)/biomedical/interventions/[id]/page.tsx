@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { isoDay } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import {
@@ -231,7 +232,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.itv.parts")}</h2>
           {canEdit && <CreateRecordButton kind="stockMovement" title={t("bio.itv.consume")} label={t("bio.itv.consume")} size="sm" variant="outline"
-            context={{ ...ictx, kind: "sortie" }} options={data.options} defaults={{ moved_on: String(itv.started_on).slice(0, 10) }} />}
+            context={{ ...ictx, kind: "sortie" }} options={data.options} defaults={{ moved_on: isoDay(itv.started_on) }} />}
         </div>
         {data.parts.length === 0 ? <p className="text-sm text-muted">—</p> : (
           <ul className="space-y-1 text-sm">{data.parts.map((p, i) => <li key={i}><span className="font-mono text-xs text-muted">{String(p.reference)}</span> {String(p.designation)} × {fmt.number(-Number(p.quantity))} {String(p.unit ?? "")}</li>)}</ul>

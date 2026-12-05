@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import type { Option } from "@/components/records/record-form";
 import {
-  deleteGmaoRowAction, interventionFromWorkOrderAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
+  deleteGmaoRowAction, interventionFromWorkOrderAction, interventionFromWorkshopAction, setWorkshopStatusAction, transferStockAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
   type GmaoDeletable,
 } from "@/lib/actions/gmao";
 import type { ActionState } from "@/lib/actions/result";
-import { WO_TRANSITIONS, type WoStatus } from "@/lib/domain/gmao";
+import { WORKSHOP_OUTCOMES, WORKSHOP_TRANSITIONS, WO_TRANSITIONS, type WorkshopStatus, type WoStatus } from "@/lib/domain/gmao";
 
 function useRun() {
   const router = useRouter();
@@ -150,5 +150,80 @@ export function ChecklistItemForm({ item }: { item: CheckItem }) {
       <Button type="submit" size="sm" variant="ghost" disabled={pending}>{t("save")}</Button>
       <Err state={state} />
     </form>
+  );
+}
+
+/** Transfert de pièces entre le magasin de la base et un autre magasin (central ou autre base). */
+export function StockTransfer({ projectId, parts, stores, today }: { projectId: string; parts: Option[]; stores: Option[]; today: string }) {
+  const t = useTranslations("gmao.stock");
+  const { pending, state, run } = useRun();
+  const [open, setOpen] = useState(false);
+  const [part, setPart] = useState("");
+  const [dir, setDir] = useState<"in" | "out">("in");
+  const [other, setOther] = useState("");
+  const [qty, setQty] = useState("");
+  const [day, setDay] = useState(today);
+  if (!open) return <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t("transfer")}</Button>;
+  const otherStore = other || null;
+  return (
+    <form className="flex w-full flex-wrap items-end gap-2 rounded border border-border p-2" aria-label={t("transfer")}
+      onSubmit={(e) => { e.preventDefault(); run(() => transferStockAction({ part_id: part, from: dir === "in" ? otherStore : projectId, to: dir === "in" ? projectId : otherStore, quantity: qty, moved_on: day }),
+        () => { setOpen(false); setPart(""); setQty(""); }); }}>
+      <label className="flex flex-col text-xs">{t("part")}
+        <Select className="h-8 w-56" required value={part} onChange={(e) => setPart(e.target.value)}>
+          <option value="">—</option>{parts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select></label>
+      <label className="flex flex-col text-xs">{t("direction")}
+        <Select className="h-8 w-44" value={dir} onChange={(e) => setDir(e.target.value as "in" | "out")}>
+          <option value="in">{t("in")}</option><option value="out">{t("out")}</option>
+        </Select></label>
+      <label className="flex flex-col text-xs">{t(dir === "in" ? "fromStore" : "toStore")}
+        <Select className="h-8 w-56" value={other} onChange={(e) => setOther(e.target.value)}>
+          <option value="">{t("central")}</option>{stores.filter((o) => o.value !== projectId).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select></label>
+      <label className="flex flex-col text-xs">{t("quantity")}<Input className="h-8 w-24" required inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} /></label>
+      <label className="flex flex-col text-xs">{t("date")}<Input className="h-8 w-40" type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></label>
+      <Button type="submit" size="sm" disabled={pending || !part || !qty}>{t("doTransfer")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button>
+      <Err state={state} />
+    </form>
+  );
+}
+
+/** Actions d'un passage atelier : étapes autorisées, sortie (issue, date, remis à), intervention liée. */
+export function WorkshopActions({ id, status, hasIntervention, today }: { id: string; status: WorkshopStatus; hasIntervention: boolean; today: string }) {
+  const t = useTranslations("gmao.workshop");
+  const te = useTranslations("enums");
+  const router = useRouter();
+  const { pending, state, run } = useRun();
+  const [exit, setExit] = useState(false);
+  const [outcome, setOutcome] = useState("repare");
+  const [day, setDay] = useState(today);
+  const [to, setTo] = useState("");
+  if (exit) {
+    return (
+      <form className="flex flex-wrap items-end justify-end gap-1" onSubmit={(e) => { e.preventDefault(); run(() => setWorkshopStatusAction(id, "sorti", { outcome, released_on: day, returned_to: to || null }), () => setExit(false)); }}>
+        <Select className="h-8 w-36" value={outcome} onChange={(e) => setOutcome(e.target.value)} aria-label={t("outcome")}>
+          {WORKSHOP_OUTCOMES.map((o) => <option key={o} value={o}>{te(`workshopOutcome.${o}`)}</option>)}
+        </Select>
+        <Input className="h-8 w-36" type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label={t("releasedOn")} />
+        <Input className="h-8 w-36" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("returnedTo")} placeholder={t("returnedTo")} />
+        <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("confirmExit")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setExit(false)}>{t("cancel")}</Button>
+        <Err state={state} />
+      </form>
+    );
+  }
+  return (
+    <span className="inline-flex flex-wrap items-center justify-end gap-1">
+      {!hasIntervention && status !== "sorti" && (
+        <Button size="sm" variant="outline" disabled={pending}
+          onClick={() => run(() => interventionFromWorkshopAction(id), (r) => { if (r?.data?.id) router.push(`/biomedical/interventions/${r.data.id}`); })}>{t("createItv")}</Button>
+      )}
+      {WORKSHOP_TRANSITIONS[status].map((s) => (
+        <Button key={s} size="sm" variant="ghost" disabled={pending} onClick={() => (s === "sorti" ? setExit(true) : run(() => setWorkshopStatusAction(id, s)))}>{t(`to.${s}`)}</Button>
+      ))}
+      <Err state={state} />
+    </span>
   );
 }

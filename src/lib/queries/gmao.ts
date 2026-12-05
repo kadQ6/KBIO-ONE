@@ -1,6 +1,6 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
-import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, labourOf, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
+import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, labourOf, workshopKpis, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
 import { D } from "@/lib/domain/money";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -122,6 +122,15 @@ export async function loadBudget(tx: Tx, projectId: string, year: number, hourly
        FROM interventions i WHERE i.project_id = ${projectId} AND i.status IN ('terminee','validee')
        AND i.started_on >= ${yStart}::date AND i.started_on < ${yEnd}::date`,
   ]);
+  // Pièces consommées par les interventions de la base, valorisées au coût moyen pondéré des entrées valorisées du magasin de la base
+  const consumed = await tx`WITH pmp AS (SELECT part_id, sum(quantity * unit_cost) / sum(quantity) AS c FROM stock_movements
+        WHERE project_id = ${projectId} AND kind = 'entree' AND unit_cost IS NOT NULL GROUP BY part_id)
+    SELECT i.types, (-sm.quantity * pmp.c)::float AS value FROM stock_movements sm JOIN interventions i ON i.id = sm.intervention_id
+    LEFT JOIN pmp ON pmp.part_id = sm.part_id
+    WHERE sm.project_id = ${projectId} AND sm.moved_on >= ${yStart}::date AND sm.moved_on < ${yEnd}::date AND i.status <> 'annulee'`;
+  let partsValue = D(0);
+  for (const r of consumed) partsValue = partsValue.plus(D(Number(r.value ?? 0).toFixed(2)));
+  const unvaluedParts = consumed.filter((r) => r.value === null).length;
   const rate = hourlyRate === null ? null : Number(hourlyRate);
   const per = hours.map((r) => ({ types: r.types as string[], ...labourOf({ duration_hours: r.duration_hours as number | null, workers: r.workers as { hours: number; rate: number | null }[] }, rate) }));
   const totalHours = per.reduce((a, r) => a.plus(D(r.hours)), D(0));
@@ -132,12 +141,14 @@ export async function loadBudget(tx: Tx, projectId: string, year: number, hourly
   for (const l of lines) { const x = byCat[String(l.category)]!; x.planned = D(l.amount as string); x.line = l; }
   for (const c of costs) byCat[String(c.category)]!.actual = byCat[String(c.category)]!.actual.plus(D(c.amount as string));
   if (labour) byCat.main_oeuvre!.actual = byCat.main_oeuvre!.actual.plus(labour);
+  byCat.pieces!.actual = byCat.pieces!.actual.plus(partsValue);
   const byNature = { preventif: D(0), correctif: D(0), autre: D(0) };
   for (const c of costs) byNature[c.nature as keyof typeof byNature] = byNature[c.nature as keyof typeof byNature].plus(D(c.amount as string));
   for (const r of per) { const n = natureOf(r.types); byNature[n] = byNature[n].plus(D(r.cost.toFixed(2))); }
+  for (const r of consumed) if (r.value !== null) { const n = natureOf(r.types as string[]); byNature[n] = byNature[n].plus(D(Number(r.value).toFixed(2))); }
   const planned = Object.values(byCat).reduce((a, x) => a.plus(x.planned), D(0));
   const actual = Object.values(byCat).reduce((a, x) => a.plus(x.actual), D(0));
-  return { byCat, byNature, planned, actual, costs, totalHours, labour, unpricedHours };
+  return { byCat, byNature, planned, actual, costs, totalHours, labour, unpricedHours, partsValue, unvaluedParts };
 }
 
 /** Référentiels d'une base : techniciens, protocoles (nombre de points), ECME et outillage (base + communs). */
@@ -174,4 +185,40 @@ export async function loadTool(tx: Tx, id: string) {
        JOIN interventions i ON i.id = it.intervention_id JOIN projects p ON p.id = i.project_id WHERE it.tool_id = ${id} ORDER BY i.started_on DESC LIMIT 500`,
   ]);
   return { tool, calibrations, uses };
+}
+
+/**
+ * Stock d'une base : pièces présentes dans son magasin ou suivies (seuil), niveau base / central, seuil, emplacement,
+ * coût moyen pondéré et valeur ; derniers mouvements du magasin.
+ */
+export async function loadStock(tx: Tx, projectId: string, q: string | null) {
+  const [parts, moves] = await Promise.all([
+    tx`WITH base AS (SELECT part_id, sum(quantity) AS lvl FROM stock_movements WHERE project_id = ${projectId} GROUP BY part_id),
+          central AS (SELECT part_id, sum(quantity) AS lvl FROM stock_movements WHERE project_id IS NULL GROUP BY part_id),
+          pmp AS (SELECT part_id, sum(quantity * unit_cost) / sum(quantity) AS c FROM stock_movements
+                  WHERE project_id = ${projectId} AND kind = 'entree' AND unit_cost IS NOT NULL GROUP BY part_id)
+       SELECT p.id, p.reference, p.designation, p.unit, coalesce(b.lvl, 0)::float AS level, coalesce(c.lvl, 0)::float AS central,
+         sl.id AS level_id, sl.min_qty::float AS min_qty, sl.bin, sl.version AS level_version, pmp.c::float AS pmp
+       FROM parts p LEFT JOIN base b ON b.part_id = p.id LEFT JOIN central c ON c.part_id = p.id LEFT JOIN pmp ON pmp.part_id = p.id
+       LEFT JOIN stock_levels sl ON sl.part_id = p.id AND sl.project_id = ${projectId}
+       WHERE p.archived_at IS NULL AND (b.part_id IS NOT NULL OR sl.id IS NOT NULL)
+         AND (${q}::text IS NULL OR p.reference ILIKE '%' || ${q} || '%' OR p.designation ILIKE '%' || ${q} || '%')
+       ORDER BY p.reference LIMIT 1000`,
+    tx`SELECT sm.id, sm.kind, sm.quantity::float AS quantity, sm.moved_on, sm.unit_cost, sm.notes, p.reference, p.designation, p.unit,
+         i.id AS itv_id, i.code AS itv_code, u.full_name AS author,
+         (SELECT coalesce(op.code, '—') FROM stock_movements o LEFT JOIN projects op ON op.id = o.project_id WHERE o.transfer_id = sm.transfer_id AND o.id <> sm.id) AS other_store
+       FROM stock_movements sm JOIN parts p ON p.id = sm.part_id LEFT JOIN interventions i ON i.id = sm.intervention_id LEFT JOIN users u ON u.id = sm.created_by
+       WHERE sm.project_id = ${projectId} ORDER BY sm.created_at DESC LIMIT 100`,
+  ]);
+  return { parts, moves };
+}
+
+/** Atelier d'une base : passages (ouverts d'abord) et indicateurs de l'année. */
+export async function loadWorkshop(tx: Tx, projectId: string, year: number, all: boolean) {
+  const jobs = await tx`SELECT j.*, j.received_on::text AS received, j.released_on::text AS released, e.code AS eq_code, e.designation AS eq_designation,
+      w.code AS wo_code, i.code AS itv_code
+    FROM workshop_jobs j JOIN equipment e ON e.id = j.equipment_id LEFT JOIN work_orders w ON w.id = j.work_order_id LEFT JOIN interventions i ON i.id = j.intervention_id
+    WHERE j.project_id = ${projectId} ORDER BY (j.status = 'sorti'), j.received_on DESC LIMIT 1000`;
+  const kpis = workshopKpis(jobs.map((j) => ({ status: String(j.status), received_on: String(j.received), released_on: (j.released as string | null) ?? null, outcome: (j.outcome as string | null) ?? null })), year);
+  return { jobs: all ? jobs : jobs.filter((j) => j.status !== "sorti" || String(j.released ?? "").startsWith(String(year))), kpis };
 }

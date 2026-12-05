@@ -35,6 +35,9 @@ const TONES: Record<string, Record<string, Tone>> = {
   toolValidity: { valide: "ok", bientot: "warn", expire: "danger", non_etalonne: "danger", indisponible: "neutral", sans_objet: "neutral" },
   calibrationResult: { conforme: "ok", non_conforme: "danger" },
   checkOutcome: { ok: "ok", nok: "danger", na: "neutral" },
+  workshopStatus: { entree: "info", diagnostic: "accent", en_reparation: "accent", attente_pieces: "warn", sorti: "neutral" },
+  workshopOutcome: { repare: "ok", irreparable: "danger", sous_traite: "info" },
+  accessoryStatus: { present: "ok", manquant: "danger", defectueux: "danger", remplace: "info", retire: "neutral" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

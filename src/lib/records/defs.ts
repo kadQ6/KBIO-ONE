@@ -8,7 +8,7 @@ import type { Capability } from "@/lib/auth/permissions";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
 import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
 import {
-  CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
+  ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
 } from "@/lib/domain/gmao";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
@@ -629,13 +629,14 @@ export const RECORD_DEFS = {
     table: "stock_movements",
     capability: "biomedical.edit",
     schema: z.object({
-      part_id: reqId, intervention_id: id, kind: z.enum(STOCK_KINDS), quantity: signedDec, moved_on: reqDate, notes: txt(1000),
-    }).transform((d) => ({ ...d, quantity: d.kind === "sortie" ? String(-Math.abs(Number(d.quantity))) : d.kind === "entree" ? String(Math.abs(Number(d.quantity))) : d.quantity })),
+      part_id: reqId, intervention_id: id, project_id: id, kind: z.enum(STOCK_KINDS), quantity: signedDec, moved_on: reqDate, notes: txt(1000), unit_cost: optDec(),
+    }).refine((d) => d.unit_cost === null || (d.kind === "entree" && !!d.project_id), { path: ["unit_cost"], message: "cost" }).transform((d) => ({ ...d, quantity: d.kind === "sortie" ? String(-Math.abs(Number(d.quantity))) : d.kind === "entree" ? String(Math.abs(Number(d.quantity))) : d.quantity })),
     fields: [
-      { name: "intervention_id", type: "text", hidden: true },
+      { name: "intervention_id", type: "text", hidden: true }, { name: "project_id", type: "text", hidden: true },
       { name: "part_id", type: "select", source: "parts", required: true, full: true },
       { name: "kind", type: "select", options: STOCK_KINDS, enumKey: "stockKind", required: true, defaultValue: "sortie" },
       { name: "quantity", type: "text", required: true }, { name: "moved_on", type: "date", required: true },
+      { name: "unit_cost", type: "text" },
       { name: "notes", type: "text", full: true },
     ],
     revalidate: ["layout:/biomedical"],
@@ -861,6 +862,51 @@ export const RECORD_DEFS = {
     fields: [
       { name: "intervention_id", type: "text", hidden: true, required: true },
       { name: "tool_id", type: "select", source: "tools", required: true, full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  stockLevel: {
+    table: "stock_levels",
+    capability: "biomedical.edit",
+    schema: z.object({ project_id: reqId, part_id: reqId, min_qty: dec(0), bin: txt(100) }),
+    fields: [
+      projectId, { name: "part_id", type: "select", source: "parts", required: true, full: true },
+      { name: "min_qty", type: "text", required: true, defaultValue: "0" }, { name: "bin", type: "text" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  equipmentAccessory: {
+    table: "equipment_accessories",
+    capability: "biomedical.edit",
+    schema: z.object({
+      equipment_id: reqId, designation: req(300), reference: txt(100), serial_number: txt(100), quantity: intRange(1, 10000),
+      status: z.enum(ACCESSORY_STATUSES), consumable: z.boolean(), expires_on: date, notes: txt(1000),
+    }),
+    fields: [
+      { name: "equipment_id", type: "text", hidden: true, required: true },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "reference", type: "text" }, { name: "serial_number", type: "text" },
+      { name: "quantity", type: "number", min: 1, required: true, defaultValue: "1" },
+      { name: "status", type: "select", options: ACCESSORY_STATUSES, enumKey: "accessoryStatus", required: true, defaultValue: "present" },
+      { name: "consumable", type: "checkbox" }, { name: "expires_on", type: "date" },
+      { name: "notes", type: "text", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  workshopJob: {
+    table: "workshop_jobs",
+    capability: "biomedical.edit",
+    schema: z.object({
+      project_id: reqId, equipment_id: reqId, work_order_id: id, received_on: reqDate, received_from: txt(200), condition_in: txt(2000),
+      accessories_in: txt(1000), diagnosis: txt(5000), repair_done: txt(5000), returned_to: txt(200),
+    }),
+    fields: [
+      projectId, { name: "work_order_id", type: "text", hidden: true },
+      { name: "equipment_id", type: "select", source: "equipment", required: true, full: true },
+      { name: "received_on", type: "date", required: true }, { name: "received_from", type: "text" },
+      { name: "condition_in", type: "textarea", full: true }, { name: "accessories_in", type: "text", full: true },
+      { name: "diagnosis", type: "textarea", full: true }, { name: "repair_done", type: "textarea", full: true },
+      { name: "returned_to", type: "text" },
     ],
     revalidate: ["layout:/biomedical"],
   },

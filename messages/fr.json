@@ -389,7 +389,17 @@
     "due_on": "Valide jusqu'au",
     "provider": "Prestataire",
     "certificate_ref": "N° de certificat",
-    "tool_id": "Instrument"
+    "tool_id": "Instrument",
+    "consumable": "Consommable",
+    "expires_on": "Péremption",
+    "unit_cost": "Coût unitaire (devise de la base)",
+    "bin": "Emplacement",
+    "received_from": "Reçu de (service)",
+    "condition_in": "État à l'entrée",
+    "accessories_in": "Accessoires reçus",
+    "diagnosis": "Diagnostic",
+    "repair_done": "Réparation effectuée",
+    "returned_to": "Remis à"
   },
   "enums": {
     "orgKind": {
@@ -656,7 +666,8 @@
     "stockKind": {
       "entree": "Entrée",
       "sortie": "Sortie",
-      "ajustement": "Ajustement (+/−)"
+      "ajustement": "Ajustement (+/−)",
+      "transfert": "Transfert"
     },
     "inboxSource": {
       "email": "Email",
@@ -758,6 +769,25 @@
     "protocolItemKind": {
       "check": "Constat",
       "mesure": "Mesure"
+    },
+    "workshopStatus": {
+      "entree": "Entrée",
+      "diagnostic": "Diagnostic",
+      "en_reparation": "En réparation",
+      "attente_pieces": "Attente pièces",
+      "sorti": "Sorti"
+    },
+    "workshopOutcome": {
+      "repare": "Réparé",
+      "irreparable": "Irréparable",
+      "sous_traite": "Sous-traité (fabricant)"
+    },
+    "accessoryStatus": {
+      "present": "Présent",
+      "manquant": "Manquant",
+      "defectueux": "Défectueux",
+      "remplace": "Remplacé",
+      "retire": "Retiré"
     }
   },
   "resources": {
@@ -1302,7 +1332,7 @@
     "stock": {
       "newPart": "Nouvelle pièce",
       "movement": "Mouvement de stock",
-      "level": "Stock",
+      "level": "Stock (tous magasins)",
       "belowMin": "Sous le seuil",
       "empty": "Aucune pièce."
     },
@@ -1769,7 +1799,9 @@
       "demandes": "Demandes & OT",
       "interventions": "Interventions",
       "budget": "Budget",
-      "referentiels": "Référentiels"
+      "referentiels": "Référentiels",
+      "atelier": "Atelier",
+      "stock": "Stock"
     },
     "settings": {
       "title": "Paramètres GMAO"
@@ -1857,7 +1889,9 @@
       "labour": "Main-d'œuvre : {h} h valorisées {cost} (taux des techniciens, à défaut taux de la base : {rate})",
       "noRate": "Taux horaire non renseigné (Paramètres GMAO) : la main-d'œuvre n'est pas valorisée.",
       "currency": "Montants en {currency} (devise du projet).",
-      "unpriced": "{h} h sans taux horaire (technicien ou Paramètres GMAO) : non valorisées."
+      "unpriced": "{h} h sans taux horaire (technicien ou Paramètres GMAO) : non valorisées.",
+      "parts": "Pièces consommées par les interventions : {value} (coût moyen des entrées du magasin de la base)",
+      "unvaluedParts": "{n} sortie(s) de pièces sans coût d'entrée : non valorisées"
     },
     "err": {
       "transition": "Changement de statut non autorisé.",
@@ -1870,7 +1904,13 @@
       "valueRequired": "Valeur mesurée requise.",
       "ecmeExpired": "ECME hors validité d'étalonnage à la date de l'intervention.",
       "toolUnavailable": "Instrument indisponible (hors service, réformé ou en étalonnage).",
-      "inUse": "Élément déjà utilisé sur des interventions : désactivez-le plutôt."
+      "inUse": "Élément déjà utilisé sur des interventions : désactivez-le plutôt.",
+      "stockTransfer": "Transfert ou coût unitaire incohérent (coût réservé aux entrées d'un magasin de base).",
+      "workshopTransition": "Étape d'atelier non autorisée.",
+      "repairRequired": "Décrivez la réparation effectuée avant la sortie.",
+      "workshopDiagnosis": "Diagnostic requis pour cette étape.",
+      "workshopDates": "La sortie ne peut précéder l'entrée.",
+      "workshopOpen": "Cet équipement a déjà un passage en atelier en cours."
     },
     "equipment": {
       "base": "Base GMAO",
@@ -1935,6 +1975,67 @@
         "nok": "Non conforme",
         "na": "N/A"
       }
+    },
+    "workshop": {
+      "new": "Entrée en atelier",
+      "empty": "Aucun passage en atelier.",
+      "hint": "Entrée → diagnostic → réparation / attente de pièces → sortie. L'équipement passe « en maintenance » à l'entrée, puis « en service » (réparé) ou « hors service » (irréparable).",
+      "days": "{n} j",
+      "diag": "Diagnostic",
+      "dates": "Entrée → sortie",
+      "all": "Afficher tout l'historique",
+      "recent": "Masquer les années précédentes",
+      "history": "Passages en atelier",
+      "outcome": "Issue",
+      "releasedOn": "Date de sortie",
+      "returnedTo": "Remis à",
+      "confirmExit": "Valider la sortie",
+      "cancel": "Annuler",
+      "createItv": "Créer l'intervention",
+      "to": {
+        "diagnostic": "Diagnostic",
+        "en_reparation": "En réparation",
+        "attente_pieces": "Attente pièces",
+        "sorti": "Sortie"
+      },
+      "kpi": {
+        "open": "Passages en cours",
+        "waitingParts": "En attente de pièces",
+        "avgDays": "Immobilisation moyenne ({year})",
+        "repairRate": "Taux de réparation ({year})"
+      }
+    },
+    "stock": {
+      "transfer": "Transfert entre magasins",
+      "part": "Pièce",
+      "direction": "Sens",
+      "in": "Vers cette base",
+      "out": "Depuis cette base",
+      "fromStore": "Depuis le magasin",
+      "toStore": "Vers le magasin",
+      "central": "Magasin central",
+      "quantity": "Quantité",
+      "date": "Date",
+      "doTransfer": "Transférer",
+      "cancel": "Annuler",
+      "hint": "Magasin de la base : les pièces consommées par ses interventions y sont prélevées ; approvisionnement par entrée ou transfert depuis le magasin central.",
+      "entry": "Entrée en stock",
+      "follow": "Suivre une pièce (seuil)",
+      "empty": "Aucune pièce dans le magasin de la base.",
+      "bin": "Emplacement : {bin}",
+      "level": "Stock base",
+      "min": "Seuil",
+      "pmp": "Coût moyen",
+      "value": "Valeur",
+      "totalValue": "Valeur du stock de la base",
+      "moves": "Mouvements du magasin de la base",
+      "fromX": "depuis {store}",
+      "toX": "vers {store}"
+    },
+    "accessories": {
+      "title": "Accessoires",
+      "new": "Nouvel accessoire",
+      "empty": "Aucun accessoire enregistré."
     }
   }
 }

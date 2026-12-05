@@ -1,4 +1,5 @@
 import { getFormatter, getTranslations } from "next-intl/server";
+import { isoDay } from "@/lib/utils";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -64,7 +65,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
           {i.kind === "avoir" ? <Badge tone="info">{t("enums.invoiceKind.avoir")}</Badge> : null}
         </> },
         { key: "date", header: t("fields.issue_date"), hideOnMobile: true, className: "whitespace-nowrap", render: (i) => <>{d(i.issue_date)}
-          {i.due_date ? <span className={`block text-xs ${String(i.due_date) < today && i.status === "validee" && invoiceOpen(i as unknown as FinInvoice).gt(0) ? "text-danger" : "text-muted"}`}>→ {d(i.due_date)}</span> : null}</> },
+          {i.due_date ? <span className={`block text-xs ${isoDay(i.due_date) < today && i.status === "validee" && invoiceOpen(i as unknown as FinInvoice).gt(0) ? "text-danger" : "text-muted"}`}>→ {d(i.due_date)}</span> : null}</> },
         { key: "ht", header: t("fields.amount_ht"), className: "whitespace-nowrap text-right", render: (i) => <>{money(i.amount_ht, String(i.currency))}
           {i.currency !== currency ? <span className="block text-xs text-muted">≈ {money(D(i.amount_ht as string).mul(i.fx_rate as string).toString())} ({Number(i.fx_rate)})</span> : null}</> },
         { key: "ttc", header: t("fields.amount_ttc"), hideOnMobile: true, className: "whitespace-nowrap text-right", render: (i) => money(i.amount_ttc, String(i.currency)) },

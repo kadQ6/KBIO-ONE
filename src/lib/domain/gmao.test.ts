@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TARGETS, addMonths, checklistProgress, computeKpis, labourOf, toolUsable, toolValidity, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
+import { DEFAULT_TARGETS, WORKSHOP_TRANSITIONS, weightedCost, workshopKpis, addMonths, checklistProgress, computeKpis, labourOf, toolUsable, toolValidity, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
 
 const wo = (o: Partial<WoLite>): WoLite => ({ priority: "normale", status: "demande", equipment_down: false, equipment_id: "e", reported_at: new Date("2027-01-10T08:00:00Z"),
   acknowledged_at: null, resolved_at: null, ...o });
@@ -92,5 +92,24 @@ describe("référentiels", () => {
     expect(labourOf({ duration_hours: 3, workers: [] }, null)).toEqual({ hours: 3, cost: 0, unpricedHours: 3 });
     expect(checklistProgress([{ required: true, outcome: "ok" }, { required: true, outcome: null }, { required: false, outcome: "nok" }]))
       .toEqual({ total: 3, done: 2, missing: 1, nok: 1 });
+  });
+});
+
+describe("logistique", () => {
+  it("coût moyen pondéré des entrées valorisées", () => {
+    expect(weightedCost([{ quantity: 10, unit_cost: 2 }, { quantity: 30, unit_cost: 4 }, { quantity: 5, unit_cost: null }])).toBe(3.5);
+    expect(weightedCost([{ quantity: 5, unit_cost: null }])).toBeNull();
+  });
+  it("atelier : transitions et indicateurs", () => {
+    expect(WORKSHOP_TRANSITIONS.entree).toContain("diagnostic");
+    expect(WORKSHOP_TRANSITIONS.sorti).toEqual([]);
+    const k = workshopKpis([
+      { status: "sorti", received_on: "2026-03-01", released_on: "2026-03-11", outcome: "repare" },
+      { status: "sorti", received_on: "2026-04-01", released_on: "2026-04-05", outcome: "irreparable" },
+      { status: "sorti", received_on: "2025-12-20", released_on: "2025-12-30", outcome: "repare" },
+      { status: "attente_pieces", received_on: "2026-11-01", released_on: null, outcome: null },
+      { status: "entree", received_on: "2026-12-01", released_on: null, outcome: null },
+    ], 2026);
+    expect(k).toEqual({ open: 2, waitingParts: 1, released: 2, avgDays: 7, repairRate: 0.5 });
   });
 });

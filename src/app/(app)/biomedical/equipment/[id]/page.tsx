@@ -1,10 +1,12 @@
 import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
+import { isoDay } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import QRCode from "qrcode";
 import { BioDelete } from "@/components/biomedical/bio-client";
+import { GmaoDelete } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -32,7 +34,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
     const [eq] = await tx`SELECT e.*, o.name AS org_name, s.name AS site_name, l.name AS location_name FROM equipment e
       LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id WHERE e.id = ${id}`;
     if (!eq) return null;
-    const [history, plans, transfers, reservations, options] = await Promise.all([
+    const [history, plans, transfers, reservations, options, accessories, workshop] = await Promise.all([
       tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, ie.result AS eq_result
          FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id WHERE ie.equipment_id = ${id} ORDER BY i.started_on DESC LIMIT 100`,
       tx`SELECT * FROM maintenance_plans WHERE equipment_id = ${id} ORDER BY active DESC, next_due_on`,
@@ -41,9 +43,11 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           WHERE t.equipment_id = ${id} ORDER BY t.transferred_at DESC LIMIT 50`,
       tx`SELECT r.id, r.title, r.is_blocking, r.status, r.project_id, r.lift_evidence FROM reservations r WHERE r.equipment_id = ${id} ORDER BY (r.status <> 'levee') DESC, r.created_at DESC`,
       loadOptions(tx, ["organizations", "sites", "locations", "projects"]),
+      tx`SELECT * FROM equipment_accessories WHERE equipment_id = ${id} ORDER BY status = 'retire', designation`,
+      tx`SELECT id, code, status, outcome, received_on, released_on, diagnosis, project_id FROM workshop_jobs WHERE equipment_id = ${id} ORDER BY received_on DESC LIMIT 50`,
     ]);
     const [base] = eq.project_id ? await tx`SELECT id, code, title FROM projects WHERE id = ${eq.project_id as string}` : [];
-    return { eq, history, plans, transfers, base, reservations, options };
+    return { eq, history, plans, transfers, base, reservations, options, accessories, workshop };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "equipment", id));
@@ -52,7 +56,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
   const blocking = data.reservations.filter((r) => r.is_blocking && r.status !== "levee");
   const src = eq.source as { file?: string; row?: number } | null;
-  const warranty = eq.warranty_end ? (String(eq.warranty_end).slice(0, 10) >= today
+  const warranty = eq.warranty_end ? (isoDay(eq.warranty_end) >= today
     ? t("bio.equipment.underWarranty", { date: d(eq.warranty_end) }) : t("bio.equipment.warrantyExpired")) : null;
 
   return (
@@ -97,12 +101,42 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
             { key: "last", header: t("fields.last_done_on"), hideOnMobile: true, render: (r) => d(r.last_done_on) },
             { key: "next", header: t("fields.next_due_on"), render: (r) => {
               if (!r.active) return <Badge>{t("bio.maintenance.inactive")}</Badge>;
-              const st = planState(String(r.next_due_on).slice(0, 10), today);
+              const st = planState(isoDay(r.next_due_on), today);
               return <span className="inline-flex items-center gap-1">{d(r.next_due_on)} <Badge tone={st === "overdue" ? "danger" : st === "soon" ? "warn" : "ok"}>{t(`bio.maintenance.${st}`)}</Badge></span>;
             } },
           ]} />
         )}
       </section>
+
+      <section className="mt-6">
+        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.accessories.title")}</h2>
+          {canEdit && <CreateRecordButton kind="equipmentAccessory" title={t("gmao.accessories.new")} label={t("gmao.accessories.new")} size="sm" variant="outline" context={{ equipment_id: id }} />}</div>
+        {data.accessories.length === 0 ? <p className="text-sm text-muted">{t("gmao.accessories.empty")}</p> : (
+          <DataTable rows={data.accessories} rowKey={(r) => String(r.id)} columns={[
+            { key: "d", header: t("fields.designation"), render: (r) => <>{canEdit
+              ? <EditRecordTrigger kind="equipmentAccessory" title={String(r.designation)} initial={r} context={{ equipment_id: id }}>{String(r.designation)}</EditRecordTrigger>
+              : String(r.designation)}<span className="block text-xs text-muted">{[r.reference, r.serial_number ? `SN ${r.serial_number}` : null, r.consumable ? t("fields.consumable") : null, r.notes].filter(Boolean).join(" · ")}</span></> },
+            { key: "q", header: t("fields.quantity"), className: "text-right", render: (r) => String(r.quantity) },
+            { key: "x", header: t("fields.expires_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.expires_on
+              ? <span className={isoDay(r.expires_on) < today ? "text-danger" : undefined}>{d(r.expires_on)}</span> : "—" },
+            { key: "s", header: t("fields.status"), render: (r) => <StatusBadge kind="accessoryStatus" value={String(r.status)} /> },
+            ...(canEdit ? [{ key: "del", header: "", className: "text-right", render: (r: Record<string, unknown>) => <GmaoDelete kind="accessory" id={String(r.id)} /> }] : []),
+          ]} />
+        )}
+      </section>
+
+      {data.workshop.length > 0 && (
+        <section className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold">{t("gmao.workshop.history")}</h2>
+          <ul className="space-y-1 text-sm">{data.workshop.map((w) => (
+            <li key={String(w.id)} className="flex flex-wrap items-center gap-2">
+              <Link href={`/biomedical/bases/${w.project_id}?tab=atelier`} className="font-mono text-xs text-accent hover:underline">{String(w.code)}</Link>
+              <span className="text-xs text-muted">{d(w.received_on)}{w.released_on ? ` → ${d(w.released_on)}` : ""}</span>
+              <StatusBadge kind="workshopStatus" value={String(w.status)} />{w.outcome ? <StatusBadge kind="workshopOutcome" value={String(w.outcome)} /> : null}
+              {w.diagnosis ? <span className="text-xs">{String(w.diagnosis)}</span> : null}
+            </li>))}</ul>
+        </section>
+      )}
 
       <section className="mt-6">
         <h2 className="mb-2 text-sm font-semibold">{t("bio.equipment.history")}</h2>

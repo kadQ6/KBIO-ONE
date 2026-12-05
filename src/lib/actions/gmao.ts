@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
-import { CHECK_OUTCOMES, WO_STATUSES } from "@/lib/domain/gmao";
+import { CHECK_OUTCOMES, WORKSHOP_OUTCOMES, WORKSHOP_STATUSES, WO_STATUSES } from "@/lib/domain/gmao";
 import { mapError, type ActionState } from "./result";
 
 const uuid = z.uuid();
@@ -67,6 +67,8 @@ const DELETABLE = {
   checklist: { table: "intervention_checklists", cap: "biomedical.edit" },
   interventionTool: { table: "intervention_tools", cap: "biomedical.edit" },
   calibration: { table: "tool_calibrations", cap: "biomedical.edit" },
+  stockLevel: { table: "stock_levels", cap: "biomedical.edit" },
+  accessory: { table: "equipment_accessories", cap: "biomedical.edit" },
 } as const;
 export type GmaoDeletable = keyof typeof DELETABLE;
 
@@ -138,6 +140,81 @@ export async function setProjectSiteAction(projectId: string, siteId: string, li
     if (!linked && res.count === 0) return { error: "errors.forbidden" };
     refresh(p);
     return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+const transferSchema = z.object({
+  part_id: uuid, from: uuid.nullable(), to: uuid.nullable(),
+  quantity: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d+)?$/)).refine((v) => Number(v) > 0),
+  moved_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), notes: z.string().trim().max(1000).nullish(),
+}).refine((d) => d.from !== d.to);
+
+/** Transfert entre magasins (central ↔ base, base ↔ base) : deux mouvements opposés liés, niveau du magasin source contrôlé. */
+export async function transferStockAction(input: { part_id: string; from: string | null; to: string | null; quantity: string; moved_on: string; notes?: string | null }): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const d = transferSchema.safeParse(input);
+    if (!d.success) return { error: "errors.validation" };
+    const { part_id, from, to, quantity, moved_on } = d.data;
+    const notes = d.data.notes || null;
+    const tr = randomUUID();
+    await dbAsCurrentUser(async (tx, u) => {
+      await tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, project_id, transfer_id, moved_on, notes)
+        VALUES (${u.tenantId}, ${part_id}, 'transfert', ${"-" + quantity}, ${from}, ${tr}, ${moved_on}, ${notes})`;
+      await tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, project_id, transfer_id, moved_on, notes)
+        VALUES (${u.tenantId}, ${part_id}, 'transfert', ${quantity}, ${to}, ${tr}, ${moved_on}, ${notes})`;
+    });
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Fait avancer un passage atelier ; la sortie exige l'issue et la date (réparation décrite si réparé — contrôlé en base). */
+export async function setWorkshopStatusAction(id: string, status: string, exit?: { outcome: string; released_on: string; returned_to?: string | null }): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const s = z.enum(WORKSHOP_STATUSES).parse(status);
+    const j = uuid.parse(id);
+    let rows;
+    if (s === "sorti") {
+      const x = z.object({ outcome: z.enum(WORKSHOP_OUTCOMES), released_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), returned_to: z.string().trim().max(200).nullish() }).safeParse(exit);
+      if (!x.success) return { error: "errors.validation" };
+      rows = await dbAsCurrentUser((tx) => tx`UPDATE workshop_jobs SET status = 'sorti', outcome = ${x.data.outcome}, released_on = ${x.data.released_on},
+        returned_to = coalesce(${x.data.returned_to || null}, returned_to) WHERE id = ${j} RETURNING project_id`);
+    } else {
+      rows = await dbAsCurrentUser((tx) => tx`UPDATE workshop_jobs SET status = ${s} WHERE id = ${j} RETURNING project_id`);
+    }
+    if (!rows.length) return { error: "errors.forbidden" };
+    refresh(String(rows[0]!.project_id));
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Crée l'intervention corrective liée au passage atelier (équipement rattaché) pour tracer pièces, heures et checklists. */
+export async function interventionFromWorkshopAction(id: string): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const res = await dbAsCurrentUser(async (tx, u) => {
+      const [j] = await tx`SELECT j.*, e.code AS eq_code, e.designation FROM workshop_jobs j JOIN equipment e ON e.id = j.equipment_id WHERE j.id = ${uuid.parse(id)}`;
+      if (!j || j.intervention_id || j.status === "sorti") return null;
+      const itv = randomUUID();
+      await tx`INSERT INTO interventions ${tx({
+        id: itv, tenant_id: u.tenantId, project_id: j.project_id, types: ["corrective"], title: `${j.code} — ${j.eq_code} ${j.designation}`.slice(0, 300),
+        started_on: new Date().toISOString().slice(0, 10), lead_id: u.userId,
+      })}`;
+      await tx`INSERT INTO intervention_equipment (tenant_id, intervention_id, equipment_id) VALUES (${u.tenantId}, ${itv}, ${j.equipment_id})`;
+      await tx`UPDATE workshop_jobs SET intervention_id = ${itv} WHERE id = ${j.id}`;
+      return { itv, project: String(j.project_id) };
+    });
+    if (!res) return { error: "errors.forbidden" };
+    refresh(res.project);
+    return { ok: true, data: { id: res.itv } };
   } catch (e) {
     return mapError(e);
   }

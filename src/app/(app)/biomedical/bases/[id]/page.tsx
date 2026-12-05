@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AddEquipmentByCode, BioDelete, EquipmentImport } from "@/components/biomedical/bio-client";
-import { GmaoDelete, ProjectSiteLink, ProjectSiteUnlink, WorkOrderActions } from "@/components/gmao/gmao-client";
+import { GmaoDelete, ProjectSiteLink, ProjectSiteUnlink, StockTransfer, WorkOrderActions, WorkshopActions } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
@@ -13,16 +13,16 @@ import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { CRITICALITIES, EQUIPMENT_STATUSES } from "@/lib/domain/biomedical";
-import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, toolValidity, type WoLite, type WoStatus } from "@/lib/domain/gmao";
-import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadReferentials, loadWorkOrders } from "@/lib/queries/gmao";
+import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, toolValidity, type WoLite, type WoStatus, type WorkshopStatus } from "@/lib/domain/gmao";
+import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadReferentials, loadStock, loadWorkOrders, loadWorkshop } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "GMAO" };
-const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "referentiels", "budget"] as const;
+const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "atelier", "stock", "referentiels", "budget"] as const;
 type Tab = (typeof TABS)[number];
-type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string };
+type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string; all?: string };
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
 /** Valeur datetime-local (UTC) pour le formulaire. */
 const dtLocal = (v: unknown) => (v ? new Date(String(v)).toISOString().slice(0, 16) : "");
@@ -49,7 +49,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
   const data = await dbAsCurrentUser(async (tx) => {
     const head = await loadBaseHeader(tx, id);
     if (!head) return null;
-    const options = await loadOptions(tx, ["sites", "locations", "organizations", "projects", "equipment", "users"], { projectId: id });
+    const options = await loadOptions(tx, ["sites", "locations", "organizations", "projects", "equipment", "users", "parts"], { projectId: id });
     const r: Record<string, unknown> = {};
     if (tab === "tableau") r.kpis = await loadKpis(tx, id, year, head.targets);
     if (tab === "tableau" || tab === "budget") r.budget = await loadBudget(tx, id, year, (head.settings?.hourly_rate as string) ?? null);
@@ -67,6 +67,8 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
     if (tab === "interventions") r.itv = await tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.duration_hours, w.code AS wo_code
         FROM interventions i LEFT JOIN work_orders w ON w.intervention_id = i.id WHERE i.project_id = ${id} AND i.status <> 'annulee' ORDER BY i.started_on DESC LIMIT 300`;
     if (tab === "referentiels") r.ref = await loadReferentials(tx, id);
+    if (tab === "stock") r.stock = await loadStock(tx, id, sp.q?.trim().slice(0, 100) || null);
+    if (tab === "atelier") r.workshop = await loadWorkshop(tx, id, year, sp.all === "1");
     return { ...head, options, x: r };
   });
   if (!data) notFound();
@@ -296,6 +298,92 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
         );
       })()}
 
+      {tab === "atelier" && (() => {
+        const w = data.x.workshop as Awaited<ReturnType<typeof loadWorkshop>>;
+        const today = now.toISOString().slice(0, 10);
+        return (
+          <>
+            <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {([["open", String(w.kpis.open)], ["waitingParts", String(w.kpis.waitingParts)],
+                ["avgDays", w.kpis.avgDays === null ? "—" : t("gmao.workshop.days", { n: fmt.number(w.kpis.avgDays, { maximumFractionDigits: 1 }) })],
+                ["repairRate", pctf(w.kpis.repairRate)]] as [string, string][]).map(([k, v]) => (
+                <Card key={k}><dl><dt className="text-xs text-muted">{t(`gmao.workshop.kpi.${k}`, { year })}</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{v}</dd></dl></Card>
+              ))}
+            </div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-muted">{t("gmao.workshop.hint")}</span>
+              <span className="inline-flex items-center gap-3">{yearNav}
+                {canEdit && <CreateRecordButton kind="workshopJob" title={t("gmao.workshop.new")} label={t("gmao.workshop.new")} context={ctx} options={data.options}
+                  defaults={{ received_on: today }} omit={["diagnosis", "repair_done", "returned_to"]} />}</span>
+            </div>
+            {w.jobs.length === 0 ? <EmptyState title={t("gmao.workshop.empty")} /> : (
+              <DataTable rows={w.jobs} rowKey={(r) => String(r.id)} columns={[
+                { key: "e", header: t("fields.equipment_id"), render: (r) => <>{canEdit && r.status !== "sorti"
+                  ? <EditRecordTrigger kind="workshopJob" title={`${r.code} — ${r.eq_code}`} initial={r} context={ctx} options={data.options}>{`${r.eq_code} — ${r.eq_designation}`}</EditRecordTrigger>
+                  : <Link href={`/biomedical/equipment/${r.equipment_id}`} className="hover:underline">{`${r.eq_code} — ${r.eq_designation}`}</Link>}
+                  <span className="block text-xs text-muted">{[r.code, r.wo_code, r.received_from].filter(Boolean).join(" · ")}</span>
+                  {r.diagnosis ? <span className="block text-xs">{t("gmao.workshop.diag")} : {String(r.diagnosis)}</span> : null}
+                  {r.itv_code ? <Link href={`/biomedical/interventions/${r.intervention_id}`} className="block text-xs text-accent underline">{String(r.itv_code)}</Link> : null}</> },
+                { key: "d", header: t("gmao.workshop.dates"), className: "whitespace-nowrap", render: (r) => <>{d(r.received_on)}{r.released_on ? <> → {d(r.released_on)}</> : null}</> },
+                { key: "s", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="workshopStatus" value={String(r.status)} />
+                  {r.outcome ? <StatusBadge kind="workshopOutcome" value={String(r.outcome)} /> : null}</span> },
+                ...(canEdit ? [{ key: "a", header: "", className: "text-right", render: (r: Record<string, unknown>) => r.status === "sorti" ? (r.returned_to ? <span className="text-xs text-muted">{String(r.returned_to)}</span> : null)
+                  : <WorkshopActions id={String(r.id)} status={String(r.status) as WorkshopStatus} hasIntervention={!!r.intervention_id} today={today} /> }] : []),
+              ]} />
+            )}
+            <p className="mt-2 text-xs"><Link href={link({ all: sp.all === "1" ? undefined : "1" })} className="text-accent underline">{t(sp.all === "1" ? "gmao.workshop.recent" : "gmao.workshop.all")}</Link></p>
+          </>
+        );
+      })()}
+
+      {tab === "stock" && (() => {
+        const st = data.x.stock as Awaited<ReturnType<typeof loadStock>>;
+        const today = now.toISOString().slice(0, 10);
+        const value = st.parts.reduce((a, r) => a + (r.pmp !== null ? Number(r.level) * Number(r.pmp) : 0), 0);
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">{t("gmao.stock.hint")}</p>
+              {canEdit && <span className="inline-flex flex-wrap items-center gap-2">
+                <CreateRecordButton kind="stockMovement" title={t("gmao.stock.entry")} label={t("gmao.stock.entry")} size="sm" variant="outline" options={data.options}
+                  context={{ project_id: id }} defaults={{ moved_on: today, kind: "entree" }} />
+                <CreateRecordButton kind="stockLevel" title={t("gmao.stock.follow")} label={t("gmao.stock.follow")} size="sm" variant="outline" options={data.options} context={ctx} />
+              </span>}
+            </div>
+            {canEdit && <StockTransfer projectId={id} parts={data.options.parts ?? []} stores={data.options.projects ?? []} today={today} />}
+            <FilterBar action={`/biomedical/bases/${id}`} q={sp.q} persistKey={`gmao-stock-${id}`} hidden={{ tab: "stock" }} />
+            {st.parts.length === 0 ? <EmptyState title={t("gmao.stock.empty")} /> : (
+              <DataTable rows={st.parts} rowKey={(r) => String(r.id)} columns={[
+                { key: "r", header: t("fields.reference"), render: (r) => <><span className="font-mono text-xs">{String(r.reference)}</span> {String(r.designation)}
+                  {r.bin ? <span className="block text-xs text-muted">{t("gmao.stock.bin", { bin: String(r.bin) })}</span> : null}</> },
+                { key: "l", header: t("gmao.stock.level"), className: "text-right whitespace-nowrap", render: (r) => <span className="inline-flex items-center gap-1">
+                  {fmt.number(Number(r.level))} {String(r.unit ?? "")}{r.min_qty !== null && Number(r.min_qty) > 0 && Number(r.level) <= Number(r.min_qty) ? <Badge tone="warn">{t("bio.stock.belowMin")}</Badge> : null}</span> },
+                { key: "m", header: t("gmao.stock.min"), hideOnMobile: true, className: "text-right", render: (r) => r.level_id && canEdit
+                  ? <EditRecordTrigger kind="stockLevel" title={String(r.reference)} initial={{ id: r.level_id, version: r.level_version, project_id: id, part_id: r.id, min_qty: String(r.min_qty), bin: r.bin }} context={ctx} options={data.options}>{fmt.number(Number(r.min_qty))}</EditRecordTrigger>
+                  : r.min_qty !== null ? fmt.number(Number(r.min_qty)) : "—" },
+                { key: "c", header: t("gmao.stock.central"), hideOnMobile: true, className: "text-right", render: (r) => fmt.number(Number(r.central)) },
+                { key: "p", header: t("gmao.stock.pmp"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: (r) => (r.pmp !== null ? money(r.pmp) : "—") },
+                { key: "v", header: t("gmao.stock.value"), className: "text-right whitespace-nowrap", render: (r) => (r.pmp !== null ? money(Number(r.level) * Number(r.pmp)) : "—") },
+              ]} />
+            )}
+            <p className="text-sm"><strong>{t("gmao.stock.totalValue")}</strong> : {money(value)} <span className="text-xs text-muted">{t("gmao.budget.currency", { currency })}</span></p>
+            <section>
+              <h2 className="mb-2 text-sm font-semibold">{t("gmao.stock.moves")}</h2>
+              {st.moves.length === 0 ? <p className="text-sm text-muted">—</p> : (
+                <DataTable rows={st.moves} rowKey={(r) => String(r.id)} columns={[
+                  { key: "d", header: t("fields.moved_on"), className: "whitespace-nowrap", render: (r) => d(r.moved_on) },
+                  { key: "p", header: t("fields.part_id"), render: (r) => <><span className="font-mono text-xs">{String(r.reference)}</span> {String(r.designation)}
+                    <span className="block text-xs text-muted">{[t(`enums.stockKind.${r.kind}`), r.kind === "transfert" ? t(Number(r.quantity) > 0 ? "gmao.stock.fromX" : "gmao.stock.toX", { store: String(r.other_store ?? "—") === "—" ? t("gmao.stock.central") : String(r.other_store) }) : null, r.notes, r.author].filter(Boolean).join(" · ")}</span>
+                    {r.itv_code ? <Link href={`/biomedical/interventions/${r.itv_id}`} className="text-xs text-accent underline">{String(r.itv_code)}</Link> : null}</> },
+                  { key: "q", header: t("fields.quantity"), className: "text-right whitespace-nowrap", render: (r) => `${Number(r.quantity) > 0 ? "+" : ""}${fmt.number(Number(r.quantity))} ${r.unit ?? ""}` },
+                  { key: "c", header: t("fields.unit_cost"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: (r) => (r.unit_cost !== null ? money(r.unit_cost) : "") },
+                ]} />
+              )}
+            </section>
+          </div>
+        );
+      })()}
+
       {tab === "referentiels" && (() => {
         const ref = data.x.ref as Awaited<ReturnType<typeof loadReferentials>>;
         const today = now.toISOString().slice(0, 10);
@@ -315,7 +403,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
                     <span className="block text-xs text-muted">{[r.company, r.user_name].filter(Boolean).join(" · ")}</span></> },
                   { key: "s", header: t("fields.skills"), hideOnMobile: true, render: (r) => (r.skills as string[]).join(", ") || "—" },
                   { key: "h", header: t("fields.habilitations"), hideOnMobile: true, render: (r) => <>{String(r.habilitations ?? "—")}
-                    {r.habilitation_expires ? <span className={cn("block text-xs", String(r.habilitation_expires).slice(0, 10) < today ? "text-danger" : "text-muted")}>
+                    {r.habilitation_expires ? <span className={cn("block text-xs", isoDay(r.habilitation_expires) < today ? "text-danger" : "text-muted")}>
                       {t("gmao.ref.until", { date: d(r.habilitation_expires) })}</span> : null}</> },
                   { key: "r", header: t("fields.hourly_rate"), className: "text-right whitespace-nowrap", render: (r) => (r.hourly_rate !== null ? money(r.hourly_rate) : "—") },
                   { key: "t", header: t("gmao.ref.hours"), className: "text-right whitespace-nowrap", render: (r) => hrs(Number(r.total_hours)) },
@@ -371,7 +459,8 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted">{t("gmao.budget.labour", { h: fmt.number(Number(b.totalHours), { maximumFractionDigits: 1 }), cost: money(b.labour?.toString() ?? 0), rate: rate ? money(rate) : "—" })}
-                {b.unpricedHours > 0 && <span className="block text-danger">{t("gmao.budget.unpriced", { h: fmt.number(b.unpricedHours, { maximumFractionDigits: 1 }) })}</span>}</p>
+                {b.unpricedHours > 0 && <span className="block text-danger">{t("gmao.budget.unpriced", { h: fmt.number(b.unpricedHours, { maximumFractionDigits: 1 }) })}</span>}
+                <span className="block">{t("gmao.budget.parts", { value: money(b.partsValue.toString()) })}{b.unvaluedParts > 0 ? ` · ${t("gmao.budget.unvaluedParts", { n: b.unvaluedParts })}` : ""}</span></p>
               {yearNav}
             </div>
             <section>

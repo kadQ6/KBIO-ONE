@@ -14,7 +14,7 @@ import { PROJECT_TABS, TAB_LOT, type ProjectTab } from "@/lib/domain/projects";
 import type { ProjectStatus } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { can } from "@/lib/auth/permissions";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 import { FinanceTab, loadProjectFinanceTab } from "./finance-tab";
 import { PurchasesTab, loadPurchases } from "./purchases-tab";
 import { TechniqueTab, loadTechnique } from "./technique-tab";
@@ -234,7 +234,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           {canWrite && <div className="mb-3 flex justify-end"><CreateRecordButton kind="milestone" title={t("projects.newMilestone")} label={t("projects.newMilestone")} context={ctx} options={options} /></div>}
           {(q.milestones ?? []).length === 0 ? <EmptyState title={t("projects.milestonesEmpty")} /> : (
             <DataTable rows={q.milestones!} rowKey={(r) => String(r.id)}
-              rowClassName={(r) => (String(r.due_date) < today && !["atteint", "annule"].includes(String(r.status)) ? "bg-danger/5" : undefined)}
+              rowClassName={(r) => (isoDay(r.due_date) < today && !["atteint", "annule"].includes(String(r.status)) ? "bg-danger/5" : undefined)}
               columns={[
                 { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => d(r.due_date) },
                 { key: "title", header: t("fields.title"), render: (r) => canWrite
@@ -242,7 +242,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   : String(r.title) },
                 { key: "status", header: t("fields.status"), render: (r) => <>
                   <StatusBadge kind="milestoneStatus" value={String(r.status)} />
-                  {String(r.due_date) < today && !["atteint", "annule"].includes(String(r.status)) && <span className="ml-1"><Badge tone="danger">{t("projects.overdue")}</Badge></span>}
+                  {isoDay(r.due_date) < today && !["atteint", "annule"].includes(String(r.status)) && <span className="ml-1"><Badge tone="danger">{t("projects.overdue")}</Badge></span>}
                 </> },
                 { key: "owner", header: t("fields.owner_id"), hideOnMobile: true, render: (r) => String(r.owner_name ?? "—") },
                 { key: "dep", header: t("fields.depends_on"), hideOnMobile: true, render: (r) => String(r.depends_title ?? "—") },
@@ -263,7 +263,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                 {r.blocked_reason ? <span className="block text-xs text-danger">{String(r.blocked_reason)}</span> : null}
               </> },
               { key: "owner", header: t("fields.owner_id"), hideOnMobile: true, render: (r) => String(r.owner_name ?? "—") },
-              { key: "due", header: t("fields.due_date"), render: (r) => <span className={r.due_date && String(r.due_date) < today && !["faite", "annulee"].includes(String(r.status)) ? "text-danger" : undefined}>{d(r.due_date)}</span> },
+              { key: "due", header: t("fields.due_date"), render: (r) => <span className={r.due_date && isoDay(r.due_date) < today && !["faite", "annulee"].includes(String(r.status)) ? "text-danger" : undefined}>{d(r.due_date)}</span> },
               { key: "status", header: t("fields.status"), render: (r) => <ActionStatusSelect id={String(r.id)} status={String(r.status)} /> },
             ]} />
           )}

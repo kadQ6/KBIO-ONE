@@ -14,7 +14,7 @@ import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_STATUSES, INTERVENTION_
 import { loadBases, loadParc } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Biomédical" };
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
@@ -183,7 +183,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
               { key: "l", header: t("fields.label"), render: (r) => <>{String(r.label)}<span className="block text-xs text-muted">{t("bio.maintenance.every", { n: Number(r.periodicity_months) })}</span></> },
               { key: "last", header: t("fields.last_done_on"), hideOnMobile: true, render: (r) => d(r.last_done_on) },
               { key: "next", header: t("fields.next_due_on"), className: "whitespace-nowrap", render: (r) => {
-                const st = planState(String(r.next_due_on).slice(0, 10), today);
+                const st = planState(isoDay(r.next_due_on), today);
                 return <span className="inline-flex items-center gap-1">{d(r.next_due_on)} <Badge tone={st === "overdue" ? "danger" : st === "soon" ? "warn" : "ok"}>{t(`bio.maintenance.${st}`)}</Badge></span>;
               } },
             ]} />

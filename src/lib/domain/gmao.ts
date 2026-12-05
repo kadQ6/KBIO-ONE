@@ -199,3 +199,46 @@ export function labourOf(
     unpricedHours: a.unpricedHours + (l.r === null ? l.h : 0),
   }), { hours: 0, cost: 0, unpricedHours: 0 });
 }
+
+// ---------------------------------------------------------------------------
+// Logistique : stock par magasin, accessoires, atelier
+// ---------------------------------------------------------------------------
+export const ACCESSORY_STATUSES = ["present", "manquant", "defectueux", "remplace", "retire"] as const;
+export const WORKSHOP_STATUSES = ["entree", "diagnostic", "en_reparation", "attente_pieces", "sorti"] as const;
+export const WORKSHOP_OUTCOMES = ["repare", "irreparable", "sous_traite"] as const;
+export type WorkshopStatus = (typeof WORKSHOP_STATUSES)[number];
+
+/** Transitions atelier — miroir de app.workshop_guard (SQL). */
+export const WORKSHOP_TRANSITIONS: Record<WorkshopStatus, WorkshopStatus[]> = {
+  entree: ["diagnostic", "sorti"],
+  diagnostic: ["en_reparation", "attente_pieces", "sorti"],
+  attente_pieces: ["en_reparation", "sorti"],
+  en_reparation: ["attente_pieces", "sorti"],
+  sorti: [],
+};
+
+/** Coût moyen pondéré des entrées valorisées (null si aucune). */
+export function weightedCost(entries: { quantity: number; unit_cost: number | null }[]): number | null {
+  const valued = entries.filter((e) => e.unit_cost !== null && e.quantity > 0);
+  const q = valued.reduce((a, e) => a + e.quantity, 0);
+  return q > 0 ? valued.reduce((a, e) => a + e.quantity * e.unit_cost!, 0) / q : null;
+}
+
+const DAY = 86_400_000;
+const dayOf = (v: string) => Date.parse(`${v.slice(0, 10)}T00:00:00Z`);
+
+/**
+ * Indicateurs atelier : en cours, en attente de pièces, durée moyenne d'immobilisation (jours, entrée → sortie)
+ * des passages sortis dans l'année, taux de réparation (réparés / sortis).
+ */
+export function workshopKpis(jobs: { status: string; received_on: string; released_on: string | null; outcome: string | null }[], year: number) {
+  const out = jobs.filter((j) => j.status === "sorti" && j.released_on && j.released_on.slice(0, 4) === String(year));
+  const days = out.map((j) => (dayOf(j.released_on!) - dayOf(j.received_on)) / DAY);
+  return {
+    open: jobs.filter((j) => j.status !== "sorti").length,
+    waitingParts: jobs.filter((j) => j.status === "attente_pieces").length,
+    released: out.length,
+    avgDays: days.length ? days.reduce((a, b) => a + b, 0) / days.length : null,
+    repairRate: out.length ? out.filter((j) => j.outcome === "repare").length / out.length : null,
+  };
+}
