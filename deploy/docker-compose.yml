@@ -1,0 +1,49 @@
+# K'BIO ONE sur un VPS (Docker). L'application n'écoute que sur 127.0.0.1:3010 : le nginx du serveur
+# assure le HTTPS pour one.kbio-conseil.com (voir deploy/nginx-one.kbio-conseil.com.conf).
+# Variables à fournir hors dépôt : POSTGRES_PASSWORD, CONNECTOR_SECRET_KEY, CRON_SECRET, BOOTSTRAP_* (premier démarrage).
+name: kbio-one
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kbio_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: kbio
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kbio_owner -d kbio"]
+      interval: 10s
+      retries: 10
+  app:
+    build: https://github.com/kadQ6/KBIO-ONE.git#main
+    image: kbio-one:latest
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    ports: ["127.0.0.1:3010:3000"]
+    environment:
+      DATABASE_URL: postgres://kbio_owner:${POSTGRES_PASSWORD}@db:5432/kbio
+      APP_URL: https://one.kbio-conseil.com
+      SESSION_TTL_HOURS: "168"
+      STORAGE_DRIVER: local
+      CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:?}
+      CRON_SECRET: ${CRON_SECRET:?}
+      BOOTSTRAP_TENANT_NAME: ${BOOTSTRAP_TENANT_NAME:-}
+      BOOTSTRAP_SLUG: ${BOOTSTRAP_SLUG:-}
+      BOOTSTRAP_ENTITY_CODE: ${BOOTSTRAP_ENTITY_CODE:-}
+      BOOTSTRAP_ENTITY_NAME: ${BOOTSTRAP_ENTITY_NAME:-}
+      BOOTSTRAP_COUNTRY: ${BOOTSTRAP_COUNTRY:-}
+      BOOTSTRAP_CURRENCY: ${BOOTSTRAP_CURRENCY:-}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+    volumes: [files:/data/storage]
+  cron:
+    image: curlimages/curl:8.11.1
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      CRON_SECRET: ${CRON_SECRET:?}
+    # Synchro messagerie toutes les 15 min ; maintenance environ une fois par jour
+    entrypoint: ["/bin/sh", "-c", "i=0; while true; do sleep 900; curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/mail >/dev/null || true; i=$$((i+1)); if [ $$((i % 96)) -eq 0 ]; then curl -fsS -H \"Authorization: Bearer $$CRON_SECRET\" http://app:3000/api/cron/maintenance >/dev/null || true; fi; done"]
+volumes:
+  db_data:
+  files:
