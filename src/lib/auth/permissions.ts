@@ -25,6 +25,10 @@ export const CAPABILITIES = {
   "purchases.approve": ["admin", "direction", "finance"],
   "resources.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
   "resources.edit": ["admin", "direction", "chef_projet"],
+  /** RH projets : fiches personnes et affectations (chef de projet : ses projets) */
+  "hr.view": ["admin", "direction", "finance", "chef_projet"],
+  /** Coûts salariaux individuels et gestion des fiches RH */
+  "hr.costs": ["admin", "direction", "finance"],
   "inbox.use": ["admin", "direction", "chef_projet", "finance"],
 } as const satisfies Record<string, readonly Role[]>;
 

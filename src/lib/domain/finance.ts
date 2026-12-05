@@ -36,6 +36,8 @@ export interface FinanceInput {
   currency: string; today: string;
   contracts: Num[]; budget: Num | null;
   pos: FinPo[]; invoices: FinInvoice[]; expenses: FinExpense[]; allocations: FinAllocation[];
+  /** Coût RH (affectations × coût employeur), déjà en devise projet : engagé = tous mois affectés, encouru = mois écoulés */
+  hr?: { committed: Num; incurred: Num };
 }
 
 const sign = (i: Pick<FinInvoice, "kind">) => (i.kind === "avoir" ? -1 : 1);
@@ -67,8 +69,9 @@ export function projectFinance(input: FinanceInput) {
   const outsidePo = sum(valid.filter((i) => i.direction === "fournisseur" && !i.po_id).map(htProj));
   const okExpenses = input.expenses.filter((e) => e.status === "approuvee" || e.status === "remboursee");
   const expensesHt = sum(okExpenses.map((e) => D(e.amount_ttc).minus(e.tax_amount).mul(e.fx_rate)));
-  committed = committed.plus(outsidePo).plus(expensesHt);
-  incurred = incurred.plus(outsidePo).plus(expensesHt);
+  const hrCommitted = D(input.hr?.committed), hrIncurred = D(input.hr?.incurred);
+  committed = committed.plus(outsidePo).plus(expensesHt).plus(hrCommitted);
+  incurred = incurred.plus(outsidePo).plus(expensesHt).plus(hrIncurred);
 
   const collected = sum(input.allocations.filter((a) => a.direction === "client").map((a) => D(a.amount_project)));
   const disbursed = sum(input.allocations.filter((a) => a.direction === "fournisseur").map((a) => D(a.amount_project)))
@@ -94,6 +97,7 @@ export function projectFinance(input: FinanceInput) {
     treasury: r(collected.minus(disbursed)), estimatedFinalCost: r(estimatedFinalCost),
     margin: margin ? r(margin) : null, marginRate: margin && !revenue.isZero() ? margin.div(revenue) : null,
     overBudget: budget ? committed.gt(budget) : false,
+    hrCommitted: r(hrCommitted), hrIncurred: r(hrIncurred),
   };
 }
 export type ProjectFinance = ReturnType<typeof projectFinance>;

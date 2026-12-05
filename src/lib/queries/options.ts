@@ -39,6 +39,11 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
         out.tools = await map(tx`SELECT id AS value, code || ' — ' || designation || coalesce(' (étal. → ' || to_char(calibration_due_on, 'DD/MM/YYYY') || ')', '') AS label
           FROM tools WHERE status = 'disponible' AND (project_id IS NULL OR project_id = ${ctx.projectId ?? null}::uuid) ORDER BY code LIMIT 1000`);
         break;
+      case "hrPeople":
+        out.hrPeople = await map(tx`SELECT p.id AS value, p.full_name || coalesce(' — ' || coalesce(le.code, o.name), '') AS label
+          FROM hr_people p LEFT JOIN legal_entities le ON le.id = p.employer_entity_id LEFT JOIN organizations o ON o.id = p.employer_org_id
+          WHERE p.archived_at IS NULL ORDER BY p.full_name LIMIT 2000`);
+        break;
       case "parts":
         out.parts = await map(tx`SELECT id AS value, reference || ' — ' || designation AS label FROM parts WHERE archived_at IS NULL ORDER BY reference LIMIT 2000`);
         break;

@@ -10,6 +10,7 @@ import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/do
 import {
   ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, MODEL_DOC_TYPES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
 } from "@/lib/domain/gmao";
+import { HR_CONTRACT_TYPES } from "@/lib/domain/hr";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
@@ -38,7 +39,7 @@ const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v 
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
 export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts"
-  | "technicians" | "protocols" | "tools";
+  | "technicians" | "protocols" | "tools" | "hrPeople";
 
 export interface FieldSpec {
   name: string;
@@ -529,12 +530,13 @@ export const RECORD_DEFS = {
     table: "expenses",
     capability: "finance.edit",
     schema: z.object({
-      project_id: reqId, employee_id: id, spent_on: reqDate, category: z.enum(EXPENSE_CATEGORIES), label: req(500), currency,
+      project_id: reqId, employee_id: id, person_id: id, spent_on: reqDate, category: z.enum(EXPENSE_CATEGORIES), label: req(500), currency,
       amount_ttc: dec(0), tax_amount: optDec().transform((v) => v ?? "0"),
     }).refine((d) => Number(d.tax_amount) <= Number(d.amount_ttc), { path: ["tax_amount"], message: ">" }),
     fields: [
       projectId,
-      { name: "employee_id", type: "select", source: "users" }, { name: "spent_on", type: "date", required: true },
+      { name: "person_id", type: "select", source: "hrPeople" }, { name: "employee_id", type: "select", source: "users" },
+      { name: "spent_on", type: "date", required: true },
       { name: "category", type: "select", options: EXPENSE_CATEGORIES, enumKey: "expenseCategory", required: true, defaultValue: "transport" },
       { name: "currency", type: "text", max: 3, required: true },
       { name: "label", type: "text", required: true, full: true },
@@ -924,6 +926,41 @@ export const RECORD_DEFS = {
       { name: "revision", type: "text" }, { name: "language", type: "text" }, { name: "issued_on", type: "date" },
     ],
     revalidate: ["layout:/biomedical"],
+  },
+  hrPerson: {
+    table: "hr_people",
+    capability: "hr.costs",
+    schema: z.object({
+      full_name: req(200), job_title: txt(200), employer_entity_id: id, employer_org_id: id, contract_type: z.enum(HR_CONTRACT_TYPES),
+      start_on: date, end_on: date, user_id: id, count_in_finance: z.boolean(), email, phone: txt(50), notes: txt(5000),
+    }).refine((d) => !!d.employer_entity_id !== !!d.employer_org_id, { path: ["employer_org_id"], message: "employer" })
+      .refine((d) => !d.start_on || !d.end_on || d.end_on >= d.start_on, { path: ["end_on"], message: "<" }),
+    fields: [
+      { name: "full_name", type: "text", required: true }, { name: "job_title", type: "text" },
+      { name: "employer_entity_id", type: "select", source: "entities" }, { name: "employer_org_id", type: "select", source: "organizations" },
+      { name: "contract_type", type: "select", options: HR_CONTRACT_TYPES, enumKey: "hrContractType", required: true, defaultValue: "cdi" },
+      { name: "user_id", type: "select", source: "users" },
+      { name: "start_on", type: "date" }, { name: "end_on", type: "date" },
+      { name: "email", type: "email" }, { name: "phone", type: "text" },
+      { name: "count_in_finance", type: "checkbox", defaultValue: "true", full: true },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/resources", "layout:/projects", "layout:/finance"],
+  },
+  hrCostRate: {
+    table: "hr_cost_rates",
+    capability: "hr.costs",
+    schema: z.object({
+      person_id: reqId, effective_from: monthStart.refine((v) => !!v), currency, gross_salary: dec(0), employer_charges: optDec().transform((v) => v ?? "0"),
+      other_costs: optDec().transform((v) => v ?? "0"), note: txt(1000),
+    }),
+    fields: [
+      { name: "person_id", type: "text", hidden: true, required: true },
+      { name: "effective_from", type: "date", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "gross_salary", type: "text", required: true }, { name: "employer_charges", type: "text", defaultValue: "0" },
+      { name: "other_costs", type: "text", defaultValue: "0" }, { name: "note", type: "text", full: true },
+    ],
+    revalidate: ["layout:/resources", "layout:/projects", "layout:/finance"],
   },
 } satisfies Record<string, RecordDef>;
 

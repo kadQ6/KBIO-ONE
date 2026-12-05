@@ -24,7 +24,8 @@ export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?
       (SELECT coalesce(sum(amount_ttc), 0)::text FROM invoices x WHERE x.credited_invoice_id = i.id AND x.status = 'validee') AS credited
     FROM invoices i JOIN organizations o ON o.id = i.org_id LEFT JOIN purchase_orders po ON po.id = i.po_id LEFT JOIN invoices c ON c.id = i.credited_invoice_id
     WHERE i.project_id = ${projectId} ORDER BY i.issue_date DESC, i.created_at DESC`;
-  const expenses = await tx`SELECT e.*, u.full_name AS employee FROM expenses e LEFT JOIN users u ON u.id = e.employee_id WHERE e.project_id = ${projectId} ORDER BY e.spent_on DESC`;
+  const expenses = await tx`SELECT e.*, coalesce(hp.full_name, u.full_name) AS employee FROM expenses e LEFT JOIN users u ON u.id = e.employee_id
+    LEFT JOIN hr_people hp ON hp.id = e.person_id WHERE e.project_id = ${projectId} ORDER BY e.spent_on DESC`;
   // Paiements disponibles (avances / reliquats) pour affectation : même tiers, montant non affecté
   const freePayments = await tx`SELECT p.id, p.org_id, p.currency, p.direction, p.paid_on, p.amount - coalesce((SELECT sum(amount) FROM payment_allocations WHERE payment_id = p.id), 0) AS free
     FROM payments p WHERE p.org_id IN (SELECT org_id FROM invoices WHERE project_id = ${projectId})
@@ -32,9 +33,9 @@ export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?
   // Paiements affectés aux factures du projet (consultation, correction, suppression)
   const invoicePayments = await tx`SELECT a.invoice_id, a.amount AS allocated, p.*, EXISTS (SELECT 1 FROM bank_transactions bt WHERE bt.payment_id = p.id) AS reconciled
     FROM payment_allocations a JOIN payments p ON p.id = a.payment_id JOIN invoices i ON i.id = a.invoice_id WHERE i.project_id = ${projectId} ORDER BY p.paid_on, p.created_at`;
-  const monthly = await loadMonthly(tx, projectId);
+  const monthly = await loadMonthly(tx, projectId, fin.hrDetail);
   const [offer] = await tx`SELECT source_proposal_version_id IS NOT NULL AS has FROM projects WHERE id = ${projectId}`;
-  const options = await loadOptions(tx, ["entities", "organizations", "users", "bankAccounts", "pos"], { projectId });
+  const options = await loadOptions(tx, ["entities", "organizations", "users", "bankAccounts", "pos", "hrPeople"], { projectId });
   return { fin, contracts, budgets, budget, budgetLines, invoices, expenses, freePayments, invoicePayments, monthly, hasOffer: !!offer?.has, options };
 }
 
@@ -48,6 +49,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
   const today = new Date().toISOString().slice(0, 10);
   const ctx = { project_id: projectId };
   const b = data.budget;
+  const hr = data.fin.hrDetail;
   const budgetTotal = data.budgetLines.reduce((a, l) => a.plus(D(l.amount as string)), D(0));
 
   const invoiceTable = (direction: "client" | "fournisseur") => {
@@ -187,6 +189,23 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
           {invoiceTable(dir)}
         </section>
       ))}
+
+      {hr && (hr.committed.gt(0) || hr.excluded.gt(0) || hr.unpriced > 0 || hr.missingFx.length > 0) && (
+        <section>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{t("hr.project.title")}</h2>
+            <a href="/resources?tab=hr" className="text-xs text-accent hover:underline">{t("hr.title")} →</a>
+          </div>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {([[t("hr.project.committed"), hr.committed], [t("hr.project.incurred"), hr.incurred], [t("hr.project.excluded"), hr.excluded]] as const).map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-border bg-surface p-3"><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold">{money(v.toString())}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-1 text-xs text-muted">{t("hr.project.hint")}</p>
+          {hr.unpriced > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.unpriced", { n: hr.unpriced })}</p>}
+          {hr.missingFx.length > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.missingFx", { pairs: hr.missingFx.join(", ") })}</p>}
+        </section>
+      )}
 
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

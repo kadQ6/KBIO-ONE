@@ -14,15 +14,18 @@ import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn } from "@/lib/utils";
 import { LocationsPanel } from "./locations-panel";
+import { HrTab, loadHrTab } from "./hr-tab";
 
 export const metadata = { title: "Ressources" };
-type Tab = "organizations" | "contacts" | "sites";
-type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string };
+type Tab = "organizations" | "contacts" | "sites" | "hr";
+type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string; month?: string; from?: string; to?: string };
+const monthParam = (v: string | undefined, fallback: string) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : fallback);
 
 export default async function ResourcesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("resources.view");
   const sp = await searchParams;
-  const tab: Tab = sp.tab === "contacts" || sp.tab === "sites" ? sp.tab : "organizations";
+  const hrView = can(user.role, "hr.view");
+  const tab: Tab = sp.tab === "contacts" || sp.tab === "sites" || (sp.tab === "hr" && hrView) ? sp.tab : "organizations";
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const archived = sp.archived === "1";
@@ -30,6 +33,36 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const t = await getTranslations();
   const canEdit = can(user.role, "resources.edit");
   const offset = (page - 1) * PAGE_SIZE;
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "organizations", label: t("resources.organizations") },
+    { key: "contacts", label: t("resources.contacts") },
+    { key: "sites", label: t("resources.sites") },
+    ...(hrView ? [{ key: "hr" as const, label: t("hr.title") }] : []),
+  ];
+  const tabNav = (
+    <nav className="mb-4 flex gap-1 border-b border-border" aria-label={t("resources.title")}>
+      {tabs.map((x) => (
+        <Link key={x.key} href={`/resources?tab=${x.key}`} aria-current={tab === x.key ? "page" : undefined}
+          className={cn("border-b-2 px-3 py-2 text-sm", tab === x.key ? "border-accent font-medium" : "border-transparent hover:border-border")}>{x.label}</Link>
+      ))}
+    </nav>
+  );
+
+  if (tab === "hr") {
+    const now = new Date().toISOString().slice(0, 7);
+    const month = monthParam(sp.month, `${now}-01`);
+    const from = monthParam(sp.from, `${now.slice(0, 4)}-01-01`);
+    const to = monthParam(sp.to, `${now.slice(0, 4)}-12-01`);
+    const costs = can(user.role, "hr.costs");
+    const hr = await dbAsCurrentUser((tx) => loadHrTab(tx, { archived, q: sp.q?.trim() || null, month, from, to, costs }));
+    return (
+      <>
+        <PageHeader title={t("resources.title")} description={t("hr.description")} />
+        {tabNav}
+        <HrTab data={hr} month={month} from={from} to={to} costs={costs} archived={archived} />
+      </>
+    );
+  }
 
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["organizations"]);
@@ -57,11 +90,6 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
 
   const rows = data.rows.slice(0, PAGE_SIZE) as Record<string, unknown>[];
   const hasMore = data.rows.length > PAGE_SIZE;
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "organizations", label: t("resources.organizations") },
-    { key: "contacts", label: t("resources.contacts") },
-    { key: "sites", label: t("resources.sites") },
-  ];
   const createKind = tab === "organizations" ? "organization" : tab === "contacts" ? "contact" : "site";
   const createLabel = t(tab === "organizations" ? "resources.newOrganization" : tab === "contacts" ? "resources.newContact" : "resources.newSite");
   const archiveCol = canEdit ? [{ key: "arch", header: "", className: "text-right", render: (r: Record<string, unknown>) => <ArchiveToggle kind={createKind} id={String(r.id)} archived={!!r.archived_at} /> }] : [];
@@ -69,12 +97,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title={t("resources.title")} actions={canEdit && <CreateRecordButton kind={createKind} title={createLabel} label={createLabel} options={data.options} defaultOpen={sp.new === "1"} />} />
-      <nav className="mb-4 flex gap-1 border-b border-border" aria-label={t("resources.title")}>
-        {tabs.map((x) => (
-          <Link key={x.key} href={`/resources?tab=${x.key}`} aria-current={tab === x.key ? "page" : undefined}
-            className={cn("border-b-2 px-3 py-2 text-sm", tab === x.key ? "border-accent font-medium" : "border-transparent hover:border-border")}>{x.label}</Link>
-        ))}
-      </nav>
+      {tabNav}
       <FilterBar action="/resources" q={sp.q} hidden={{ tab }} persistKey={`resources.${tab}`}
         selects={[
           ...(tab === "organizations" ? [{ name: "kind", label: t("fields.kinds"), value: kind ?? "", options: ORG_KINDS.map((k) => ({ value: k, label: t(`enums.orgKind.${k}`) })) }] : []),

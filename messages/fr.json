@@ -403,7 +403,20 @@
     "acquisition_value": "Valeur d'acquisition (devise de la base)",
     "language": "Langue",
     "issued_on": "Date d'édition",
-    "doc_type": "Type de document"
+    "doc_type": "Type de document",
+    "contract_type": "Type de contrat",
+    "effective_from": "En vigueur à partir de (mois)",
+    "gross_salary": "Salaire brut mensuel",
+    "employer_charges": "Charges patronales mensuelles",
+    "other_costs": "Autres coûts mensuels (primes, indemnités, refacturation…)",
+    "person_id": "Personne (RH)",
+    "employer_entity_id": "Employeur — entité du groupe",
+    "employer_org_id": "Employeur — organisation externe",
+    "start_on": "Début",
+    "end_on": "Fin",
+    "count_in_finance": "Compter en finance projet",
+    "count_in_finance_hint": "Inclure ce coût dans l'engagé / réalisé des projets (décocher si refacturé par facture fournisseur)",
+    "note": "Note"
   },
   "enums": {
     "orgKind": {
@@ -800,6 +813,15 @@
       "protocole_maintenance": "Protocole fabricant",
       "certificat": "Certificat / marquage CE",
       "schema": "Schéma",
+      "autre": "Autre"
+    },
+    "hrContractType": {
+      "cdi": "CDI",
+      "cdd": "CDD",
+      "mission": "Contrat de mission",
+      "freelance": "Indépendant",
+      "sous_traitance": "Sous-traitance (refacturé)",
+      "stage": "Stage",
       "autre": "Autre"
     }
   },
@@ -2094,6 +2116,67 @@
       "upload": "Téléverser",
       "cancel": "Annuler",
       "needMaker": "Renseignez le fabricant et le modèle pour rattacher la documentation."
+    }
+  },
+  "hr": {
+    "title": "RH",
+    "description": "Personnes employées par les entités ou des partenaires pour travailler sur les projets : affectations mensuelles et coûts par projet.",
+    "newPerson": "Nouvelle personne",
+    "people": "Personnes",
+    "empty": "Aucune personne enregistrée.",
+    "employer": "Employeur",
+    "external": "Externe",
+    "load": "Charge du mois",
+    "month": "Mois",
+    "monthlyCost": "Coût employeur mensuel",
+    "noCost": "Coût mensuel non renseigné",
+    "notCounted": "hors finance — refacturé",
+    "countInFinance": "Compté en finance projet",
+    "period": "Période d'emploi",
+    "rates": {
+      "title": "Coût employeur mensuel",
+      "new": "Nouveau coût mensuel",
+      "hint": "Le dernier coût en vigueur s'applique à chaque mois affecté. Confidentiel : visible par admin, direction et finance uniquement."
+    },
+    "alloc": {
+      "title": "Affectations",
+      "new": "Affecter à un projet",
+      "person": "Personne",
+      "project": "Projet",
+      "from": "De",
+      "to": "À",
+      "percent": "% du temps",
+      "save": "Affecter",
+      "cancel": "Annuler",
+      "empty": "Aucune affectation."
+    },
+    "balance": {
+      "title": "Bilan par projet",
+      "byProject": "Bilan par projet",
+      "hint": "Coût = coût employeur mensuel × % d'affectation, dans la devise du coût ; notes de frais approuvées en devise projet.",
+      "from": "Bilan de",
+      "to": "à",
+      "fte": "Mois-ETP",
+      "cost": "Coût salarial",
+      "expenses": "Notes de frais",
+      "total": "Total salaires",
+      "empty": "Aucune affectation sur la période.",
+      "unpriced": "{n} mois sans coût renseigné"
+    },
+    "project": {
+      "title": "Coûts RH",
+      "committed": "Engagé (mois affectés)",
+      "incurred": "Réalisé (mois écoulés)",
+      "excluded": "Hors finance (refacturé)",
+      "hint": "Coût agrégé des personnes affectées (détail individuel réservé à admin, direction, finance). Inclus dans l'engagé, l'encouru et le budget mensuel.",
+      "unpriced": "{n} affectation(s) sans coût mensuel renseigné : non comptées.",
+      "missingFx": "Taux de change manquant ({pairs}) : coût non converti, non compté."
+    },
+    "err": {
+      "overAllocated": "Affectation totale supérieure à 100 % sur au moins un mois.",
+      "outsidePeriod": "Mois hors de la période d'emploi de la personne.",
+      "employer": "Choisir un employeur : une entité ou une organisation externe (une seule).",
+      "period": "Période invalide (60 mois maximum)."
     }
   }
 }

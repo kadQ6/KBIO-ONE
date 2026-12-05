@@ -403,7 +403,20 @@
     "acquisition_value": "Acquisition value (base currency)",
     "language": "Language",
     "issued_on": "Issue date",
-    "doc_type": "Document type"
+    "doc_type": "Document type",
+    "contract_type": "Contract type",
+    "effective_from": "Effective from (month)",
+    "gross_salary": "Monthly gross salary",
+    "employer_charges": "Monthly employer charges",
+    "other_costs": "Other monthly costs (bonuses, allowances, re-invoicing…)",
+    "person_id": "Person (HR)",
+    "employer_entity_id": "Employer — group entity",
+    "employer_org_id": "Employer — external organization",
+    "start_on": "Start",
+    "end_on": "End",
+    "count_in_finance": "Count in project finance",
+    "count_in_finance_hint": "Include this cost in project committed / actual (uncheck when re-invoiced through supplier invoices)",
+    "note": "Note"
   },
   "enums": {
     "orgKind": {
@@ -800,6 +813,15 @@
       "protocole_maintenance": "Manufacturer procedure",
       "certificat": "Certificate / CE marking",
       "schema": "Diagram",
+      "autre": "Other"
+    },
+    "hrContractType": {
+      "cdi": "Permanent",
+      "cdd": "Fixed-term",
+      "mission": "Assignment contract",
+      "freelance": "Freelance",
+      "sous_traitance": "Subcontracting (re-invoiced)",
+      "stage": "Internship",
       "autre": "Other"
     }
   },
@@ -2094,6 +2116,67 @@
       "upload": "Upload",
       "cancel": "Cancel",
       "needMaker": "Set manufacturer and model to attach documentation."
+    }
+  },
+  "hr": {
+    "title": "HR",
+    "description": "People employed by the entities or partners to work on projects: monthly allocations and costs per project.",
+    "newPerson": "New person",
+    "people": "People",
+    "empty": "No person recorded.",
+    "employer": "Employer",
+    "external": "External",
+    "load": "Month load",
+    "month": "Month",
+    "monthlyCost": "Monthly employer cost",
+    "noCost": "Monthly cost not set",
+    "notCounted": "excluded from finance — re-invoiced",
+    "countInFinance": "Counted in project finance",
+    "period": "Employment period",
+    "rates": {
+      "title": "Monthly employer cost",
+      "new": "New monthly cost",
+      "hint": "The latest effective cost applies to each allocated month. Confidential: visible to admin, management and finance only."
+    },
+    "alloc": {
+      "title": "Allocations",
+      "new": "Allocate to a project",
+      "person": "Person",
+      "project": "Project",
+      "from": "From",
+      "to": "To",
+      "percent": "% of time",
+      "save": "Allocate",
+      "cancel": "Cancel",
+      "empty": "No allocation."
+    },
+    "balance": {
+      "title": "Balance per project",
+      "byProject": "Balance per project",
+      "hint": "Cost = monthly employer cost × allocation %, in the cost currency; approved expenses in project currency.",
+      "from": "Balance from",
+      "to": "to",
+      "fte": "FTE-months",
+      "cost": "Salary cost",
+      "expenses": "Expenses",
+      "total": "Total salaries",
+      "empty": "No allocation over the period.",
+      "unpriced": "{n} month(s) without cost"
+    },
+    "project": {
+      "title": "HR costs",
+      "committed": "Committed (allocated months)",
+      "incurred": "Actual (elapsed months)",
+      "excluded": "Excluded (re-invoiced)",
+      "hint": "Aggregated cost of allocated people (individual detail restricted to admin, management, finance). Included in committed, incurred and the monthly budget.",
+      "unpriced": "{n} allocation(s) without monthly cost: not counted.",
+      "missingFx": "Missing exchange rate ({pairs}): cost not converted, not counted."
+    },
+    "err": {
+      "overAllocated": "Total allocation above 100% on at least one month.",
+      "outsidePeriod": "Month outside the person's employment period.",
+      "employer": "Choose one employer: an entity or an external organization.",
+      "period": "Invalid period (60 months max)."
     }
   }
 }

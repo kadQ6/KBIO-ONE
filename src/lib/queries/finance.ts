@@ -1,10 +1,12 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
+import type { HrProjectCost } from "@/lib/domain/hr";
+import { loadHrCosts } from "@/lib/queries/hr";
 import { projectFinance, type FinAllocation, type FinExpense, type FinInvoice, type FinPo } from "@/lib/domain/finance";
 
 /** Données financières d'un ou plusieurs projets (sous RLS) et indicateurs calculés en devise projet. */
 export async function loadFinance(tx: Tx, projectIds: string[]) {
-  if (projectIds.length === 0) return new Map<string, ReturnType<typeof projectFinance>>();
+  if (projectIds.length === 0) return new Map<string, ReturnType<typeof projectFinance> & { hrDetail?: HrProjectCost }>();
   const today = new Date().toISOString().slice(0, 10);
   const projects = await tx`SELECT id, currency FROM projects WHERE id = ANY(${projectIds}::uuid[])`;
   const contracts = await tx`SELECT project_id, amount_project::text AS a FROM contracts WHERE project_id = ANY(${projectIds}::uuid[])`;
@@ -23,13 +25,14 @@ export async function loadFinance(tx: Tx, projectIds: string[]) {
     FROM expenses WHERE project_id = ANY(${projectIds}::uuid[])`;
   const allocations = await tx`SELECT i.project_id, i.direction, a.amount_project::text AS amount_project
     FROM payment_allocations a JOIN invoices i ON i.id = a.invoice_id WHERE i.project_id = ANY(${projectIds}::uuid[])`;
+  const hr = await loadHrCosts(tx, projects.map((p) => ({ id: String(p.id), currency: String(p.currency) })));
 
-  const out = new Map<string, ReturnType<typeof projectFinance>>();
+  const out = new Map<string, ReturnType<typeof projectFinance> & { hrDetail?: HrProjectCost }>();
   for (const p of projects) {
     const pid = String(p.id);
     type R = Record<string, unknown>;
     const by = (rows: readonly R[]): R[] => rows.filter((r) => r.project_id === pid);
-    out.set(pid, projectFinance({
+    out.set(pid, Object.assign(projectFinance({
       currency: String(p.currency), today,
       contracts: by(contracts).map((c) => String(c.a)),
       budget: (by(budgets)[0]?.total as string | undefined) ?? null,
@@ -37,14 +40,15 @@ export async function loadFinance(tx: Tx, projectIds: string[]) {
       invoices: by(invoices) as unknown as FinInvoice[],
       expenses: by(expenses) as unknown as FinExpense[],
       allocations: by(allocations) as unknown as FinAllocation[],
-    }));
+      hr: hr.get(pid),
+    }), { hrDetail: hr.get(pid) }));
   }
   return out;
 }
 
 /** Budget mensuel : prévu (lignes datées du budget validé), engagé (commandes), réalisé (factures fournisseur + frais), en devise projet. */
-export async function loadMonthly(tx: Tx, projectId: string) {
-  return tx<{ month: string; planned: string; committed: string; actual: string }[]>`
+export async function loadMonthly(tx: Tx, projectId: string, hr?: HrProjectCost) {
+  const rows = await tx<{ month: string; planned: string; committed: string; actual: string }[]>`
     WITH b AS (SELECT id FROM budgets WHERE project_id = ${projectId} AND status = 'valide' ORDER BY revision_no DESC LIMIT 1),
     planned AS (SELECT month, sum(amount) AS v FROM budget_lines WHERE budget_id = (SELECT id FROM b) AND month IS NOT NULL GROUP BY month),
     committed AS (SELECT date_trunc('month', po.ordered_on)::date AS month, sum(l.quantity * l.unit_price * po.fx_rate) AS v
@@ -62,4 +66,16 @@ export async function loadMonthly(tx: Tx, projectId: string) {
       coalesce((SELECT v FROM committed WHERE month = m.month), 0)::numeric(18,2)::text AS committed,
       coalesce((SELECT sum(v) FROM actual WHERE month = m.month), 0)::numeric(18,2)::text AS actual
     FROM months m ORDER BY m.month`;
+  if (!hr || hr.byMonth.size === 0) return rows;
+  // Coût RH : engagé pour chaque mois affecté, réalisé pour les mois écoulés (mois courant inclus)
+  const cur = new Date().toISOString().slice(0, 7);
+  const out = new Map(rows.map((r) => [r.month, { ...r }]));
+  for (const [m, v] of hr.byMonth) {
+    const k = m.slice(0, 7);
+    const r = out.get(k) ?? { month: k, planned: "0", committed: "0", actual: "0" };
+    r.committed = v.plus(r.committed).toFixed(2);
+    if (k <= cur) r.actual = v.plus(r.actual).toFixed(2);
+    out.set(k, r);
+  }
+  return [...out.values()].sort((a, b) => a.month.localeCompare(b.month));
 }

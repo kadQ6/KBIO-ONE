@@ -27,6 +27,8 @@ module ne voit donc que les lignes de son périmètre.
 | `purchases.approve` | ✔ | ✔ | — | — | ✔ | — |
 | `resources.view` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `resources.edit` | ✔ | ✔ | ✔ | — | — | — |
+| `hr.view` | ✔ | ✔ | ✔ | — | ✔ | — |
+| `hr.costs` | ✔ | ✔ | — | — | ✔ | — |
 | `inbox.use` | ✔ | ✔ | ✔ | — | ✔ | — |
 <!-- matrice:fin -->
 
@@ -37,6 +39,7 @@ module ne voit donc que les lignes de son périmètre.
 - **Chef de projet** : finances, achats et validations biomédicales limités aux projets qu'il gère ou dont il est membre.
 - **Technicien** : interventions et terrain ; pas de finances (y compris via l'assistant IA, outil refusé).
 - **Lecture** : consultation seule ; aucune action d'écriture n'est proposée ni acceptée.
+- **RH** : salaires et coûts individuels (`hr_cost_rates`) réservés à admin, direction, finance ; le chef de projet voit les fiches (sans salaire), gère les affectations de ses projets et ne lit que le coût RH agrégé de ses projets (`app.project_hr_costs`). Technicien et lecture : aucun accès RH.
 - **Journal d'audit** : append-only (aucune modification ni suppression possible, même par le propriétaire applicatif).
 - **IA** : désactivée par défaut ; activation et autorisation d'envoi de données réservées à l'administrateur (`settings.manage`).
   Les outils de l'assistant s'exécutent sous la RLS de l'utilisateur ; une action n'est jamais créée sans confirmation humaine.

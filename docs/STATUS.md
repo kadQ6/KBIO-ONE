@@ -138,6 +138,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Tests : unit +3 ; db documentation 1 ; E2E documentation/indicateurs 1 (+ axe onglet Documentation). `npm test` 215/215, E2E 26/26, lint, typecheck, build OK.
 - GMAO : les trois lots demandés sont livrés.
 
+## RH projets (Ressources › RH) — livré (2026-12-05)
+- Migration `0015_hr` (+ down testé) : `hr_people` (employeur = une entité du groupe **ou** une organisation externe qui refacture, contrat, période d'emploi, compte utilisateur facultatif, « compter en finance projet »), `hr_cost_rates` (coût employeur mensuel = brut + charges + autres, en vigueur à partir d'un mois, devise), `hr_allocations` (% du temps par mois et par projet ; **total ≤ 100 % par personne et par mois tous projets**, mois dans la période d'emploi, contrôlés en base) ; `expenses.person_id` (note de frais rattachée à la personne).
+- Confidentialité : coûts individuels visibles et saisissables par admin, direction, finance uniquement ; chef de projet = fiches sans salaire, affectations de ses projets, coût RH **agrégé** de ses projets ; technicien / lecture : rien.
+- Écrans : onglet **RH** de Ressources (personnes, charge du mois et projets, coût mensuel, affectation sur une période, bilan par projet et par personne : mois-ETP, coût salarial, notes de frais approuvées) ; fiche personne (coûts mensuels, affectations, bilan par projet, notes de frais) ; finances projet : section **Coûts RH** (engagé = mois affectés, réalisé = mois écoulés, hors finance, affectations sans coût et taux manquants signalés) ; note de frais : champ Personne (RH).
+- Finance projet : coût RH compté dans l'engagé, l'encouru, le coût final estimé et le budget mensuel (sauf personnes « hors finance », p. ex. sous-traitant déjà facturé par facture fournisseur). Conversion en devise projet au taux daté de fin de mois ; sans taux, montant exclu et signalé.
+- Tests : unit +4 ; db RH 5 ; E2E RH 1 (+ axe onglet RH). `npm test` 224/224, E2E 27/27, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

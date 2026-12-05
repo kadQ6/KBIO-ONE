@@ -10,7 +10,7 @@ import { PROJECT_TEMPLATES } from "@/lib/domain/projects";
 import { RECORD_DEFS, formDataToRecord, type RecordKind } from "@/lib/records/defs";
 import { mapError, zodFieldErrors, type ActionState } from "./result";
 
-const ARCHIVABLE = new Set<RecordKind>(["organization", "contact", "site", "location"]);
+const ARCHIVABLE = new Set<RecordKind>(["organization", "contact", "site", "location", "hrPerson"]);
 
 function revalidate(kind: RecordKind, projectId: unknown, recordId?: string) {
   for (const p of RECORD_DEFS[kind].revalidate as string[]) {
