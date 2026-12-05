@@ -677,7 +677,8 @@
     "authorizationStatus": {
       "non_demandee": "Exploitation : non décidée",
       "autorisee": "Exploitation autorisée",
-      "refusee": "Exploitation refusée"
+      "refusee": "Exploitation refusée",
+      "suspendue": "Suspendue (réserve bloquante)"
     },
     "signerRole": {
       "intervenant": "Intervenant",
@@ -943,7 +944,7 @@
       "critical": "Priorité critique",
       "noDate": "Sans échéance",
       "msOverdue": "Jalon dépassé de {days} j",
-      "suspended": "Projet suspendu",
+      "suspended": "Réserve bloquante : {reason}",
       "projectBlocking": "{count} réserve(s) bloquante(s)",
       "projectOverdue": "{count} jalon(s) en retard",
       "projectRisk": "{count} risque(s) critique(s)"
@@ -959,7 +960,8 @@
       "deadline": "Remise d'offre",
       "next_action": "Prochaine action",
       "rfq": "Réponse fournisseur attendue"
-    }
+    },
+    "suspended": "Autorisations suspendues"
   },
   "search": {
     "title": "Recherche",
@@ -1305,7 +1307,7 @@
       "newPlan": "Nouveau plan",
       "underWarranty": "Sous garantie jusqu'au {date}",
       "warrantyExpired": "Garantie expirée",
-      "blockingOpen": "{n} réserve(s) bloquante(s) ouverte(s) : aucune autorisation d'exploitation possible tant qu'elle(s) n'est (ne sont) pas levée(s).",
+      "blockingOpen": "{n} réserve(s) bloquante(s) ouverte(s) : les autorisations d'exploitation accordées sont suspendues et aucune nouvelle n'est possible tant qu'elle(s) n'est (ne sont) pas levée(s).",
       "blocked": "Réserve bloquante",
       "source": "Importé de {file}, ligne {row}",
       "codePlaceholder": "Code équipement ou scan",
@@ -1370,7 +1372,8 @@
       "clinical": "Exploitation clinique",
       "validatedBy": "Validée par {name} le {date}",
       "locked": "Intervention validée : contenu figé (seule la décision d'exploitation reste possible).",
-      "cancelled": "Intervention annulée."
+      "cancelled": "Intervention annulée.",
+      "suspended": "Autorisation d'exploitation suspendue automatiquement le {date} : réserve bloquante « {reason} ». Lever la réserve puis renouveler la décision (autoriser ou refuser)."
     },
     "maintenance": {
       "overdue": "En retard",

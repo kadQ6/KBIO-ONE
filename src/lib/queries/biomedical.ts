@@ -4,7 +4,8 @@ import type { Tx } from "@/lib/db";
 /** Détail complet d'une intervention (sous RLS) : utilisé par la fiche et par le PV. */
 export async function loadIntervention(tx: Tx, id: string) {
   const [itv] = await tx`SELECT i.*, p.code AS project_code, p.title AS project_title, o.name AS client_name, s.name AS site_name,
-      lu.full_name AS lead_name, vu.full_name AS validator_name, au.full_name AS authorizer_name, app.blocking_reservations(i.id) AS blocking
+      lu.full_name AS lead_name, vu.full_name AS validator_name, au.full_name AS authorizer_name, app.blocking_reservations(i.id) AS blocking,
+      (SELECT title FROM reservations WHERE id = i.suspended_reservation_id) AS suspended_reason
     FROM interventions i JOIN projects p ON p.id = i.project_id LEFT JOIN organizations o ON o.id = p.client_org_id
     LEFT JOIN sites s ON s.id = i.site_id LEFT JOIN users lu ON lu.id = i.lead_id LEFT JOIN users vu ON vu.id = i.validated_by
     LEFT JOIN users au ON au.id = i.authorized_by WHERE i.id = ${id}`;

@@ -78,12 +78,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       WHERE mp.active AND mp.next_due_on < current_date AND e.archived_at IS NULL ORDER BY mp.next_due_on LIMIT 10` : [];
     const toValidate = can(user.role, "biomedical.validate") ? await tx`SELECT i.id, i.code, i.title FROM interventions i
       WHERE i.status = 'terminee' AND app.project_manage_ok(i.tenant_id, i.project_id) ORDER BY i.updated_at LIMIT 10` : [];
+    // Autorisations d'exploitation suspendues par une réserve bloquante (à traiter par une personne habilitée)
+    const suspended = bio ? await tx`SELECT i.id, i.code, i.title, i.suspended_at, r.title AS reason FROM interventions i
+      LEFT JOIN reservations r ON r.id = i.suspended_reservation_id WHERE i.authorization_status = 'suspendue' ORDER BY i.suspended_at DESC LIMIT 10` : [];
     const inbox = can(user.role, "inbox.use") ? (await tx`SELECT
         (SELECT count(*)::int FROM inbox_items WHERE owner_id = ${user.userId} AND status = 'a_traiter') AS todo,
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
         (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
-    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue, favorites };
+    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, suspended, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue, favorites };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -244,6 +247,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <Section title={t("today.inbox")} count={Number(data.inbox.todo)}>
               <p className="text-sm"><Link href="/inbox" className="text-accent hover:underline">{t("today.inboxTodo", { n: Number(data.inbox.todo) })}</Link></p>
               {data.inbox.conn_error ? <p className="mt-1 text-xs text-danger"><Link href="/inbox/connection" className="hover:underline">{t("today.mailError")}</Link></p> : null}
+            </Section>
+          )}
+          {data.suspended.length > 0 && (
+            <Section title={t("today.suspended")} count={data.suspended.length}>
+              <ul className="space-y-2 text-sm">
+                {data.suspended.map((i) => (
+                  <li key={String(i.id)}><Link href={`/biomedical/interventions/${i.id}`} className="hover:underline">
+                    <span className="font-mono text-xs text-muted">{String(i.code)}</span> {String(i.title)}</Link>
+                    <span className="block text-xs text-danger">{t("today.reason.suspended", { reason: String(i.reason ?? "—") })}</span></li>
+                ))}
+              </ul>
             </Section>
           )}
           {data.toValidate.length > 0 && (

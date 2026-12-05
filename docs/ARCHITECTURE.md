@@ -83,3 +83,6 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 - Contrôles en base : `app.hr_allocation_guard` (SECURITY DEFINER : voit les affectations hors périmètre de l'auteur pour le total ≤ 100 %). Coût agrégé sans détail individuel : `app.project_hr_costs(uuid[])` (SECURITY DEFINER, filtre `hr_read` + `project_ok`) ; conversion devise en TS (`findRate`, comme le reste de la finance).
 - Intégration finance : `loadFinance` passe `hr` (engagé / encouru en devise projet) à `projectFinance` et expose `hrDetail` ; `loadMonthly` ajoute le coût RH par mois.
 - Équipes (0016) : `hr_absences`, `hr_missions` ; `app.hr_mission_guard` (SECURITY DEFINER, chevauchement tous projets). Disponibilité calculée en TS (`monthAvailability`, `missionConflicts`, `overlapDays`) à partir de `loadPeople` (absences et missions du mois en JSON) ; `loadMissions` pour la liste.
+
+## Autorisation d'exploitation
+- `app.intervention_guard` (réécrit en 0017) : autoriser / refuser = décision humaine habilitée ; « suspendue » posée uniquement par `app.reservation_suspend` (trigger AFTER sur `reservations`, SECURITY DEFINER, drapeau de transaction `app.auto_suspend`) ; ré-autorisation contrôlée par `app.blocking_reservations`.

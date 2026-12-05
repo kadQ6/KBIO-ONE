@@ -151,6 +151,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Écrans : onglet RH — recherche par nom / compétence / langue, compétences, disponibilité du mois (jours d'absence, missions, % libre), missions en cours et à venir ; fiche personne — missions (alerte si chevauchement avec une indisponibilité), indisponibilités.
 - Tests : unit +1 ; db +1 ; E2E RH étendu. `npm test` 226/226, E2E 27/27, lint, typecheck, build OK.
 
+## Révocation automatique de l'autorisation d'exploitation — livré (2026-12-05)
+- Migration `0017_auth_revocation` (+ down testé) : nouvel état d'autorisation **suspendue** (`suspended_at`, réserve en cause `suspended_reservation_id`). Dès qu'une réserve bloquante ouverte apparaît (création, passage en bloquante, réouverture, rattachement) sur une intervention autorisée ou l'un de ses équipements, toutes les autorisations concernées passent « suspendue », quel que soit l'auteur de la réserve (technicien compris). La suspension n'est jamais posée ni retirée à la main ; ré-autorisation par une personne habilitée une fois les réserves levées (ou refus). Auteur et date de l'autorisation initiale conservés ; journal d'audit.
+- Reprise : les autorisations déjà accordées avec une réserve bloquante ouverte sont suspendues à la migration.
+- Écrans : alerte sur l'intervention (date, réserve en cause), badge « Suspendue », message équipement mis à jour, section **Autorisations suspendues** dans Aujourd'hui (rôles biomédicaux), PV : statut affiché.
+- Tests : db +1 ; E2E lot 4 étendu (réserve rouverte ⇒ suspension ⇒ Aujourd'hui). `npm test` 227/227, E2E 27/27, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
@@ -194,7 +200,7 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 ## Restes connus lot 4 (non bloquants)
 - OCR de plaque signalétique : lot 6. Import : doublons ignorés (pas de mise à jour d'équipements existants).
 - Réservation de pièces non implémentée (consommation directe uniquement).
-- Une autorisation accordée n'est pas révoquée automatiquement si une réserve bloquante apparaît ensuite (alerte affichée sur l'équipement).
+- ~~Une autorisation accordée n'est pas révoquée automatiquement~~ : fait (suspension automatique, 0017).
 - Scan QR caméra selon navigateur (BarcodeDetector) ; saisie du code en repli. Photos WebP non intégrées au PV (JPEG/PNG oui).
 
 ## Tests exécutés (2026-12-04, lot 3)

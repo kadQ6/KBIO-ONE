@@ -24,7 +24,7 @@ const TONES: Record<string, Record<string, Tone>> = {
   criticality: { faible: "neutral", moyenne: "info", haute: "warn", vitale: "danger" },
   interventionStatus: { brouillon: "neutral", terminee: "info", validee: "ok", annulee: "neutral" },
   interventionResult: { conforme: "ok", conforme_reserves: "warn", non_conforme: "danger" },
-  authorizationStatus: { non_demandee: "neutral", autorisee: "ok", refusee: "danger" },
+  authorizationStatus: { non_demandee: "neutral", autorisee: "ok", refusee: "danger", suspendue: "danger" },
   connectionStatus: { non_teste: "neutral", connecte: "ok", erreur: "danger", deconnecte: "neutral" },
   inboxStatus: { a_traiter: "info", rattache: "ok", ignore: "neutral" },
   draftStatus: { brouillon: "neutral", envoi: "warn", envoye: "ok", echec: "danger" },

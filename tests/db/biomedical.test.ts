@@ -117,6 +117,29 @@ describe("intervention", () => {
     expect(i!.authorized_by).toBe(cdp);
   });
 
+  it("réserve bloquante apparue après l'autorisation : suspension automatique (même par un technicien), ré-autorisation après levée", async () => {
+    const st = async () => (await asSystem((tx) => tx`SELECT authorization_status AS s, suspended_reservation_id AS r, suspended_at, authorized_by FROM interventions WHERE id = ${itv}`))[0]!;
+    // Réserve non bloquante : aucun effet
+    const minor = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO reservations (id, tenant_id, project_id, title, is_blocking, equipment_id) VALUES (${minor}, ${f.tenantA}, ${project}, 'Étiquette manquante', false, ${eq})`);
+    expect((await st()).s).toBe("autorisee");
+    // Passage en bloquante par un technicien ⇒ suspendue, réserve en cause et horodatage conservés, auteur de l'autorisation inchangé
+    await A(f.users.techA, (tx) => tx`UPDATE reservations SET is_blocking = true WHERE id = ${minor}`);
+    const s1 = await st();
+    expect([s1.s, s1.r, !!s1.suspended_at, s1.authorized_by]).toEqual(["suspendue", minor, true, cdp]);
+    // La suspension n'est ni posée ni retirée à la main ; ré-autorisation impossible tant que la réserve est ouverte
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee' WHERE id = ${itv}`)).rejects.toThrow(/réserve bloquante/);
+    await A(cdp, (tx) => tx`UPDATE reservations SET status = 'levee', lift_evidence = 'Étiquette posée' WHERE id = ${minor}`);
+    expect((await st()).s).toBe("suspendue");
+    await A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee' WHERE id = ${itv}`);
+    const s2 = await st();
+    expect([s2.s, s2.r, s2.suspended_at]).toEqual(["autorisee", null, null]);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'suspendue' WHERE id = ${itv}`)).rejects.toThrow(/interdite/);
+    // Réserve bloquante rattachée directement à l'intervention ⇒ suspendue aussi
+    await A(f.users.techA, (tx) => tx`INSERT INTO reservations (tenant_id, project_id, title, is_blocking, intervention_id) VALUES (${f.tenantA}, ${project}, 'Fuite O2', true, ${itv})`);
+    expect((await st()).s).toBe("suspendue");
+  });
+
   it("résultat non conforme : jamais autorisé ; autorisation impossible avant validation", async () => {
     const id = randomUUID();
     await A(f.users.techA, (tx) => tx`INSERT INTO interventions (id, tenant_id, project_id, types, title, started_on, status, result)

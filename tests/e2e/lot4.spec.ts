@@ -103,6 +103,17 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
     await page.getByRole("button", { name: "Autoriser l'exploitation" }).click();
     await expect(page.getByText("Exploitation autorisée").first()).toBeVisible();
 
+    // Réserve rouverte après l'autorisation ⇒ autorisation suspendue automatiquement, signalée dans Aujourd'hui
+    await page.getByRole("button", { name: `[FICTIF] Câble secteur endommagé ${id}` }).click();
+    await page.selectOption("dialog[open] #f-reservation-status", "ouverte");
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.goto(itvUrl);
+    await expect(page.getByText(/Autorisation d'exploitation suspendue automatiquement/)).toBeVisible();
+    await expect(page.getByText("Suspendue (réserve bloquante)").first()).toBeVisible();
+    await page.goto("/today");
+    await expect(page.getByRole("link", { name: new RegExp(`Contrôle ${id}`) })).toBeVisible();
+
     // 5. Lecture : consultation sans écriture
     await login(page, "lecture@exemple.test");
     await page.goto(itvUrl);

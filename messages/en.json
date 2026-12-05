@@ -677,7 +677,8 @@
     "authorizationStatus": {
       "non_demandee": "Clinical use: not decided",
       "autorisee": "Clinical use authorised",
-      "refusee": "Clinical use refused"
+      "refusee": "Clinical use refused",
+      "suspendue": "Suspended (blocking reservation)"
     },
     "signerRole": {
       "intervenant": "Technician",
@@ -943,7 +944,7 @@
       "critical": "Critical priority",
       "noDate": "No due date",
       "msOverdue": "Milestone {days} d late",
-      "suspended": "Project suspended",
+      "suspended": "Blocking reservation: {reason}",
       "projectBlocking": "{count} blocking reservation(s)",
       "projectOverdue": "{count} late milestone(s)",
       "projectRisk": "{count} critical risk(s)"
@@ -959,7 +960,8 @@
       "deadline": "Bid deadline",
       "next_action": "Next action",
       "rfq": "Supplier reply due"
-    }
+    },
+    "suspended": "Suspended authorizations"
   },
   "search": {
     "title": "Search",
@@ -1305,7 +1307,7 @@
       "newPlan": "New plan",
       "underWarranty": "Under warranty until {date}",
       "warrantyExpired": "Warranty expired",
-      "blockingOpen": "{n} open blocking reservation(s): clinical use cannot be authorised until lifted.",
+      "blockingOpen": "{n} open blocking reservation(s): granted clinical use authorizations are suspended and no new one is possible until lifted.",
       "blocked": "Blocking reservation",
       "source": "Imported from {file}, row {row}",
       "codePlaceholder": "Equipment code or scan",
@@ -1370,7 +1372,8 @@
       "clinical": "Clinical use",
       "validatedBy": "Validated by {name} on {date}",
       "locked": "Validated intervention: content frozen (only the clinical-use decision remains).",
-      "cancelled": "Intervention cancelled."
+      "cancelled": "Intervention cancelled.",
+      "suspended": "Clinical use authorization automatically suspended on {date}: blocking reservation “{reason}”. Lift the reservation, then renew the decision (authorize or refuse)."
     },
     "maintenance": {
       "overdue": "Overdue",

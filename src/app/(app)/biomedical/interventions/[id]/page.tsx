@@ -60,6 +60,8 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
           {data.write && <InterventionStatusButtons id={id} status={String(itv.status)} canValidate={canValidate} />}
         </div>} />
 
+      {itv.authorization_status === "suspendue" && <Alert tone="danger" className="mb-4">
+        {t("bio.itv.suspended", { date: dt(itv.suspended_at), reason: String(itv.suspended_reason ?? "—") })}</Alert>}
       {!open && <Alert tone="info" className="mb-4">{itv.status === "validee" ? t("bio.itv.locked") : t("bio.itv.cancelled")}</Alert>}
 
       {/* Trois décisions distinctes : résultat technique, validation qualité, autorisation clinique */}
