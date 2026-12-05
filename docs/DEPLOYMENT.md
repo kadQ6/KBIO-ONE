@@ -1,0 +1,57 @@
+# Déploiement, exploitation et intégrations
+
+> Aucun déploiement production sans validation explicite. Rien de ce document n'a encore été exécuté sur une infrastructure réelle
+> (accès Vercel / PostgreSQL / stockage non fournis).
+
+## 1. Prérequis
+| Élément | Choix cible | État |
+|---|---|---|
+| Hébergement | Vercel, région UE (`vercel.json` : `cdg1`) | ⛔ accès non fourni |
+| Base | PostgreSQL ≥ 15 managé UE (Neon, Supabase, Scaleway…) avec `citext`, `unaccent` | ⛔ non fournie |
+| Pièces / originaux | Stockage objet (S3, R2, Supabase Storage…) | ⛔ **bloquant** : seul l'adaptateur disque local existe ; le disque Vercel est éphémère |
+| Messagerie | Hostinger IMAP/SMTP (par utilisateur, dans l'application) | ✅ prêt, non testé sur le serveur réel |
+| IA | Anthropic Claude (`ANTHROPIC_API_KEY`) | ✅ prêt, désactivé par défaut, non testé contre l'API réelle |
+
+## 2. Variables (Vercel → Settings → Environment Variables)
+Obligatoires : `DATABASE_URL` (rôle propriétaire ; l'application bascule en `app_authenticated` sous RLS), `APP_URL`,
+`CONNECTOR_SECRET_KEY` (`openssl rand -base64 32`), `CRON_SECRET` (`openssl rand -hex 32`).
+Optionnelles : `SESSION_TTL_HOURS`, `ANTHROPIC_API_KEY`, `AI_MODEL_SIMPLE`, `AI_MODEL_COMPLEX`, `AI_RATE_LIMIT`, `RETENTION_*_DAYS`.
+**Interdites en production** : `MAIL_ALLOW_INSECURE_LOCALHOST`, `ANTHROPIC_BASE_URL`, `TEST_DATABASE_URL`.
+Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque utilisateur se reconnecte) ; la conserver dans un coffre.
+
+## 3. Mise en ligne (staging puis production)
+1. Créer la base, le rôle propriétaire (`CREATEROLE`) ; `DATABASE_URL=… npm run db:migrate`.
+2. Staging seulement : `npm run db:seed` (comptes fictifs `*@exemple.test`). **Jamais en production.**
+3. Production : créer le premier administrateur et l'espace (script d'amorçage à écrire au moment du déploiement — non fait, voir §7).
+4. Déployer (`vercel deploy` → vérifier → `vercel deploy --prod` après accord).
+5. Vérifier : `GET /api/health` → `{"status":"ok","db":"ok"}` ; en-têtes (`curl -I`) : CSP, HSTS, X-Frame-Options ; connexion ; 404 réel.
+6. Tâches planifiées (`vercel.json`) : Vercel envoie `Authorization: Bearer $CRON_SECRET`.
+   `maintenance` quotidienne ; `mail` toutes les 15 min (**offre Pro requise** ; en Hobby, une exécution par jour maximum : adapter la fréquence ou utiliser un planificateur externe).
+
+## 4. Sauvegarde et restauration
+- Sauvegarde : `scripts/backup.sh [dossier]` → `db.dump` (pg_dump custom), `storage.tar.gz`, `SHA256SUMS`. En complément des sauvegardes PITR du fournisseur.
+- Restauration : `scripts/restore.sh <sauvegarde> <url_base_cible_vide> <dossier_pièces_vide>` — empreintes vérifiées, refus si la cible n'est pas vide.
+  Le rôle `app_authenticated` doit exister sur le serveur cible (créé par la migration 0001 ; sinon `CREATE ROLE app_authenticated NOLOGIN`).
+- Vérifié le 2026-12-05 en local : 74 tables (comptages identiques), 231 politiques RLS, droits, triggers et fonctions identiques, pièces identiques, application démarrée sur la base restaurée (santé + connexion E2E).
+- Exercice recommandé : restauration trimestrielle sur une base jetable.
+
+## 5. Sécurité en exploitation
+- Rétention (purge quotidienne) : tentatives de connexion 30 j, sessions expirées 7 j, invitations expirées/révoquées 90 j, journaux de synchro 180 j. Audit, pièces et données métier jamais purgés automatiquement.
+- Secrets uniquement dans les variables d'environnement ; mots de passe de messagerie chiffrés AES-256-GCM en base.
+- IA : désactivée par espace tant qu'un administrateur n'a pas autorisé l'envoi de données ; plafond mensuel ; limite par utilisateur.
+
+## 6. Intégrations
+| Intégration | État | Ce qu'il faut |
+|---|---|---|
+| Messagerie IMAP/SMTP (Hostinger) | ✅ réelle (testée contre Dovecot/SMTP locaux) | Identifiants de chaque boîte, saisis par l'utilisateur dans Inbox → Gérer la connexion |
+| Anthropic Claude | ✅ réelle via SDK officiel (testée contre un faux serveur local) | `ANTHROPIC_API_KEY` + autorisation admin dans l'application |
+| Google Drive / Asana / Google Agenda | 🔗 liens manuels par projet uniquement | Identifiants OAuth / jeton API pour une synchronisation |
+| Banque | 📄 import de relevés CSV/XLSX | Pas d'agrégateur bancaire connecté |
+| Comptabilité | 📄 export Excel | Pas de connecteur logiciel comptable |
+| Stockage objet | ⛔ à brancher | Choix du fournisseur + identifiants |
+
+## 7. Blocages avant production
+1. Stockage objet des pièces (adaptateur à écrire dès le fournisseur choisi).
+2. Accès Vercel et base PostgreSQL de staging.
+3. Script d'amorçage du premier espace / administrateur en production.
+4. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).

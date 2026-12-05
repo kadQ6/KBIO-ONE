@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-05 (lot 6)_
+_Dernière mise à jour : 2026-12-05 (lot 7)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -12,7 +12,7 @@ _Dernière mise à jour : 2026-12-05 (lot 6)_
 | 4 Biomédical | ✅ terminé | Recette 4 couverte en E2E ; restes listés |
 | 5 Connecteurs / Inbox | ✅ terminé (messagerie IMAP/SMTP) | Drive/Asana/Agenda : liens manuels ; API en attente d'identifiants |
 | 6 Assistant IA / reporting | ✅ terminé (IA désactivée par défaut) | Fournisseur Anthropic Claude ; clé API non fournie : testé contre un faux serveur local uniquement |
-| 7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
+| 7 Durcissement / recette / déploiement | ✅ terminé (hors mise en ligne) | Mise en ligne bloquée : accès Vercel/PostgreSQL et stockage objet |
 
 ## Lot 0 — livré
 - Migration `0001_foundation` : tenants, users, memberships (+ restriction par entité), legal_entities, sessions, invitations, login_attempts, audit_events append-only, fonctions RLS (`app.tenant_ok`, `app.entity_ok`, `app.has_role`), triggers standards.
@@ -50,6 +50,27 @@ _Dernière mise à jour : 2026-12-05 (lot 6)_
 - Messagerie IMAP/SMTP (choix Hostinger) : test réel à l'enregistrement (connexion IMAP + dossier + authentification SMTP), TLS obligatoire avec certificat vérifié (STARTTLS exigé sans TLS direct), lecture ciblée (un dossier, N derniers jours, expéditeurs connus par défaut, 50 messages par passage, lecture seule, curseur UID/UIDVALIDITY), réessais ×3 sur erreur réseau seulement, erreur d'authentification → statut « En erreur » visible, déconnexion = secret supprimé. Envoi uniquement après confirmation, verrou anti double envoi, réponse liée (In-Reply-To). Synchronisation manuelle et route planifiée `/api/cron/mail` (secret).
 - K'Inbox : import de fichiers (PDF, Excel, Word, CSV, texte, .eml, images ; signature vérifiée) et notes ; suggestions déterministes (code projet, équipement, contact, domaine ; jamais de domaine grand public) avec niveau de confiance ; validation humaine → projet (+ organisation/contact/équipement), entrée de journal sourcée, pièces liées à l'équipement ; réaffectation, ignorer/restaurer, recalcul ; contenu externe affiché comme texte non fiable.
 - Projet : onglet Documents (pièces rattachées + originaux téléchargeables + traçabilité, PV, liens Drive/Asana/Agenda, emails préparés). Aujourd'hui : éléments à traiter et erreur de messagerie. Recherche globale et « + Nouveau ».
+
+## Lot 7 — livré
+- Sécurité HTTP : CSP stricte (sans `unsafe-eval` en production), HSTS (production), COOP, nosniff, X-Frame-Options, Referrer/Permissions-Policy ; téléchargements de pièces en `attachment` + CSP `sandbox`. **Vrai statut 404** (suppression du `loading.tsx` qui forçait 200).
+- Limite de débit IA par utilisateur (`AI_RATE_LIMIT`, 20 / 10 min par défaut), sans appel au fournisseur au-delà.
+- Tâches planifiées : authentification commune (`cronAuthorized`), nouvelle purge `/api/cron/maintenance` (tentatives de connexion, sessions expirées, invitations, journaux de synchro ; rétention configurable) ; `vercel.json` (région Paris, crons).
+- Migration `0008_hardening` (+ down) : index des clés étrangères filtrées (responsables, « mes » éléments) et des purges ; audit FK fait (colonnes d'audit volontairement non indexées).
+- Sauvegarde/restauration : `scripts/backup.sh` / `scripts/restore.sh` — **restauration réelle exécutée** sur une base jetable : 74 tables aux comptages identiques, 231 politiques RLS, droits, triggers, fonctions et pièces identiques ; application démarrée dessus (santé OK, E2E connexion 2/2).
+- Accessibilité : contrastes des statuts corrigés (vert/orange, rouge sombre), liens soulignés dans les messages ; scan axe-core WCAG 2.1 AA sans violation grave/critique sur 19 pages.
+- Aujourd'hui : **échéances commerciales** (remise d'offre, prochaine action, réponse fournisseur attendue, 14 j + retards).
+- Documentation : `docs/GUIDE.md`, `docs/PERMISSIONS.md` (générée depuis la matrice, test de synchronisation), `docs/DEPLOYMENT.md` (variables, mise en ligne, sauvegarde, intégrations, blocages), README, `.env.example`.
+
+## Tests exécutés (2026-12-05, lot 7)
+- `npm test` : 171/171 ✅ dont db maintenance 3 (purge ciblée, rétention configurable, refus cron sans/mauvais/court secret), db IA limite de débit, unit matrice des droits ↔ documentation.
+- `npm run test:e2e` : 21/21 ✅ dont recette 7 : en-têtes de sécurité, 404 réels, santé, crons 401 ; accessibilité axe (19 pages) ; clavier ; échéance commerciale dans Aujourd'hui ; isolation `autre@exemple.test` (projet, `/go`, rapport, pièce, recherche, liste, export finance, assistant).
+- lint ✅ · typecheck ✅ · build ✅.
+- Non testé : déploiement Vercel, base managée, Hostinger réel, API Anthropic réelle (accès/clé non fournis).
+
+## Restes connus lot 7 (non bloquants)
+- Favoris et vues enregistrées : non faits (filtres persistants existants).
+- Script d'amorçage du premier espace/administrateur en production : à écrire au moment du déploiement.
+- Thème sombre non couvert par le scan d'accessibilité automatisé.
 
 ## Lot 6 — livré
 - Migration `0007_ai_reporting` (+ down testé) : `ai_settings` (désactivé par défaut ; activation impossible sans autorisation d'envoi de données donnée par un admin, horodatée ; retrait ⇒ désactivation), `ai_runs` (journal en ajout seul : usage, modèle, jetons, cache, coût estimé, outils, sources, erreur), `project_reports` (instantané sourcé, validé ⇒ figé), `risks.source_activity_id`, `inbox_items.ai_extraction`.
@@ -133,7 +154,7 @@ _Dernière mise à jour : 2026-12-05 (lot 6)_
 
 ## Décisions / hypothèses
 - ADR 0001 : auth intégrée au lieu de Supabase Auth (Supabase local impossible dans l'environnement). Réversible.
-- Les pages interdites rendent le contenu 404 mais le statut HTTP peut être 200 à cause du streaming (`loading.tsx`) — aucun contenu n'est divulgué ; à revoir au lot 7.
+- Statut 404 : corrigé au lot 7 (vrai 404).
 - Messagerie `kbio-conseil.com` hébergée chez Hostinger : connecteur IMAP/SMTP standard (décision utilisateur 2026-12-05) à la place de Gmail OAuth.
 - Assistant IA : Anthropic Claude (décision utilisateur 2026-12-05) ; désactivé par défaut, autorisation d'envoi de données par un admin par espace.
 
@@ -143,4 +164,4 @@ _Dernière mise à jour : 2026-12-05 (lot 6)_
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Lot 7 (finitions UX, favoris/vues, échéances business dans Aujourd'hui, statut HTTP 404). En parallèle : fournir `ANTHROPIC_API_KEY` pour un essai réel de l'IA.
+Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE et choisir le stockage objet (adaptateur à écrire). Ensuite : essais réels Hostinger et Anthropic par l'utilisateur, favoris/vues enregistrées.

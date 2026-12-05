@@ -25,7 +25,7 @@ export function Alert({ tone = "info", children, className }: { tone?: keyof typ
   return (
     <div role={tone === "danger" ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-md border px-3 py-2 text-sm", cls, className)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-      <div className="text-fg">{children}</div>
+      <div className="text-fg [&_a]:underline">{children}</div>
     </div>
   );
 }

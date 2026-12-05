@@ -57,6 +57,18 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           - coalesce((SELECT sum(amount_ttc) FROM invoices c WHERE c.credited_invoice_id = i.id AND c.status = 'validee'), 0))::text AS open
       FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
       WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 30` : [];
+    // Échéances commerciales (14 jours, retards inclus) : remise d'offre, prochaine action, réponse fournisseur attendue
+    const bizDue = can(user.role, "business.view") ? await tx`
+      SELECT id, kind, title, due::text AS due, opp_id FROM (
+        SELECT o.id, 'deadline' AS kind, o.title, o.deadline AS due, o.id AS opp_id FROM opportunities o
+          WHERE o.archived_at IS NULL AND o.stage NOT IN ('gagne','perdu','abandonne') AND o.deadline <= current_date + 14
+        UNION ALL
+        SELECT o.id, 'next_action', coalesce(o.next_action, o.title), o.next_action_date, o.id FROM opportunities o
+          WHERE o.archived_at IS NULL AND o.stage NOT IN ('gagne','perdu','abandonne') AND o.next_action_date <= current_date + 14
+        UNION ALL
+        SELECT r.id, 'rfq', r.title, r.due_date, r.opportunity_id FROM rfqs r
+          WHERE r.status = 'envoyee' AND r.due_date <= current_date + 14
+      ) x ORDER BY due, title LIMIT 10` : [];
     const toApprove = can(user.role, "purchases.approve") ? await tx`SELECT po.id, po.reference, po.project_id, p.code, o.name AS supplier FROM purchase_orders po
       JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id WHERE po.status = 'demande' ORDER BY po.created_at LIMIT 10` : [];
     const bio = can(user.role, "biomedical.view");
@@ -69,7 +81,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
         (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
-    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
+    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -186,6 +198,21 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                       <span className="font-mono text-xs text-muted">{String(i.code)}</span> {String(i.number)} · {String(i.org)}</Link>
                       <span className="block text-xs text-danger">{fmt.number(Number(i.open), { style: "currency", currency: String(i.currency) })} · {t("finance.receivables.daysLate", { n: daysBetween(String(i.due_date), today) })}</span></li>
                   ))}
+                </ul>
+              )}
+            </Section>
+          )}
+          {can(user.role, "business.view") && (
+            <Section title={t("today.business")} count={data.bizDue.length}>
+              {data.bizDue.length === 0 ? <p className="text-sm text-muted">{t("today.businessEmpty")}</p> : (
+                <ul className="space-y-2 text-sm">
+                  {data.bizDue.map((b) => {
+                    const due = String(b.due), diff = daysBetween(today, due);
+                    return (
+                      <li key={`${b.kind}-${b.id}`}><Link href={`/business/opportunities/${b.opp_id}`} className="hover:underline">{String(b.title)}</Link>
+                        <span className={`block text-xs ${diff < 0 ? "text-danger" : "text-muted"}`}>{t(`today.businessKind.${b.kind}`)} · {d(due)} · {diff < 0 ? t("today.reason.msOverdue", { days: -diff }) : diff === 0 ? t("common.today") : t("common.inDays", { days: diff })}</span></li>
+                    );
+                  })}
                 </ul>
               )}
             </Section>

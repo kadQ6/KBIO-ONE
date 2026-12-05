@@ -9,7 +9,7 @@ import { estimateCostUsd, modelFor, supportsFallback, type ModelTier } from "./g
  * l'espace ET autorisation explicite d'envoi de données donnée par un administrateur, plafond mensuel non atteint.
  * Chaque appel (réussi, refusé, bloqué ou en erreur) est journalisé dans `ai_runs`.
  */
-export type AiBlock = "no_key" | "disabled" | "no_consent" | "budget";
+export type AiBlock = "no_key" | "disabled" | "no_consent" | "budget" | "rate";
 export type AiPurpose = "assistant" | "briefing" | "report_summary" | "extraction";
 export class AiError extends Error {
   constructor(public code: AiBlock | "refusal" | "provider" | "truncated" | "invalid", message?: string) { super(message ?? code); }
@@ -34,6 +34,13 @@ export async function aiStatus(tx: Tx): Promise<{ ok: true; settings: AiSettings
   if (!settings.enabled) return { ok: false, reason: "disabled", settings, used };
   if (used >= settings.monthly_token_limit) return { ok: false, reason: "budget", settings, used };
   return { ok: true, settings, used };
+}
+
+/** Limite de débit par utilisateur (appels sur 10 minutes, `AI_RATE_LIMIT`, défaut 20). */
+export async function aiRateOk(tx: Tx): Promise<boolean> {
+  const limit = Number(process.env.AI_RATE_LIMIT) > 0 ? Number(process.env.AI_RATE_LIMIT) : 20;
+  const [r] = await tx`SELECT count(*)::int AS n FROM ai_runs WHERE user_id = app.current_user_id() AND created_at > now() - interval '10 minutes'`;
+  return Number(r?.n ?? 0) < limit;
 }
 
 let client: Anthropic | null = null;
@@ -65,12 +72,13 @@ interface Usage { input_tokens: number; output_tokens: number; cache_read_input_
 /** Ouvre une exécution IA après vérification des garde-fous ; un blocage est journalisé puis levé en `AiError`. */
 export async function startAi(ctx: DbContext, purpose: AiPurpose, tier: ModelTier, projectId: string | null = null): Promise<AiRun> {
   const model = modelFor(tier);
-  const st = await withUser(ctx, (tx) => aiStatus(tx));
+  const [st, rateOk] = await withUser(ctx, async (tx) => [await aiStatus(tx), await aiRateOk(tx)] as const);
   const zero = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   if (!st.ok) {
     if (st.reason === "budget") await record(ctx, { purpose, projectId, model, status: "bloque", usage: zero, ms: 0, tools: 0, sources: [], error: "plafond mensuel atteint" });
     throw new AiError(st.reason);
   }
+  if (!rateOk) throw new AiError("rate");
   const usage = { ...zero };
   const t0 = Date.now();
   let tools = 0;

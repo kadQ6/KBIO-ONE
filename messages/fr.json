@@ -780,7 +780,14 @@
     "toValidate": "Interventions terminées à valider",
     "inbox": "K'Inbox",
     "inboxTodo": "{n} élément(s) à traiter",
-    "mailError": "Messagerie : dernière synchronisation en erreur"
+    "mailError": "Messagerie : dernière synchronisation en erreur",
+    "business": "Échéances commerciales",
+    "businessEmpty": "Aucune échéance commerciale dans les 14 prochains jours.",
+    "businessKind": {
+      "deadline": "Remise d'offre",
+      "next_action": "Prochaine action",
+      "rfq": "Réponse fournisseur attendue"
+    }
   },
   "search": {
     "title": "Recherche",
@@ -1497,7 +1504,8 @@
       "no_consent": "IA désactivée : un administrateur doit d'abord autoriser l'envoi de données à Anthropic.",
       "disabled": "IA désactivée pour cet espace.",
       "budget": "IA suspendue : plafond mensuel de jetons atteint.",
-      "configure": "Configurer l'IA"
+      "configure": "Configurer l'IA",
+      "rate": "Trop de demandes IA en peu de temps : réessayez dans quelques minutes."
     },
     "err": {
       "no_key": "Aucune clé API configurée.",
@@ -1509,7 +1517,8 @@
       "truncated": "Réponse incomplète (limite atteinte). Reformulez une question plus précise.",
       "invalid": "Demande invalide ou élément non modifiable.",
       "too_large": "Document trop volumineux pour l'extraction (15 Mo maximum).",
-      "consentRequired": "Cochez d'abord l'autorisation d'envoi de données."
+      "consentRequired": "Cochez d'abord l'autorisation d'envoi de données.",
+      "rate": "Trop de demandes IA en peu de temps : réessayez dans quelques minutes."
     },
     "assistant": {
       "title": "Assistant IA",

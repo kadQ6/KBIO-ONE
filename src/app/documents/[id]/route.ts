@@ -18,6 +18,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
       // Images affichées en ligne (vignettes) ; tout le reste en pièce jointe
       "Content-Disposition": `${inline ? "inline" : "attachment"}; filename="${name}"`,
       "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
       "Cache-Control": "private, no-store",
     },
   });

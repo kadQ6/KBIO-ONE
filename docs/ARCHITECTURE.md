@@ -59,6 +59,12 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 32. **IA — modèles** : simple (`claude-haiku-5-5`, effort low) pour les synthèses ; avancé (`claude-opus-5-5`, effort medium, repli serveur en cas de refus) pour l'assistant et l'extraction (sortie structurée Zod). Cache de prompt (règles système stables, date dans le message), `max_tokens` bornés, 6 tours d'outils max, question ≤ 2000 caractères, document ≤ 15 Mo.
 33. **Rapports projet** : instantané JSON calculé sans IA (`project_reports.content`), chaque élément = source (type, id, date) ; données manquantes listées ; synthèse IA facultative séparée et étiquetée ; validation ⇒ figé (trigger). `/go/[kind]/[id]` ouvre la source sous RLS.
 
+34. **Sécurité HTTP** (`next.config.ts`) : CSP stricte (`default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, pas d'`unsafe-eval` en production), HSTS en production, COOP, nosniff, Referrer-Policy, Permissions-Policy. Téléchargements de pièces : `attachment` + CSP `sandbox` + `no-store`. Pas de `loading.tsx` au niveau des pages protégées : `notFound()` renvoie un vrai 404.
+35. **Tâches planifiées** : `/api/cron/*` protégées par `cronAuthorized()` (`Bearer $CRON_SECRET`, ≥ 16 caractères, comparaison à temps constant ; refus si non configuré). `maintenance` purge uniquement les données techniques expirées (`retention()` : tentatives de connexion, sessions expirées, invitations, journaux de synchro) ; jamais l'audit, les pièces ni les données métier.
+36. **Limites** : verrouillage de connexion (lot 0), plafond mensuel IA par espace + limite de débit IA par utilisateur (`AI_RATE_LIMIT` appels / 10 min, défaut 20, erreur `rate` sans appel au fournisseur).
+37. **Sauvegarde / restauration** : `scripts/backup.sh` (pg_dump custom + archive des pièces + SHA-256), `scripts/restore.sh` (empreintes vérifiées, cible explicite et vide obligatoire). Restauration réelle vérifiée (comptages, politiques RLS, droits, triggers, connexion applicative).
+
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).
+- Accessibilité : `tests/e2e/lot7.spec.ts` (axe-core, WCAG 2.1 AA, aucune violation grave/critique sur les pages clés).
 - `tests/e2e` : Playwright (`npm run test:e2e`, base migrée + seed + build). En local hors Playwright standard : `PW_CHROMIUM_PATH=/chemin/chrome`.

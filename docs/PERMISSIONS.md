@@ -1,0 +1,43 @@
+# Matrice des droits
+
+Deux barrières : la matrice applicative (`src/lib/auth/permissions.ts`, masque menus et actions) et la RLS PostgreSQL
+(barrière finale : espace, entités juridiques autorisées, projets dont on est membre/responsable). Un rôle qui « voit » un
+module ne voit donc que les lignes de son périmètre.
+
+<!-- matrice:début (générée depuis CAPABILITIES ; test src/lib/auth/permissions-doc.test.ts) -->
+| Capacité | admin | direction | chef_projet | technicien | finance | lecture |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| `settings.manage` | ✔ | — | — | — | — | — |
+| `members.manage` | ✔ | — | — | — | — | — |
+| `entities.manage` | ✔ | ✔ | — | — | — | — |
+| `audit.view` | ✔ | ✔ | — | — | — | — |
+| `business.view` | ✔ | ✔ | ✔ | — | — | ✔ |
+| `business.edit` | ✔ | ✔ | ✔ | — | — | — |
+| `projects.view` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `projects.create` | ✔ | ✔ | ✔ | — | — | — |
+| `biomedical.view` | ✔ | ✔ | ✔ | ✔ | — | ✔ |
+| `biomedical.edit` | ✔ | ✔ | ✔ | ✔ | — | — |
+| `biomedical.validate` | ✔ | ✔ | ✔ | — | — | — |
+| `field.use` | ✔ | — | ✔ | ✔ | — | — |
+| `finance.view` | ✔ | ✔ | — | — | ✔ | — |
+| `finance.edit` | ✔ | — | — | — | ✔ | — |
+| `finance.project` | ✔ | ✔ | ✔ | — | ✔ | — |
+| `purchases.view` | ✔ | ✔ | ✔ | — | ✔ | ✔ |
+| `purchases.edit` | ✔ | ✔ | ✔ | — | ✔ | — |
+| `purchases.approve` | ✔ | ✔ | — | — | ✔ | — |
+| `resources.view` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| `resources.edit` | ✔ | ✔ | ✔ | — | — | — |
+| `inbox.use` | ✔ | ✔ | ✔ | — | ✔ | — |
+<!-- matrice:fin -->
+
+## Règles complémentaires (RLS et métier)
+
+- **Espace (tenant)** : aucune donnée d'un autre espace n'est lisible, même par un administrateur (testé : base et E2E).
+- **Entités juridiques** : un membre peut être restreint à certaines entités ; projets, finances et pièces suivent.
+- **Chef de projet** : finances, achats et validations biomédicales limités aux projets qu'il gère ou dont il est membre.
+- **Technicien** : interventions et terrain ; pas de finances (y compris via l'assistant IA, outil refusé).
+- **Lecture** : consultation seule ; aucune action d'écriture n'est proposée ni acceptée.
+- **Journal d'audit** : append-only (aucune modification ni suppression possible, même par le propriétaire applicatif).
+- **IA** : désactivée par défaut ; activation et autorisation d'envoi de données réservées à l'administrateur (`settings.manage`).
+  Les outils de l'assistant s'exécutent sous la RLS de l'utilisateur ; une action n'est jamais créée sans confirmation humaine.
+- **Messagerie** : chaque connexion IMAP/SMTP appartient à un utilisateur ; les mots de passe sont chiffrés et jamais relus par l'interface.

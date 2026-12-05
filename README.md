@@ -2,6 +2,7 @@
 
 Application de pilotage d'entreprise d'ingénierie biomédicale et hospitalière (France / Afrique).
 Spécification : `AGENTS.md`. État : `docs/STATUS.md`. Architecture : `docs/ARCHITECTURE.md`.
+Guide utilisateur : `docs/GUIDE.md`. Droits : `docs/PERMISSIONS.md`. Déploiement, sauvegarde, intégrations et blocages : `docs/DEPLOYMENT.md`.
 
 ## Prérequis
 - Node.js ≥ 22, PostgreSQL ≥ 15.
@@ -32,14 +33,16 @@ npm run dev          # http://localhost:3000
 | `npm run db:migrate` / `db:rollback` | Migrations (montée / annulation de la dernière) |
 | `npm run db:reset` | Recrée le schéma (refusé en production) |
 | `npm run db:seed` | Données fictives |
+| `scripts/backup.sh` / `scripts/restore.sh` | Sauvegarde (base + pièces + empreintes) / restauration vers une cible vide |
+| `npm run test:e2e` | Recettes Playwright (build + seed requis), dont accessibilité axe-core |
 | `scripts/mail-test-server.sh start` | IMAP local de test (Dovecot, 127.0.0.1:1143, comptes fictifs) pour les tests du connecteur messagerie ; ignorés s'il n'est pas lancé |
 
 ## Variables d'environnement
 Voir `.env.example`. Aucun secret dans le dépôt.
 
-## Déploiement (cible)
-Vercel (région UE) + PostgreSQL managé UE. Exécuter `npm run db:migrate` contre la base cible avant de déployer. Aucun déploiement production sans validation.
+## Déploiement
+Voir `docs/DEPLOYMENT.md` (Vercel UE + PostgreSQL managé UE ; variables, tâches planifiées `vercel.json`, sauvegarde/restauration, blocages). Aucun déploiement production sans validation.
 
-Messagerie : définir `CONNECTOR_SECRET_KEY` (sinon aucune connexion possible) et, pour la synchronisation planifiée, `CRON_SECRET` + une tâche planifiée appelant `GET /api/cron/mail` avec `Authorization: Bearer $CRON_SECRET` (ex. Vercel Cron, fréquence selon l'offre). Ne jamais définir `MAIL_ALLOW_INSECURE_LOCALHOST` en production.
+Messagerie : `CONNECTOR_SECRET_KEY` requis ; synchronisation planifiée via `/api/cron/mail` (`CRON_SECRET`). Ne jamais définir `MAIL_ALLOW_INSECURE_LOCALHOST` ni `ANTHROPIC_BASE_URL` en production.
 
-Assistant IA (Anthropic Claude) : définir `ANTHROPIC_API_KEY` côté serveur (jamais dans le dépôt), puis, en tant qu'administrateur, Paramètres → Assistant IA : autoriser l'envoi de données, activer, fixer le plafond mensuel. Sans ces deux étapes, aucun appel n'est effectué. Ne jamais définir `ANTHROPIC_BASE_URL` en production (réservé au faux serveur de test).
+Assistant IA (Anthropic Claude) : `ANTHROPIC_API_KEY` côté serveur, puis Paramètres → Assistant IA (autorisation d'envoi de données + activation). Sans ces deux étapes, aucun appel n'est effectué.

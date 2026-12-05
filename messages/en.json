@@ -780,7 +780,14 @@
     "toValidate": "Completed interventions to validate",
     "inbox": "K'Inbox",
     "inboxTodo": "{n} item(s) to process",
-    "mailError": "Mail: last sync failed"
+    "mailError": "Mail: last sync failed",
+    "business": "Business deadlines",
+    "businessEmpty": "No business deadline in the next 14 days.",
+    "businessKind": {
+      "deadline": "Bid deadline",
+      "next_action": "Next action",
+      "rfq": "Supplier reply due"
+    }
   },
   "search": {
     "title": "Search",
@@ -1497,7 +1504,8 @@
       "no_consent": "AI disabled: an administrator must first authorise sending data to Anthropic.",
       "disabled": "AI disabled for this workspace.",
       "budget": "AI suspended: monthly token limit reached.",
-      "configure": "Configure AI"
+      "configure": "Configure AI",
+      "rate": "Too many AI requests in a short time: try again in a few minutes."
     },
     "err": {
       "no_key": "No API key configured.",
@@ -1509,7 +1517,8 @@
       "truncated": "Incomplete answer (limit reached). Ask a more specific question.",
       "invalid": "Invalid request or item not editable.",
       "too_large": "Document too large for extraction (15 MB max).",
-      "consentRequired": "Tick the data-sending authorisation first."
+      "consentRequired": "Tick the data-sending authorisation first.",
+      "rate": "Too many AI requests in a short time: try again in a few minutes."
     },
     "assistant": {
       "title": "AI assistant",

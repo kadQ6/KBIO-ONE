@@ -39,7 +39,7 @@ async function guarded<T>(h: { run: AiRun | null }, fn: () => Promise<T>, source
   try { return await fn(); } catch (e) {
     const run = h.run;
     const code = e instanceof AiError ? e.code : "provider";
-    if (run && !(e instanceof AiError && ["no_key", "disabled", "no_consent", "budget"].includes(e.code)))
+    if (run && !(e instanceof AiError && ["no_key", "disabled", "no_consent", "budget", "rate"].includes(e.code)))
       await run.finish(code === "refusal" ? "refus" : "erreur", { error: providerError(e), sources: sources() }).catch(() => undefined);
     return { ok: false, code };
   }

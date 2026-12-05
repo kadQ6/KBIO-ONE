@@ -1,0 +1,112 @@
+import "dotenv/config";
+import AxeBuilder from "@axe-core/playwright";
+import postgres from "postgres";
+import { expect, test, type Page } from "@playwright/test";
+import { login } from "./helpers";
+
+const PROJECT = "DEMO-DJ-2026-001";
+
+async function demoIds() {
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  try {
+    const [p] = await sql`SELECT id FROM projects WHERE code = ${PROJECT}`;
+    const [d] = await sql`SELECT d.id FROM documents d JOIN projects p ON p.tenant_id = d.tenant_id WHERE p.id = ${p!.id} LIMIT 1`;
+    const [a] = await sql`SELECT id FROM activities WHERE project_id = ${p!.id} LIMIT 1`;
+    const [r] = await sql`SELECT id FROM project_reports WHERE project_id = ${p!.id} LIMIT 1`;
+    return { project: String(p!.id), document: d ? String(d.id) : null, activity: a ? String(a.id) : null, report: r ? String(r.id) : null };
+  } finally { await sql.end(); }
+}
+
+async function axe(page: Page, url: string) {
+  await page.goto(url);
+  await page.waitForLoadState("networkidle");
+  const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  return r.violations.filter((v) => v.impact === "serious" || v.impact === "critical")
+    .map((v) => `${url} — ${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
+}
+
+test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
+  test("en-têtes de sécurité, vrai statut 404, santé, cron protégé", async ({ page, request }) => {
+    const res = await request.get("/login");
+    const h = res.headers();
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(h["content-security-policy"]).toContain("object-src 'none'");
+    expect(h["x-frame-options"]).toBe("DENY");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["referrer-policy"]).toBeTruthy();
+    expect(h["cross-origin-opener-policy"]).toBe("same-origin");
+    expect((await request.get("/api/health")).status()).toBe(200);
+    expect((await request.get("/api/cron/maintenance")).status()).toBe(401);
+    expect((await request.get("/api/cron/mail", { headers: { authorization: "Bearer nimporte-quoi-de-long" } })).status()).toBe(401);
+
+    await login(page, "admin@exemple.test");
+    const nf = await page.goto("/projects/00000000-0000-4000-8000-000000000000");
+    expect(nf!.status()).toBe(404);
+    expect((await page.goto("/go/activity/00000000-0000-4000-8000-000000000000"))!.status()).toBe(404);
+  });
+
+  test("accessibilité : aucune violation grave ou critique (WCAG 2.1 AA) sur les pages clés", async ({ page }) => {
+    test.setTimeout(180_000);
+    const ids = await demoIds();
+    const found: string[] = [];
+    await page.context().clearCookies();
+    found.push(...(await axe(page, "/login")));
+    await login(page, "admin@exemple.test");
+    for (const url of ["/today", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
+      `/projects/${ids.project}?tab=documents`, "/business", "/finance", "/biomedical", "/inbox", "/resources", "/search?q=bloc", "/assistant",
+      "/field", "/settings", "/settings/members", "/settings/ai", "/settings/audit"]) {
+      found.push(...(await axe(page, url)));
+    }
+    expect(found).toEqual([]);
+  });
+
+  test("clavier : lien d'évitement et navigation au clavier jusqu'au contenu", async ({ page }) => {
+    await login(page, "cdp@exemple.test");
+    await page.keyboard.press("Tab");
+    const first = page.locator(":focus");
+    await expect(first).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("main")).toBeVisible();
+  });
+
+  test("aujourd'hui : échéance commerciale proche affichée", async ({ page }) => {
+    const id = Math.random().toString(36).slice(2, 7).toUpperCase();
+    const due = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    await login(page, "direction@exemple.test");
+    await page.goto("/business");
+    await page.getByRole("button", { name: "Nouvelle opportunité" }).click();
+    await page.fill("#f-opportunity-title", `[FICTIF] Échéance ${id}`);
+    await page.selectOption("#f-opportunity-legal_entity_id", { label: "DEMO-FR — [FICTIF] Démo Ingénierie France" });
+    await page.selectOption("#f-opportunity-client_org_id", { index: 1 });
+    await page.fill("#f-opportunity-currency", "EUR");
+    await page.fill("#f-opportunity-deadline", due);
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.goto("/today");
+    const sec = page.locator("section, div").filter({ has: page.getByRole("heading", { name: /Échéances commerciales/ }) }).last();
+    const li = sec.locator("li", { has: page.getByRole("link", { name: `[FICTIF] Échéance ${id}` }) });
+    await expect(li.getByText(/Remise d'offre · .* · dans 3 j/)).toBeVisible();
+    await li.getByRole("link").click();
+    await expect(page.getByRole("heading", { name: `[FICTIF] Échéance ${id}` })).toBeVisible();
+    // nettoyage : archivage pour ne pas encombrer les recettes suivantes
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    await sql`UPDATE opportunities SET archived_at = now() WHERE title = ${`[FICTIF] Échéance ${id}`}`.finally(() => sql.end());
+  });
+
+  test("isolation : un autre espace n'accède à rien de l'espace démo", async ({ page }) => {
+    const ids = await demoIds();
+    await login(page, "autre@exemple.test");
+    expect((await page.goto(`/projects/${ids.project}`))!.status()).toBe(404);
+    if (ids.activity) expect((await page.goto(`/go/activity/${ids.activity}`))!.status()).toBe(404);
+    if (ids.report) expect((await page.goto(`/projects/${ids.project}/reports/${ids.report}`))!.status()).toBe(404);
+    if (ids.document) expect((await page.request.get(`/documents/${ids.document}`)).status()).toBe(404);
+    await page.goto("/search?q=bloc%20op%C3%A9ratoire");
+    await expect(page.getByText(PROJECT)).toHaveCount(0);
+    await page.goto("/projects");
+    await expect(page.getByText(PROJECT)).toHaveCount(0);
+    const xlsx = await page.request.get("/finance/export?from=2000-01-01&to=2100-01-01");
+    if (xlsx.status() === 200) expect((await xlsx.body()).includes(Buffer.from(PROJECT))).toBe(false);
+    await page.goto("/assistant");
+    await expect(page.getByText(PROJECT)).toHaveCount(0);
+  });
+});

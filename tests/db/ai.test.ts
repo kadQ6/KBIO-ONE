@@ -185,6 +185,15 @@ describe("Assistant à outils typés", () => {
     expect(run!.status).toBe("bloque");
     await A(f.users.adminA, (tx) => tx`UPDATE ai_settings SET monthly_token_limit = 2000000 WHERE tenant_id = ${f.tenantA}`);
   });
+
+  it("limite de débit par utilisateur : au-delà, aucun appel au fournisseur", async () => {
+    process.env.AI_RATE_LIMIT = "1";
+    try {
+      const n = fake.requests.length;
+      expect(await ai.askAssistant({ ...ctx(cdp), role: "chef_projet" }, "w?")).toEqual({ ok: false, code: "rate" });
+      expect(fake.requests).toHaveLength(n);
+    } finally { delete process.env.AI_RATE_LIMIT; }
+  });
 });
 
 describe("Extraction documentaire", () => {
