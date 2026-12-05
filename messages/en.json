@@ -967,7 +967,49 @@
       "next_action": "Next action",
       "rfq": "Supplier reply due"
     },
-    "suspended": "Suspended authorizations"
+    "suspended": "Suspended authorizations",
+    "kpi": {
+      "priorities": "Actions within 7 days",
+      "prioritiesSub": "{late} overdue",
+      "decisions": "To decide",
+      "decisionsSub": "approvals and decisions",
+      "watch": "Projects to watch",
+      "watchSub": "out of {total} active project(s)",
+      "receivables": "Overdue receivables",
+      "receivablesNone": "no overdue receivable",
+      "business": "Commercial deadlines",
+      "businessSub": "within 14 days",
+      "milestones": "Milestones within 14 days",
+      "milestonesSub": "{late} overdue"
+    },
+    "briefing": "Today's briefing",
+    "briefingActions": "{late} overdue action(s) and {soon} due within 7 days.",
+    "briefingActionsNone": "No overdue action and nothing due within 7 days.",
+    "briefingNext": "Next deadline: {title} ({project}), {when}.",
+    "briefingNextNone": "No milestone in the next 14 days.",
+    "briefingBlocking": "Blocking points: {reservations} blocking reservation(s), {risks} critical risk(s), {decisions} pending decision(s).",
+    "briefingBlockingNone": "No blocking point or pending decision.",
+    "decisions": "Pending decisions",
+    "decisionsEmpty": "No pending approval or decision.",
+    "decisionKind": {
+      "po": "Purchase order to approve",
+      "gonogo": "Go / No-Go",
+      "intervention": "Intervention to validate",
+      "authorization": "Suspended authorization"
+    },
+    "portfolio": "Portfolio",
+    "portfolioEmpty": "No active project.",
+    "nextMilestone": "Next milestone",
+    "noMilestone": "No milestone planned",
+    "health": {
+      "critique": "Critical",
+      "vigilance": "Watch",
+      "ok": "On track"
+    },
+    "vigilance": "Points of attention",
+    "vigilanceEmpty": "No open blocking reservation or critical risk.",
+    "reservationTag": "Blocking reservation",
+    "due": "Deadlines"
   },
   "search": {
     "title": "Search",

@@ -163,6 +163,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Correctif transverse : après une erreur serveur, React 19 réinitialisait les formulaires (saisies perdues, **listes revenues silencieusement au premier choix** — risque d'enregistrer une autre valeur que celle choisie). Tous les formulaires à action conservent désormais leurs valeurs (`src/lib/form.ts`).
 - Tests : db +1 ; E2E logistique étendu (réservation refusée au-delà du stock, puis acceptée avec la même pièce, consommation imputée, disponible affiché). `npm test` 228/228, E2E 27/27, lint, typecheck, build OK.
 
+## Refonte de la rubrique Aujourd'hui — livré (2026-12-06, retour utilisateur)
+- 4 chiffres clés cliquables (ancre vers le détail) : actions à 7 jours (dont en retard), à arbitrer, projets en vigilance (sur actifs), créances échues avec montants **par devise sans addition** — remplacée par échéances commerciales ou jalons selon les droits.
+- Briefing du jour **déterministe** (3 lignes calculées depuis les mêmes données affichées : actions, prochaine échéance, points bloquants), sans IA ; le briefing IA reste accessible si l'assistant est activé.
+- Actions prioritaires inchangées (motifs + Fait / +1 j / +7 j / Modifier). Nouveau bloc **Décisions attendues** : commandes à approuver, Go/No-Go en attente (`stage = go_nogo`, sans décision), autorisations suspendues, interventions à valider. **Points de vigilance** = réserves bloquantes + risques critiques.
+- **Portefeuille** compact : tous les projets actifs/suspendus/en préparation, santé (critique / vigilance / conforme, `projectHealth`, motifs affichés), statut, prochain jalon et sa date ; aucun pourcentage d'avancement.
+- Tests : unit +2 (`projectHealth`, `totalsByCurrency`) → 107/107 ; E2E concernés 12/12 (lot1, lot4, lot6, lot7 dont accessibilité axe, favoris, mobile) ; lint, typecheck, build OK.
+
 ## Identité visuelle K'BIO ONE — livré (2026-12-06)
 - Composant `src/components/brand/brand-logo.tsx` : wordmark « K’BIO ONE » + slogan « EXECUTIVE PLATFORM », rendu en texte (net à toutes tailles) ; slogan réparti lettre par lettre sur la largeur exacte du wordmark. Couleurs du logo en variables CSS : `--brand-bg` #1A2B3E, `--brand-accent` #7DC7C2, `--brand-tagline` #B3C3D0.
 - Placé sur : barre latérale (logo complet ; icône seule si repliée, lien vers Aujourd'hui), page de connexion (bandeau bleu nuit), barre du haut sur mobile (icône).

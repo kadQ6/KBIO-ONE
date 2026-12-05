@@ -22,3 +22,18 @@ describe("priorisation Aujourd'hui", () => {
     expect(prioritize(items, T, 10)).toHaveLength(10);
   });
 });
+
+import { projectHealth, totalsByCurrency } from "./today";
+describe("portefeuille et finances Aujourd'hui", () => {
+  it("santé : réserve bloquante ou suspension = critique ; retard ou risque = vigilance", () => {
+    expect(projectHealth({ status: "actif", blocking: 1, late_ms: 0, crit_risks: 0 })).toBe("critique");
+    expect(projectHealth({ status: "suspendu", blocking: 0, late_ms: 0, crit_risks: 0 })).toBe("critique");
+    expect(projectHealth({ status: "actif", blocking: 0, late_ms: 2, crit_risks: 0 })).toBe("vigilance");
+    expect(projectHealth({ status: "actif", blocking: 0, late_ms: 0, crit_risks: 1 })).toBe("vigilance");
+    expect(projectHealth({ status: "preparation", blocking: 0, late_ms: 0, crit_risks: 0 })).toBe("ok");
+  });
+  it("totaux par devise sans mélange", () => {
+    expect(totalsByCurrency([{ currency: "EUR", amount: 100 }, { currency: "DJF", amount: 50000 }, { currency: "EUR", amount: 50.5 }]))
+      .toEqual([{ currency: "DJF", amount: 50000 }, { currency: "EUR", amount: 150.5 }]);
+  });
+});

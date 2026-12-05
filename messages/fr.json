@@ -967,7 +967,49 @@
       "next_action": "Prochaine action",
       "rfq": "Réponse fournisseur attendue"
     },
-    "suspended": "Autorisations suspendues"
+    "suspended": "Autorisations suspendues",
+    "kpi": {
+      "priorities": "Actions à 7 jours",
+      "prioritiesSub": "dont {late} en retard",
+      "decisions": "À arbitrer",
+      "decisionsSub": "validations et décisions",
+      "watch": "Projets en vigilance",
+      "watchSub": "sur {total} projet(s) actif(s)",
+      "receivables": "Créances échues",
+      "receivablesNone": "aucune créance échue",
+      "business": "Échéances commerciales",
+      "businessSub": "sous 14 jours",
+      "milestones": "Jalons sous 14 jours",
+      "milestonesSub": "dont {late} dépassé(s)"
+    },
+    "briefing": "Briefing du jour",
+    "briefingActions": "{late} action(s) en retard et {soon} à échéance sous 7 jours.",
+    "briefingActionsNone": "Aucune action en retard ni à échéance sous 7 jours.",
+    "briefingNext": "Prochaine échéance : {title} ({project}), {when}.",
+    "briefingNextNone": "Aucun jalon dans les 14 prochains jours.",
+    "briefingBlocking": "Points bloquants : {reservations} réserve(s) bloquante(s), {risks} risque(s) critique(s), {decisions} décision(s) en attente.",
+    "briefingBlockingNone": "Aucun point bloquant ni décision en attente.",
+    "decisions": "Décisions attendues",
+    "decisionsEmpty": "Aucune validation ni décision en attente.",
+    "decisionKind": {
+      "po": "Commande à approuver",
+      "gonogo": "Go / No-Go",
+      "intervention": "Intervention à valider",
+      "authorization": "Autorisation suspendue"
+    },
+    "portfolio": "Portefeuille",
+    "portfolioEmpty": "Aucun projet actif.",
+    "nextMilestone": "Prochain jalon",
+    "noMilestone": "Aucun jalon planifié",
+    "health": {
+      "critique": "Critique",
+      "vigilance": "Vigilance",
+      "ok": "Conforme"
+    },
+    "vigilance": "Points de vigilance",
+    "vigilanceEmpty": "Aucune réserve bloquante ni risque critique ouvert.",
+    "reservationTag": "Réserve bloquante",
+    "due": "Échéances"
   },
   "search": {
     "title": "Recherche",

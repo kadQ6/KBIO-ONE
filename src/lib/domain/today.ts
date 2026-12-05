@@ -33,3 +33,18 @@ export function prioritize<T extends PrioritizableAction>(items: T[], todayIso: 
     .sort((x, y) => y.score - x.score || (x.due_date ?? "9999").localeCompare(y.due_date ?? "9999"))
     .slice(0, limit);
 }
+
+/** Santé d'un projet pour le portefeuille : critique (rouge), vigilance (orange), conforme (vert). Motifs vérifiables. */
+export type Health = "critique" | "vigilance" | "ok";
+export function projectHealth(p: { status: string; blocking: number; late_ms: number; crit_risks: number }): Health {
+  if (p.status === "suspendu" || p.blocking > 0) return "critique";
+  if (p.late_ms > 0 || p.crit_risks > 0) return "vigilance";
+  return "ok";
+}
+
+/** Totaux par devise, sans jamais additionner deux devises différentes. Tri : montant décroissant. */
+export function totalsByCurrency(rows: { currency: string; amount: number }[]): { currency: string; amount: number }[] {
+  const m = new Map<string, number>();
+  for (const r of rows) if (Number.isFinite(r.amount)) m.set(r.currency, (m.get(r.currency) ?? 0) + r.amount);
+  return [...m].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => b.amount - a.amount);
+}
