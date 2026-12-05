@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useActionState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,10 @@ export function RecordForm({ kind, initial, context, options = {}, onDone, onCan
   };
 
   return (
-    <form action={action} className="space-y-4" noValidate={false}>
+    // Soumission manuelle : évite la réinitialisation automatique du formulaire par React après l'action
+    // (sinon, en cas d'erreur, les saisies seraient perdues et les listes reviendraient silencieusement au premier choix)
+    <form className="space-y-4" noValidate={false}
+      onSubmit={submitKeepingValues(action)}>
       {initial?.id != null && <input type="hidden" name="id" value={String(initial.id)} />}
       {initial?.version != null && <input type="hidden" name="version" value={String(initial.version)} />}
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}

@@ -395,6 +395,8 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
                   {r.bin ? <span className="block text-xs text-muted">{t("gmao.stock.bin", { bin: String(r.bin) })}</span> : null}</> },
                 { key: "l", header: t("gmao.stock.level"), className: "text-right whitespace-nowrap", render: (r) => <span className="inline-flex items-center gap-1">
                   {fmt.number(Number(r.level))} {String(r.unit ?? "")}{r.min_qty !== null && Number(r.min_qty) > 0 && Number(r.level) <= Number(r.min_qty) ? <Badge tone="warn">{t("bio.stock.belowMin")}</Badge> : null}</span> },
+                { key: "r", header: t("gmao.stock.reserved"), className: "text-right whitespace-nowrap", render: (r) => Number(r.reserved) > 0
+                  ? <>{fmt.number(Number(r.reserved))}<span className="block text-xs text-muted">{t("gmao.stock.available", { n: fmt.number(Number(r.level) - Number(r.reserved)) })}</span></> : "—" },
                 { key: "m", header: t("gmao.stock.min"), hideOnMobile: true, className: "text-right", render: (r) => r.level_id && canEdit
                   ? <EditRecordTrigger kind="stockLevel" title={String(r.reference)} initial={{ id: r.level_id, version: r.level_version, project_id: id, part_id: r.id, min_qty: String(r.min_qty), bin: r.bin }} context={ctx} options={data.options}>{fmt.number(Number(r.min_qty))}</EditRecordTrigger>
                   : r.min_qty !== null ? fmt.number(Number(r.min_qty)) : "—" },

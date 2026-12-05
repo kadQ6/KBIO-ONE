@@ -281,13 +281,24 @@ test.describe("GMAO — logistique (stock par base, accessoires, atelier)", () =
     // Intervention liée : pièce prélevée dans le magasin de la base
     await job.getByRole("button", { name: "Créer l'intervention" }).click();
     await page.waitForURL(/\/biomedical\/interventions\//);
+    // Réservation : 4 refusées (3 en stock), 2 réservées ; la consommation solde la réservation
+    await page.getByRole("button", { name: "Réserver des pièces" }).click();
+    await page.selectOption("dialog[open] #f-partReservation-part_id", opt!);
+    await page.fill("dialog[open] #f-partReservation-quantity", "4");
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]").getByText(/Stock disponible insuffisant/)).toBeVisible();
+    await page.fill("dialog[open] #f-partReservation-quantity", "2");
+    await submit();
+    await expect(page.getByText(/0 \/ 2 +consommé/)).toBeVisible();
     await page.getByRole("button", { name: "Consommer une pièce" }).click();
     await page.selectOption("dialog[open] #f-stockMovement-part_id", opt!);
     await page.fill("dialog[open] #f-stockMovement-quantity", "1");
     await submit();
     await expect(page.getByText(new RegExp(`Batterie ${id} × 1`))).toBeVisible();
+    await expect(page.getByText(/1 \/ 2 +consommé/)).toBeVisible();
     await page.goto(`${base}?tab=stock&q=${ref}`);
     await expect(page.getByRole("row").filter({ hasText: ref }).getByText("40 DJF")).toBeVisible();
+    await expect(page.getByRole("row").filter({ hasText: ref }).getByText("dispo. 1")).toBeVisible();
 
     // Sortie : réparation à décrire, puis équipement de nouveau en service
     await page.goto(`${base}?tab=atelier`);

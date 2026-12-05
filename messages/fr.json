@@ -421,7 +421,8 @@
     "destination": "Destination",
     "purpose": "Objet de la mission",
     "transport": "Transport (vols, véhicule…)",
-    "lodging": "Hébergement"
+    "lodging": "Hébergement",
+    "needed_on": "Besoin le"
   },
   "enums": {
     "orgKind": {
@@ -841,6 +842,11 @@
       "confirmee": "Confirmée",
       "terminee": "Terminée",
       "annulee": "Annulée"
+    },
+    "partReservationStatus": {
+      "active": "Réservée",
+      "soldee": "Consommée",
+      "liberee": "Libérée"
     }
   },
   "resources": {
@@ -1990,7 +1996,11 @@
       "workshopDiagnosis": "Diagnostic requis pour cette étape.",
       "workshopDates": "La sortie ne peut précéder l'entrée.",
       "workshopOpen": "Cet équipement a déjà un passage en atelier en cours.",
-      "badDocument": "Fichier non accepté (PDF, Word, Excel, CSV, texte ou image)."
+      "badDocument": "Fichier non accepté (PDF, Word, Excel, CSV, texte ou image).",
+      "reservationStock": "Stock disponible insuffisant dans le magasin de la base (stock − réservations en cours).",
+      "stockReserved": "Ces pièces sont réservées pour une autre intervention : libérer la réservation ou approvisionner le magasin.",
+      "reservationLocked": "Intervention validée ou annulée : réservation impossible.",
+      "reservationClosed": "Réservation consommée ou libérée : non modifiable."
     },
     "equipment": {
       "base": "Base GMAO",
@@ -2110,7 +2120,9 @@
       "totalValue": "Valeur du stock de la base",
       "moves": "Mouvements du magasin de la base",
       "fromX": "depuis {store}",
-      "toX": "vers {store}"
+      "toX": "vers {store}",
+      "reserved": "Réservé",
+      "available": "dispo. {n}"
     },
     "accessories": {
       "title": "Accessoires",
@@ -2136,6 +2148,14 @@
       "upload": "Téléverser",
       "cancel": "Annuler",
       "needMaker": "Renseignez le fabricant et le modèle pour rattacher la documentation."
+    },
+    "resv": {
+      "title": "Pièces réservées",
+      "new": "Réserver des pièces",
+      "hint": "Réservées dans le magasin de la base : retirées du disponible pour les autres interventions ; la consommation solde la réservation ; reliquat libéré à la validation ou à l'annulation.",
+      "qty": "{consumed} / {quantity} {unit} consommé(s)",
+      "release": "Libérer",
+      "confirmRelease": "Libérer le reliquat de cette réservation ?"
     }
   },
   "hr": {

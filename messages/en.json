@@ -421,7 +421,8 @@
     "destination": "Destination",
     "purpose": "Mission purpose",
     "transport": "Transport (flights, vehicle…)",
-    "lodging": "Accommodation"
+    "lodging": "Accommodation",
+    "needed_on": "Needed on"
   },
   "enums": {
     "orgKind": {
@@ -841,6 +842,11 @@
       "confirmee": "Confirmed",
       "terminee": "Completed",
       "annulee": "Cancelled"
+    },
+    "partReservationStatus": {
+      "active": "Reserved",
+      "soldee": "Consumed",
+      "liberee": "Released"
     }
   },
   "resources": {
@@ -1990,7 +1996,11 @@
       "workshopDiagnosis": "Diagnosis required for this step.",
       "workshopDates": "Release cannot precede intake.",
       "workshopOpen": "This equipment already has an open workshop job.",
-      "badDocument": "File not accepted (PDF, Word, Excel, CSV, text or image)."
+      "badDocument": "File not accepted (PDF, Word, Excel, CSV, text or image).",
+      "reservationStock": "Not enough available stock in the base store (stock − active reservations).",
+      "stockReserved": "These parts are reserved for another intervention: release the reservation or restock.",
+      "reservationLocked": "Intervention validated or cancelled: cannot reserve.",
+      "reservationClosed": "Reservation consumed or released: read-only."
     },
     "equipment": {
       "base": "CMMS base",
@@ -2110,7 +2120,9 @@
       "totalValue": "Base stock value",
       "moves": "Base store movements",
       "fromX": "from {store}",
-      "toX": "to {store}"
+      "toX": "to {store}",
+      "reserved": "Reserved",
+      "available": "avail. {n}"
     },
     "accessories": {
       "title": "Accessories",
@@ -2136,6 +2148,14 @@
       "upload": "Upload",
       "cancel": "Cancel",
       "needMaker": "Set manufacturer and model to attach documentation."
+    },
+    "resv": {
+      "title": "Reserved parts",
+      "new": "Reserve parts",
+      "hint": "Reserved in the base store: removed from what other interventions can use; consumption settles the reservation; remainder released on validation or cancellation.",
+      "qty": "{consumed} / {quantity} {unit} consumed",
+      "release": "Release",
+      "confirmRelease": "Release the remainder of this reservation?"
     }
   },
   "hr": {

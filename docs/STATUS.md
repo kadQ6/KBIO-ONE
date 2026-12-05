@@ -157,6 +157,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Écrans : alerte sur l'intervention (date, réserve en cause), badge « Suspendue », message équipement mis à jour, section **Autorisations suspendues** dans Aujourd'hui (rôles biomédicaux), PV : statut affiché.
 - Tests : db +1 ; E2E lot 4 étendu (réserve rouverte ⇒ suspension ⇒ Aujourd'hui). `npm test` 227/227, E2E 27/27, lint, typecheck, build OK.
 
+## Réservation de pièces — livré (2026-12-05)
+- Migration `0018_part_reservations` (+ down testé) : `part_reservations` (intervention, pièce, quantité, consommé, besoin le, statut réservée → consommée / libérée) dans le magasin de la base de l'intervention. **Disponible = niveau − réservations actives** : une réservation ne peut dépasser le disponible ; une sortie (autre intervention, transfert, ajustement) ne peut entamer les réservations des autres. La consommation par l'intervention solde sa réservation ; validation ou annulation de l'intervention ⇒ reliquat libéré ; libération manuelle possible ; réservation close figée.
+- Écrans : fiche intervention — section **Pièces réservées** (consommé / réservé, statut, Libérer) ; onglet Stock de la base — colonnes **Réservé** et disponible.
+- Correctif transverse : après une erreur serveur, React 19 réinitialisait les formulaires (saisies perdues, **listes revenues silencieusement au premier choix** — risque d'enregistrer une autre valeur que celle choisie). Tous les formulaires à action conservent désormais leurs valeurs (`src/lib/form.ts`).
+- Tests : db +1 ; E2E logistique étendu (réservation refusée au-delà du stock, puis acceptée avec la même pièce, consommation imputée, disponible affiché). `npm test` 228/228, E2E 27/27, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
@@ -199,7 +205,7 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 
 ## Restes connus lot 4 (non bloquants)
 - OCR de plaque signalétique : lot 6. Import : doublons ignorés (pas de mise à jour d'équipements existants).
-- Réservation de pièces non implémentée (consommation directe uniquement).
+- ~~Réservation de pièces non implémentée~~ : fait (0018).
 - ~~Une autorisation accordée n'est pas révoquée automatiquement~~ : fait (suspension automatique, 0017).
 - Scan QR caméra selon navigateur (BarcodeDetector) ; saisie du code en repli. Photos WebP non intégrées au PV (JPEG/PNG oui).
 

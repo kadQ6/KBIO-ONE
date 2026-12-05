@@ -5,7 +5,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import {
   AddEquipmentByCode, AddSignature, AuthorizePanel, BioDelete, GenerateReport, InterventionStatusButtons, PhotoUpload,
 } from "@/components/biomedical/bio-client";
-import { ChecklistItemForm, GmaoDelete, StartChecklist } from "@/components/gmao/gmao-client";
+import { ChecklistItemForm, GmaoDelete, ReleaseReservation, StartChecklist } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -229,6 +229,24 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
           )}
         </section>
       )}
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("gmao.resv.title")}</h2>
+          {canEdit && <CreateRecordButton kind="partReservation" title={t("gmao.resv.new")} label={t("gmao.resv.new")} size="sm" variant="outline"
+            context={ictx} options={data.options} defaults={{ needed_on: isoDay(itv.started_on) }} />}
+        </div>
+        <p className="mb-2 text-xs text-muted">{t("gmao.resv.hint")}</p>
+        {data.partReservations.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <ul className="space-y-1 text-sm">{data.partReservations.map((r) => (
+            <li key={String(r.id)} className="flex flex-wrap items-center gap-2">
+              <span><span className="font-mono text-xs text-muted">{String(r.reference)}</span> {String(r.designation)}</span>
+              <span>{t("gmao.resv.qty", { consumed: fmt.number(Number(r.consumed)), quantity: fmt.number(Number(r.quantity)), unit: String(r.unit ?? "") })}</span>
+              <StatusBadge kind="partReservationStatus" value={String(r.status)} />
+              {canEdit && r.status === "active" && <ReleaseReservation id={String(r.id)} />}
+            </li>))}</ul>
+        )}
+      </section>
 
       <section className="mb-6">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">

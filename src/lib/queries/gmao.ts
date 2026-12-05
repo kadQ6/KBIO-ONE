@@ -198,13 +198,15 @@ export async function loadStock(tx: Tx, projectId: string, q: string | null) {
   const [parts, moves] = await Promise.all([
     tx`WITH base AS (SELECT part_id, sum(quantity) AS lvl FROM stock_movements WHERE project_id = ${projectId} GROUP BY part_id),
           central AS (SELECT part_id, sum(quantity) AS lvl FROM stock_movements WHERE project_id IS NULL GROUP BY part_id),
+          resv AS (SELECT part_id, sum(quantity - consumed) AS q FROM part_reservations WHERE project_id = ${projectId} AND status = 'active' GROUP BY part_id),
           pmp AS (SELECT part_id, sum(quantity * unit_cost) / sum(quantity) AS c FROM stock_movements
                   WHERE project_id = ${projectId} AND kind = 'entree' AND unit_cost IS NOT NULL GROUP BY part_id)
        SELECT p.id, p.reference, p.designation, p.unit, coalesce(b.lvl, 0)::float AS level, coalesce(c.lvl, 0)::float AS central,
-         sl.id AS level_id, sl.min_qty::float AS min_qty, sl.bin, sl.version AS level_version, pmp.c::float AS pmp
-       FROM parts p LEFT JOIN base b ON b.part_id = p.id LEFT JOIN central c ON c.part_id = p.id LEFT JOIN pmp ON pmp.part_id = p.id
+         sl.id AS level_id, sl.min_qty::float AS min_qty, sl.bin, sl.version AS level_version, pmp.c::float AS pmp,
+         coalesce(rv.q, 0)::float AS reserved
+       FROM parts p LEFT JOIN base b ON b.part_id = p.id LEFT JOIN central c ON c.part_id = p.id LEFT JOIN pmp ON pmp.part_id = p.id LEFT JOIN resv rv ON rv.part_id = p.id
        LEFT JOIN stock_levels sl ON sl.part_id = p.id AND sl.project_id = ${projectId}
-       WHERE p.archived_at IS NULL AND (b.part_id IS NOT NULL OR sl.id IS NOT NULL)
+       WHERE p.archived_at IS NULL AND (b.part_id IS NOT NULL OR sl.id IS NOT NULL OR rv.part_id IS NOT NULL)
          AND (${q}::text IS NULL OR p.reference ILIKE '%' || ${q} || '%' OR p.designation ILIKE '%' || ${q} || '%')
        ORDER BY p.reference LIMIT 1000`,
     tx`SELECT sm.id, sm.kind, sm.quantity::float AS quantity, sm.moved_on, sm.unit_cost, sm.notes, p.reference, p.designation, p.unit,

@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -25,7 +26,7 @@ function EntityForm({ row, onDone }: { row: EntityRow | null; onDone: () => void
     </Field>
   );
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       {row && <><input type="hidden" name="id" value={row.id} /><input type="hidden" name="version" value={row.version} /></>}
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
       <div className="grid grid-cols-2 gap-3">

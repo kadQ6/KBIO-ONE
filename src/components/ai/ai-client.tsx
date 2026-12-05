@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
@@ -61,7 +62,7 @@ export function AiSettingsForm({ initial }: { initial: { data_consent: boolean; 
   const router = useRouter();
   const [state, action, pending] = useActionState(async (p: ActionState, f: FormData) => { const r = await saveAiSettingsAction(p, f); if (r?.ok) router.refresh(); return r; }, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="data_consent" defaultChecked={initial.data_consent} className="mt-1" />
         <span><span className="font-medium">{t("ai.settings.consent")}</span><span className="block text-xs text-muted">{t("ai.settings.consentHint")}</span></span>
@@ -153,7 +154,7 @@ export function GenerateReportForm({ projectId, start, end }: { projectId: strin
     return r;
   }, undefined);
   return (
-    <form action={action} className="flex flex-wrap items-end gap-3">
+    <form onSubmit={submitKeepingValues(action)} className="flex flex-wrap items-end gap-3">
       <input type="hidden" name="project_id" value={projectId} />
       <label className={lbl}><span>{t("reports.start")}</span><Input type="date" name="period_start" defaultValue={start} required /></label>
       <label className={lbl}><span>{t("reports.end")}</span><Input type="date" name="period_end" defaultValue={end} required /></label>

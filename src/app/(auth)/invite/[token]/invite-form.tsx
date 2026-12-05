@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useActionState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,7 @@ export function InviteForm({ token, userExists }: { token: string; userExists: b
   const t = useTranslations();
   const [state, action, pending] = useActionState(acceptInvitationAction, undefined);
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       <input type="hidden" name="token" value={token} />
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
       {userExists ? (

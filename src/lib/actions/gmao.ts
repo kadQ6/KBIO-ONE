@@ -75,6 +75,19 @@ const DELETABLE = {
 } as const;
 export type GmaoDeletable = keyof typeof DELETABLE;
 
+/** Libère le reliquat d'une réservation de pièces (stock rendu disponible). */
+export async function releasePartReservationAction(id: string): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE part_reservations SET status = 'liberee' WHERE id = ${uuid.parse(id)} AND status = 'active'`);
+    if (res.count === 0) return { error: "errors.forbidden" };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
 /** Suppression d'une ligne GMAO (périmètre contrôlé par RLS ; éléments d'intervention verrouillés après validation). */
 export async function deleteGmaoRowAction(kind: GmaoDeletable, id: string): Promise<ActionState> {
   try {

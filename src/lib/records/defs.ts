@@ -644,6 +644,18 @@ export const RECORD_DEFS = {
     ],
     revalidate: ["layout:/biomedical"],
   },
+  partReservation: {
+    table: "part_reservations",
+    capability: "biomedical.edit",
+    schema: z.object({ intervention_id: reqId, part_id: reqId, quantity: dec(0.001), needed_on: date, note: txt(500) }),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true, required: true },
+      { name: "part_id", type: "select", source: "parts", required: true, full: true },
+      { name: "quantity", type: "text", required: true }, { name: "needed_on", type: "date" },
+      { name: "note", type: "text", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
   intervention: {
     table: "interventions",
     capability: "biomedical.edit",

@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useActionState, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { UserPlus } from "lucide-react";
@@ -26,7 +27,7 @@ function InviteForm() {
     );
   }
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
       <Field label={t("settings.member.email")} htmlFor="inv-email" error={state?.fieldErrors?.email}>
         <Input id="inv-email" name="email" type="email" required />

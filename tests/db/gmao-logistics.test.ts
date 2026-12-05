@@ -82,4 +82,40 @@ describe("GMAO — logistique par base", () => {
     await A(f.users.adminA, (tx) => tx`INSERT INTO equipment (id, tenant_id, designation, project_id) VALUES (${other}, ${f.tenantA}, 'Autre [FICTIF]', ${p2})`);
     await expect(A(f.users.adminA, (tx) => tx`INSERT INTO workshop_jobs (tenant_id, project_id, equipment_id) VALUES (${f.tenantA}, ${p1}, ${other})`)).rejects.toThrow(/base GMAO/);
   });
+
+  it("réservations : disponible = stock − réservé ; sorties des autres bloquées ; consommation imputée ; libération à la validation", async () => {
+    const pr = randomUUID();
+    await A(f.users.adminA, (tx) => tx`INSERT INTO parts (id, tenant_id, reference, designation) VALUES (${pr}, ${f.tenantA}, ${"R-" + randomUUID().slice(0, 8)}, 'Capteur SpO2 [FICTIF]')`);
+    await A(f.users.techA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, project_id) VALUES (${f.tenantA}, ${pr}, 'entree', 5, ${p1})`);
+    const [i1, i2] = [randomUUID(), randomUUID()];
+    await A(f.users.adminA, (tx) => tx`INSERT INTO interventions (id, tenant_id, project_id, types, title, started_on) VALUES
+      (${i1}, ${f.tenantA}, ${p1}, ${["preventive"]}, 'Préventif', current_date + 7), (${i2}, ${f.tenantA}, ${p1}, ${["corrective"]}, 'Panne', current_date)`);
+    const resv = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO part_reservations (id, tenant_id, intervention_id, part_id, quantity) VALUES (${resv}, ${f.tenantA}, ${i1}, ${pr}, 4)`);
+    const [r0] = await asSystem((tx) => tx`SELECT project_id, status FROM part_reservations WHERE id = ${resv}`);
+    expect([r0!.project_id, r0!.status]).toEqual([p1, "active"]);
+    // Disponible = 1 : une autre réservation de 2 est refusée, une sortie d'une autre intervention de 2 aussi
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO part_reservations (tenant_id, intervention_id, part_id, quantity) VALUES (${f.tenantA}, ${i2}, ${pr}, 2)`)).rejects.toThrow(/disponible insuffisant/);
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, intervention_id) VALUES (${f.tenantA}, ${pr}, 'sortie', -2, ${i2})`)).rejects.toThrow(/réservé pour une autre/);
+    await A(f.users.techA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, intervention_id) VALUES (${f.tenantA}, ${pr}, 'sortie', -1, ${i2})`);
+    // L'intervention réservataire consomme : imputé sur sa réservation
+    await A(f.users.techA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, intervention_id) VALUES (${f.tenantA}, ${pr}, 'sortie', -3, ${i1})`);
+    const [r1] = await asSystem((tx) => tx`SELECT consumed::float AS c, status FROM part_reservations WHERE id = ${resv}`);
+    expect([r1!.c, r1!.status]).toEqual([3, "active"]);
+    // Validation : reliquat libéré, réservation figée
+    await A(f.users.adminA, (tx) => tx`UPDATE interventions SET status = 'terminee', result = 'conforme' WHERE id = ${i1}`);
+    await A(f.users.adminA, (tx) => tx`UPDATE interventions SET status = 'validee' WHERE id = ${i1}`);
+    const [r2] = await asSystem((tx) => tx`SELECT status FROM part_reservations WHERE id = ${resv}`);
+    expect(r2!.status).toBe("liberee");
+    await expect(A(f.users.techA, (tx) => tx`UPDATE part_reservations SET quantity = 2 WHERE id = ${resv}`)).rejects.toThrow(/close/);
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO part_reservations (tenant_id, intervention_id, part_id, quantity) VALUES (${f.tenantA}, ${i1}, ${pr}, 1)`)).rejects.toThrow(/validée ou annulée/);
+    // Libération manuelle d'une réservation active ; hors périmètre : refusé
+    const r3 = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO part_reservations (id, tenant_id, intervention_id, part_id, quantity) VALUES (${r3}, ${f.tenantA}, ${i2}, ${pr}, 1)`);
+    await A(f.users.techA, (tx) => tx`UPDATE part_reservations SET status = 'liberee' WHERE id = ${r3}`);
+    const i3 = randomUUID();
+    await A(f.users.adminA, (tx) => tx`INSERT INTO interventions (id, tenant_id, project_id, types, title, started_on) VALUES (${i3}, ${f.tenantA}, ${p2}, ${["corrective"]}, 'Autre base', current_date)`);
+    await A(f.users.adminA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity, project_id) VALUES (${f.tenantA}, ${pr}, 'entree', 2, ${p2})`);
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO part_reservations (tenant_id, intervention_id, part_id, quantity) VALUES (${f.tenantA}, ${i3}, ${pr}, 1)`)).rejects.toThrow(/row-level security/);
+  });
 });

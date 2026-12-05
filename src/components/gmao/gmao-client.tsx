@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import type { Option } from "@/components/records/record-form";
 import {
-  deleteGmaoRowAction, interventionFromWorkOrderAction, interventionFromWorkshopAction, setWorkshopStatusAction, transferStockAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
+  deleteGmaoRowAction, releasePartReservationAction, interventionFromWorkOrderAction, interventionFromWorkshopAction, setWorkshopStatusAction, transferStockAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
   type GmaoDeletable, uploadModelDocumentAction,
 } from "@/lib/actions/gmao";
 import type { ActionState } from "@/lib/actions/result";
@@ -254,5 +254,17 @@ export function ModelDocUpload({ manufacturer, model }: { manufacturer: string; 
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button>
       <Err state={state} />
     </form>
+  );
+}
+
+/** Libération du reliquat d'une réservation de pièces. */
+export function ReleaseReservation({ id }: { id: string }) {
+  const t = useTranslations("gmao.resv");
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm(t("confirmRelease"))) run(() => releasePartReservationAction(id)); }}>{t("release")}</Button>
+      <Err state={state} />
+    </span>
   );
 }

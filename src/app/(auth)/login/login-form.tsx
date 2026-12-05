@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useActionState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,7 @@ export function LoginForm() {
   // Page terrain mise en cache hors ligne : jamais conservée d'une session à l'autre
   useEffect(() => { if ("caches" in window) void caches.delete("kbio-field-v1"); }, []);
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
       <Field label={t("auth.email")} htmlFor="email">
         <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />

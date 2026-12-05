@@ -1,4 +1,5 @@
 "use client";
+import { submitKeepingValues } from "@/lib/form";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
@@ -87,7 +88,7 @@ export function MailConnectionForm({ initial, hasSecret }: { initial: Record<str
       {fe[name] && <span className="text-xs text-danger">{t("errors.validation")}</span>}</label>
   );
   return (
-    <form action={action} className="space-y-4">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {field("from_address", "email", { required: true, autoComplete: "email" })}
         {field("username", "text", { required: true, autoComplete: "username" })}
@@ -142,7 +143,7 @@ export function AttachForm({ itemId, options, defaults, reassign }: {
         <option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></label>
   );
   return (
-    <form action={action} className="space-y-3">
+    <form onSubmit={submitKeepingValues(action)} className="space-y-3">
       {sel("project_id", options.projects, defaults.project_id, true)}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {sel("organization_id", options.organizations, defaults.organization_id)}
@@ -186,7 +187,7 @@ export function DraftButton({ label, init, projects, variant = "outline" }: { la
     <>
       <Button size="sm" variant={variant} onClick={() => setOpen(true)}>{label}</Button>
       <SidePanel open={open} onClose={() => setOpen(false)} title={label}>
-        <form action={action} className="space-y-3 text-sm">
+        <form onSubmit={submitKeepingValues(action)} className="space-y-3 text-sm">
           <input type="hidden" name="inbox_item_id" value={init.inbox_item_id ?? ""} />
           <input type="hidden" name="in_reply_to" value={init.in_reply_to ?? ""} />
           <label className={lbl}><span className="font-medium">{t("inbox.draft.to")} *</span><Input id="draft-to" name="to" defaultValue={init.to ?? ""} required /></label>
