@@ -6,6 +6,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize } from "@/lib/domain/today";
+import { loadFavorites } from "@/lib/queries/favorites";
 import { aiStatus } from "@/lib/ai/client";
 import { loadOptions } from "@/lib/queries/options";
 import { TodayActionControls } from "./today-client";
@@ -57,6 +58,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           - coalesce((SELECT sum(amount_ttc) FROM invoices c WHERE c.credited_invoice_id = i.id AND c.status = 'validee'), 0))::text AS open
       FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
       WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 30` : [];
+    const favorites = await loadFavorites(tx);
     // Échéances commerciales (14 jours, retards inclus) : remise d'offre, prochaine action, réponse fournisseur attendue
     const bizDue = can(user.role, "business.view") ? await tx`
       SELECT id, kind, title, due::text AS due, opp_id FROM (
@@ -81,7 +83,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
         (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
-    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue };
+    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue, favorites };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -202,6 +204,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               )}
             </Section>
           )}
+          <Section title={t("favorites.title")} count={data.favorites.length}>
+            {data.favorites.length === 0 ? <p className="text-sm text-muted">{t("favorites.empty")}</p> : (
+              <ul className="space-y-1.5 text-sm">
+                {data.favorites.map((f) => (
+                  <li key={`${f.kind}-${f.id}`}><Link href={f.href} className="hover:underline">
+                    {f.code ? <span className="font-mono text-xs text-muted">{f.code} </span> : null}{f.title}</Link>
+                    <span className="ml-1 text-xs text-muted">· {t(`favorites.kind.${f.kind}`)}</span></li>
+                ))}
+              </ul>
+            )}
+          </Section>
           {can(user.role, "business.view") && (
             <Section title={t("today.business")} count={data.bizDue.length}>
               {data.bizDue.length === 0 ? <p className="text-sm text-muted">{t("today.businessEmpty")}</p> : (

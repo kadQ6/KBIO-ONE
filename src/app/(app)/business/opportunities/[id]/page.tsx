@@ -1,3 +1,5 @@
+import { FavoriteButton } from "@/components/favorites/favorites-client";
+import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
@@ -73,6 +75,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
     return { opp, options, q, cmp, cmpData };
   });
   if (!data) notFound();
+  const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "opportunity", id));
   const { opp: o, options, q, cmp, cmpData } = data;
   const oppCtx = { opportunity_id: id };
   const editable = canEdit && !o.project_id;
@@ -82,7 +85,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs text-muted"><Link href="/business" className="hover:underline">{t("business.opportunities")}</Link></p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">{String(o.title)}</h1>
+          <div className="flex flex-wrap items-center gap-3"><h1 className="mt-1 text-xl font-semibold tracking-tight">{String(o.title)}</h1><FavoriteButton kind="opportunity" id={id} initial={fav} /></div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <StatusBadge kind="opportunityStage" value={String(o.stage)} />
             {o.client_name ? <span>{String(o.client_name)}</span> : null}

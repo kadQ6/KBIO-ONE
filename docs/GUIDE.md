@@ -4,6 +4,8 @@
 - Connexion par email + mot de passe (lien d'invitation envoyé par un administrateur). Langue FR/EN et thème dans le menu utilisateur.
 - **Aujourd'hui** : vos actions prioritaires (avec le motif), projets à surveiller, jalons et échéances commerciales à 14 jours, réserves bloquantes, risques critiques, créances échues, commandes à approuver, maintenances en retard, éléments de l'Inbox.
 - Recherche globale (⌘K / Ctrl+K) et bouton « + Nouveau » disponibles partout.
+- **Favoris** : étoile sur une fiche projet, opportunité ou équipement → section « Mes favoris » d'Aujourd'hui.
+- **Vues enregistrées** : sur une liste filtrée, « Enregistrer la vue » ; la vue se rappelle d'un clic et reste personnelle.
 
 ## Projets
 - Liste filtrable ; fiche à onglets : Synthèse, Journal (réunions, décisions, appels ; « Créer une action » / « Créer un risque » depuis une entrée), Planning, Actions, Risques & réserves, Équipe, Achats, Finances, Technique, Documents, Reporting.

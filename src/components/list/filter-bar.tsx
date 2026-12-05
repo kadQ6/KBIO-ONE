@@ -1,18 +1,24 @@
 import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import { Search } from "lucide-react";
+import { SavedViews } from "@/components/favorites/favorites-client";
 import { Button } from "@/components/ui/button";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { loadSavedViews } from "@/lib/queries/favorites";
 import { PersistFilters } from "./persist-filters";
 
 export interface FilterSelect { name: string; label: string; value?: string; options: { value: string; label: string }[] }
 
-/** Barre de filtres en GET (URL partageable, retour arrière natif) avec persistance locale. */
+/** Barre de filtres en GET (URL partageable, retour arrière natif) avec persistance locale et vues enregistrées (par utilisateur). */
 export async function FilterBar({ action, q, selects = [], hidden = {}, persistKey, children }: {
   action: string; q?: string; selects?: FilterSelect[]; hidden?: Record<string, string>; persistKey: string; children?: ReactNode;
 }) {
   const t = await getTranslations("common");
+  const listKey = persistKey.toLowerCase().replace(/[^a-z0-9.-]/g, "-").slice(0, 60);
+  const views = await dbAsCurrentUser((tx) => loadSavedViews(tx, listKey));
   return (
-    <form action={action} method="get" className="mb-4 flex flex-wrap items-end gap-2" role="search">
+    <>
+    <form key={JSON.stringify([q ?? "", ...selects.map((s) => s.value ?? "")])} action={action} method="get" className="mb-4 flex flex-wrap items-end gap-2" role="search">
       <PersistFilters storageKey={persistKey} />
       {Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
       <div className="relative min-w-48 flex-1">
@@ -31,5 +37,7 @@ export async function FilterBar({ action, q, selects = [], hidden = {}, persistK
       <Button type="submit" variant="outline">{t("apply")}</Button>
       <a href={`${action}?reset=1${Object.entries(hidden).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("")}`} className="h-9 px-2 text-sm leading-9 text-muted hover:underline">{t("reset")}</a>
     </form>
+    <SavedViews listKey={listKey} views={[...views]} baseKeys={Object.keys(hidden)} />
+    </>
   );
 }

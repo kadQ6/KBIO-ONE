@@ -1626,5 +1626,28 @@
       "actionsNoDate": "{n} action(s) ouverte(s) sans échéance.",
       "risksNoMitigation": "{n} risque(s) ouvert(s) sans mesure de maîtrise."
     }
+  },
+  "favorites": {
+    "add": "Ajouter aux favoris",
+    "remove": "Retirer des favoris",
+    "on": "Favori",
+    "title": "Mes favoris",
+    "empty": "Aucun favori. Utilisez l'étoile sur une fiche projet, opportunité ou équipement.",
+    "kind": {
+      "project": "Projet",
+      "opportunity": "Opportunité",
+      "equipment": "Équipement"
+    }
+  },
+  "views": {
+    "title": "Vues",
+    "none": "aucune",
+    "saveCurrent": "Enregistrer la vue",
+    "save": "Enregistrer",
+    "name": "Nom de la vue",
+    "delete": "Supprimer la vue {name}",
+    "confirmDelete": "Supprimer la vue « {name} » ?",
+    "emptyHint": "Appliquez d'abord un filtre",
+    "empty": "Aucun filtre à enregistrer."
   }
 }

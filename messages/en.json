@@ -1626,5 +1626,28 @@
       "actionsNoDate": "{n} open action(s) without a due date.",
       "risksNoMitigation": "{n} open risk(s) without mitigation."
     }
+  },
+  "favorites": {
+    "add": "Add to favourites",
+    "remove": "Remove from favourites",
+    "on": "Favourite",
+    "title": "My favourites",
+    "empty": "No favourites. Use the star on a project, opportunity or equipment page.",
+    "kind": {
+      "project": "Project",
+      "opportunity": "Opportunity",
+      "equipment": "Equipment"
+    }
+  },
+  "views": {
+    "title": "Views",
+    "none": "none",
+    "saveCurrent": "Save view",
+    "save": "Save",
+    "name": "View name",
+    "delete": "Delete view {name}",
+    "confirmDelete": "Delete view “{name}”?",
+    "emptyHint": "Apply a filter first",
+    "empty": "No filter to save."
   }
 }

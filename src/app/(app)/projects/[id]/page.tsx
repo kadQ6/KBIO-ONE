@@ -1,3 +1,5 @@
+import { FavoriteButton } from "@/components/favorites/favorites-client";
+import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -93,6 +95,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     return { project, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents, reports };
   });
   if (!data) notFound();
+  const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "project", id));
   const { project: p, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents, reports } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
@@ -105,7 +108,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-mono text-xs text-muted"><Link href="/projects" className="hover:underline">{t("projects.title")}</Link> / {p.code}</p>
-          <h1 className="mt-1 text-xl font-semibold tracking-tight">{p.title}</h1>
+          <div className="flex flex-wrap items-center gap-3"><h1 className="mt-1 text-xl font-semibold tracking-tight">{p.title}</h1><FavoriteButton kind="project" id={id} initial={fav} /></div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <StatusBadge kind="projectStatus" value={p.status} />
             <span>{t(`enums.projectType.${p.project_type}`)}</span>

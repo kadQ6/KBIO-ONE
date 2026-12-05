@@ -1,3 +1,5 @@
+import { FavoriteButton } from "@/components/favorites/favorites-client";
+import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -41,6 +43,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
     return { eq, history, plans, projects, reservations, options };
   });
   if (!data) notFound();
+  const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "equipment", id));
   const { eq } = data;
   const url = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/b/${encodeURIComponent(String(eq.code))}`;
   const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
@@ -55,8 +58,8 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       <PageHeader title={String(eq.designation)} description={<span className="inline-flex flex-wrap items-center gap-2">
         <StatusBadge kind="equipmentStatus" value={String(eq.status)} /><StatusBadge kind="criticality" value={String(eq.criticality)} />
         <span>{[eq.manufacturer, eq.model, eq.serial_number ? `SN ${eq.serial_number}` : null].filter(Boolean).join(" · ")}</span></span>}
-        actions={canEdit && <EditRecordTrigger kind="equipment" title={String(eq.designation)} initial={eq} options={data.options}
-          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>} />
+        actions={<><FavoriteButton kind="equipment" id={id} initial={fav} />{canEdit && <EditRecordTrigger kind="equipment" title={String(eq.designation)} initial={eq} options={data.options}
+          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>}</>} />
 
       {blocking.length > 0 && <Alert tone="danger" className="mb-4">{t("bio.equipment.blockingOpen", { n: blocking.length })}</Alert>}
 

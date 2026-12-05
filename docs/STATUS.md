@@ -67,8 +67,14 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - lint ✅ · typecheck ✅ · build ✅.
 - Non testé : déploiement Vercel, base managée, Hostinger réel, API Anthropic réelle (accès/clé non fournis).
 
+## Favoris et vues enregistrées — livré (complément lot 7)
+- Migration `0009_favorites_views` (+ down testé) : `favorites` (projet, opportunité, équipement) et `saved_views` (par liste), personnels (RLS : auteur + espace), noms uniques par liste, requête bornée.
+- Étoile sur les fiches projet, opportunité et équipement ; section « Mes favoris » dans Aujourd'hui (un enregistrement devenu inaccessible ou archivé n'apparaît plus).
+- Vues enregistrées sur toutes les listes filtrables (projets, business, appels d'offres, parc, interventions, maintenance, stock, ressources, Inbox) : enregistrer la vue courante, rappeler, supprimer.
+- Correctif : la barre de filtres affiche désormais les filtres actifs après une navigation côté client (rappel de vue, restauration des filtres persistants).
+- Tests : db favoris/vues 3 (privés, inter-espace refusé, doublon, hors périmètre/archivé masqué, contraintes), unit normalisation 2, E2E 1 (étoile → Aujourd'hui → retrait ; vue enregistrée → rappelée → invisible pour un autre utilisateur → supprimée). Total : `npm test` 176/176, E2E 22/22, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
-- Favoris et vues enregistrées : non faits (filtres persistants existants).
 - Script d'amorçage du premier espace/administrateur en production : à écrire au moment du déploiement.
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
@@ -164,4 +170,4 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE et choisir le stockage objet (adaptateur à écrire). Ensuite : essais réels Hostinger et Anthropic par l'utilisateur, favoris/vues enregistrées.
+Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE et choisir le stockage objet (adaptateur à écrire). Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.

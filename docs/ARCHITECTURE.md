@@ -63,6 +63,7 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 35. **Tâches planifiées** : `/api/cron/*` protégées par `cronAuthorized()` (`Bearer $CRON_SECRET`, ≥ 16 caractères, comparaison à temps constant ; refus si non configuré). `maintenance` purge uniquement les données techniques expirées (`retention()` : tentatives de connexion, sessions expirées, invitations, journaux de synchro) ; jamais l'audit, les pièces ni les données métier.
 36. **Limites** : verrouillage de connexion (lot 0), plafond mensuel IA par espace + limite de débit IA par utilisateur (`AI_RATE_LIMIT` appels / 10 min, défaut 20, erreur `rate` sans appel au fournisseur).
 37. **Sauvegarde / restauration** : `scripts/backup.sh` (pg_dump custom + archive des pièces + SHA-256), `scripts/restore.sh` (empreintes vérifiées, cible explicite et vide obligatoire). Restauration réelle vérifiée (comptages, politiques RLS, droits, triggers, connexion applicative).
+38. **Favoris / vues enregistrées** : préférences personnelles (`favorites`, `saved_views`, RLS auteur + espace). Lecture des favoris par jointure sous RLS (`loadFavorites`) : aucun accès élargi ; l'action vérifie que la cible est visible avant d'ajouter. Requête de vue normalisée (`normalizeViewQuery`). `FilterBar` porte les vues de chaque liste (clé = `persistKey`).
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).
