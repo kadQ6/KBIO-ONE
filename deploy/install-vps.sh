@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Installation / mise à jour de K'BIO ONE sur le VPS (Ubuntu, Docker, nginx hôte). À lancer en root :
+#   curl -fsSL https://raw.githubusercontent.com/kadQ6/KBIO-ONE/main/deploy/install-vps.sh -o /root/kbio-install.sh && bash /root/kbio-install.sh
+# Idempotent. Ne modifie AUCUN autre site : ajoute seulement /etc/nginx/sites-available/one.kbio-conseil.com,
+# vérifie la configuration (nginx -t) avant tout rechargement, et retire son propre lien en cas d'erreur.
+set -euo pipefail
+DOMAIN=one.kbio-conseil.com
+DIR=/opt/kbio-one
+SITE=/etc/nginx/sites-available/$DOMAIN
+[ "$(id -u)" = 0 ] || { echo "À lancer en root."; exit 1; }
+command -v docker >/dev/null || { echo "Docker absent."; exit 1; }
+command -v nginx >/dev/null || { echo "nginx absent."; exit 1; }
+grep -rqs "sites-enabled" /etc/nginx/nginx.conf || { echo "nginx n'inclut pas sites-enabled : configuration à adapter manuellement."; exit 1; }
+
+# 1. Code (dépôt public) et secrets générés sur le serveur (jamais affichés)
+if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone --depth 1 https://github.com/kadQ6/KBIO-ONE.git "$DIR"; fi
+cd "$DIR/deploy"
+if [ ! -f .env ]; then
+  umask 077
+  {
+    echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+    echo "CONNECTOR_SECRET_KEY=$(openssl rand -base64 32)"
+    echo "CRON_SECRET=$(openssl rand -hex 32)"
+  } > .env
+  echo "Secrets créés dans $DIR/deploy/.env (à sauvegarder dans un coffre ; ne pas partager)."
+fi
+
+# 2. Premier espace et administrateur (une seule fois ; ignoré ensuite)
+if ! grep -q '^BOOTSTRAP_ADMIN_EMAIL=' .env; then
+  read -rp "Email du premier administrateur : " ADMIN
+  read -rp "Nom de l'espace (ex. K'BIO) : " TNAME
+  read -rp "Identifiant court de l'espace (minuscules, ex. kbio) : " SLUG
+  read -rp "Code de la première entité (MAJUSCULES, ex. KBIO-FR) : " ECODE
+  read -rp "Nom de la première entité : " ENAME
+  read -rp "Pays (2 lettres, ex. FR) : " COUNTRY
+  read -rp "Devise (3 lettres, ex. EUR) : " CUR
+  {
+    printf 'BOOTSTRAP_ADMIN_EMAIL=%s\n' "$ADMIN"
+    printf 'BOOTSTRAP_TENANT_NAME="%s"\n' "$TNAME"
+    printf 'BOOTSTRAP_SLUG=%s\n' "$SLUG"
+    printf 'BOOTSTRAP_ENTITY_CODE=%s\n' "$ECODE"
+    printf 'BOOTSTRAP_ENTITY_NAME="%s"\n' "$ENAME"
+    printf 'BOOTSTRAP_COUNTRY=%s\n' "$COUNTRY"
+    printf 'BOOTSTRAP_CURRENCY=%s\n' "$CUR"
+  } >> .env
+fi
+
+# 3. Application (construite depuis GitHub) + base + tâches planifiées
+docker compose up -d --build
+echo -n "Démarrage"
+for _ in $(seq 90); do curl -fsS http://127.0.0.1:41380/api/health >/dev/null 2>&1 && break; echo -n "."; sleep 2; done; echo
+curl -fsS http://127.0.0.1:41380/api/health || { echo "L'application ne répond pas : docker compose logs app"; exit 1; }
+echo
+
+# 4. Site nginx (nouveau fichier uniquement), vérifié avant rechargement
+if [ ! -f "$SITE" ]; then
+  cp "$DIR/deploy/nginx-$DOMAIN.conf" "$SITE"
+  ln -sf "$SITE" /etc/nginx/sites-enabled/$DOMAIN
+  if ! nginx -t; then
+    rm -f /etc/nginx/sites-enabled/$DOMAIN "$SITE"
+    echo "Configuration nginx refusée : site retiré, rien n'a été rechargé."; exit 1
+  fi
+  systemctl reload nginx
+fi
+
+# 5. Certificat HTTPS (Let's Encrypt) pour ce seul nom
+if ! grep -q "ssl_certificate" "$SITE"; then
+  command -v certbot >/dev/null || apt-get install -y certbot python3-certbot-nginx
+  certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos --register-unsafely-without-email --redirect
+fi
+
+# 6. Lien d'invitation administrateur (premier démarrage uniquement)
+echo
+docker compose logs app 2>/dev/null | grep -A1 "Lien d'invitation" | tail -2 || true
+echo "Terminé : https://$DOMAIN"

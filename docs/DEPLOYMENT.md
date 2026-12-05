@@ -72,3 +72,14 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 1. Bucket S3 (ou compatible) et identifiants : à créer ; puis migrer les pièces de staging avec `storage-sync.ts`.
 2. Accès Vercel et base PostgreSQL de staging.
 3. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).
+
+## 8. Auto-hébergement sur le VPS Hostinger (one.kbio-conseil.com)
+- DNS : l'enregistrement `one` → 187.124.216.88 (VPS) existe déjà ; rien à changer.
+- Le VPS héberge d'autres applications derrière le nginx de l'hôte : K'BIO ONE tourne dans Docker (projet `kbio-one` : PostgreSQL, application sur `127.0.0.1:41380`, tâches planifiées), et un **nouveau** site nginx `one.kbio-conseil.com` fait le HTTPS. Aucun autre site n'est modifié.
+- Installation / mise à jour, en root sur le VPS :
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/kadQ6/KBIO-ONE/main/deploy/install-vps.sh -o /root/kbio-install.sh && bash /root/kbio-install.sh
+  ```
+  Le script clone le dépôt dans `/opt/kbio-one`, génère les secrets sur le serveur (`deploy/.env`, jamais affichés), demande l'administrateur et la première entité, construit et démarre, ajoute le site nginx (`nginx -t` avant rechargement, retrait automatique en cas d'erreur), obtient le certificat Let's Encrypt et affiche le lien d'invitation administrateur.
+- Mise à jour : relancer la même commande (migrations appliquées au démarrage).
+- Pièces : volume Docker `kbio-one_files` (pilote local) ; base : volume `kbio-one_db_data`. Sauvegarde : `docker compose exec -T db pg_dump -U kbio_owner -Fc kbio > kbio.dump` + archive du volume des pièces.

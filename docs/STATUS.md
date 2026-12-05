@@ -96,6 +96,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Validé contre le faux serveur local (simulation marquée) ; `api.anthropic.com` joignable depuis l'environnement (401 sans clé).
 - **Non exécuté** : la clé ne peut pas être fournie comme secret réseau pour les hôtes Anthropic ; elle doit être ajoutée comme variable d'environnement `ANTHROPIC_API_KEY` de l'environnement cloud « KBIO-ONE » (créé pour ce dépôt), puis une nouvelle session lancée.
 
+## Hébergement VPS Hostinger — prêt, à lancer sur le serveur
+- Accès API Hostinger (jeton enregistré sur l'environnement cloud) : VPS KVM 2 Ubuntu 24.04 (187.124.216.88) ; DNS `one` → VPS déjà présent ; nginx de l'hôte sert d'autres sites (le sous-domaine renvoie aujourd'hui vers le cockpit historique).
+- `Dockerfile`, `deploy/docker-compose.yml`, `deploy/entrypoint.sh` (migrations + amorçage idempotent + serveur), `deploy/nginx-one.kbio-conseil.com.conf`, `deploy/install-vps.sh` (installation complète en une commande SSH, sans toucher aux autres sites).
+- Vérifié : démarrage de production sur base vierge (migrations, invitation, HSTS, santé), redémarrage sans ré-amorçage ; syntaxe du script et du compose.
+- Non vérifié : construction de l'image Docker (pas de Docker dans l'environnement de développement) et exécution sur le VPS. La création du projet via l'API Docker de Hostinger a été bloquée par le pare-feu Cloudflare de l'API ; installation à lancer en SSH par l'utilisateur.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

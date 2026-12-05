@@ -16,7 +16,7 @@ services:
       interval: 10s
       retries: 10
   app:
-    build: https://github.com/kadQ6/KBIO-ONE.git#main
+    build: { context: .., dockerfile: Dockerfile }
     image: kbio-one:latest
     restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
