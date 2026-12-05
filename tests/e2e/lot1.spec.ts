@@ -73,13 +73,13 @@ test.describe("parcours projet (lot 1)", () => {
     await expect(tech.getByRole("link", { name: "Finances" })).toHaveCount(0);
     await tech.goto("/finance");
     await expect(tech.getByText("Page introuvable.")).toBeVisible();
-    await tech.goto("/projects");
+    await tech.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await expect(tech.getByText("[FICTIF] Installation bloc opératoire")).toBeVisible();
     await expect(tech.getByRole("button", { name: "Nouveau projet" })).toHaveCount(0);
 
     const reader = await (await browser.newContext()).newPage();
     await login(reader, "lecture@exemple.test");
-    await reader.goto("/projects");
+    await reader.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await reader.getByText("[FICTIF] Installation bloc opératoire").click();
     await reader.getByRole("link", { name: "Journal" }).click();
     await expect(reader.getByText("Saisie rapide du journal")).toHaveCount(0);

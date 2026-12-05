@@ -43,6 +43,10 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 19. **Taux sur pièces** : `resolveFx` (server-only) au moment de l'écriture ; taux conservé tant que devise et date ne changent pas ; absence de taux = erreur `FXMISS`, jamais de conversion implicite.
 20. **Exception RLS** : `app.project_source_offer(p)` (SECURITY DEFINER, gardée par `app.fin_read`) expose à la finance l'offre validée d'un projet pour initialiser le budget, sans ouvrir la lecture Business.
 21. **Clôtures** : triggers `period_guard` sur les dates métier ; table `period_closures` sans UPDATE/DELETE.
+22. **Décisions d'intervention** : résultat technique, validation qualité (`project_manage_ok`) et autorisation clinique sont trois champs distincts, contrôlés par le trigger `intervention_guard` ; après validation seuls les champs d'autorisation changent ; les éléments enfants sont verrouillés (`intervention_child_guard`). Aucune décision n'est automatique ; aucun seuil de mesure sans source.
+23. **Synchronisation terrain** : brouillon identifié par `client_uuid` (unique par tenant) + `payload_hash` (SHA-256 de `stableStringify`) ; même uuid/même hash → doublon sans effet, hash différent → conflit (rien n'est écrasé). Photos envoyées ensuite, idempotentes (SHA du document).
+24. **Service worker** (`public/sw.js`) : statiques versionnés en cache d'abord ; seule `/field` est mise en cache (réseau d'abord) ; cache supprimé si redirection (session expirée) et à l'affichage de la connexion. Les données restent dans IndexedDB, filtrées par utilisateur.
+25. **PV** : PDF généré côté serveur (pdf-lib), stocké comme document `pv_intervention`, numéroté par intervention (`intervention_reports`), filigrane « BROUILLON — NON VALIDÉ » tant que non validé. La policy `documents_select` ouvre aussi les documents référencés par PV, photos et documents d'équipement (RLS du parent).
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).

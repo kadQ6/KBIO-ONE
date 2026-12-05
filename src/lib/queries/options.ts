@@ -4,11 +4,27 @@ import type { Option, OptionsMap } from "@/components/records/record-form";
 import type { OptionSource } from "@/lib/records/defs";
 
 /** Charge les listes d'options demandées (sous RLS, donc limitées au périmètre visible). */
-export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string } = {}): Promise<OptionsMap> {
+export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string; interventionId?: string } = {}): Promise<OptionsMap> {
   const out: OptionsMap = {};
   const map = async (rows: Promise<{ value: string; label: string }[]>): Promise<Option[]> => (await rows).map((r) => ({ value: r.value, label: r.label }));
   for (const s of new Set(sources)) {
     switch (s) {
+      case "locations":
+        out.locations = await map(tx`SELECT l.id AS value, s.name || ' — ' || l.name AS label FROM locations l JOIN sites s ON s.id = l.site_id
+          WHERE l.archived_at IS NULL ORDER BY s.name, l.name LIMIT 2000`);
+        break;
+      case "equipment":
+        out.equipment = ctx.interventionId
+          ? await map(tx`SELECT e.id AS value, e.code || ' — ' || e.designation AS label FROM intervention_equipment ie JOIN equipment e ON e.id = ie.equipment_id
+              WHERE ie.intervention_id = ${ctx.interventionId} ORDER BY e.code`)
+          : ctx.projectId
+            ? await map(tx`SELECT e.id AS value, e.code || ' — ' || e.designation AS label FROM project_equipment pe JOIN equipment e ON e.id = pe.equipment_id
+                WHERE pe.project_id = ${ctx.projectId} ORDER BY e.code LIMIT 2000`)
+            : await map(tx`SELECT id AS value, code || ' — ' || designation AS label FROM equipment WHERE archived_at IS NULL ORDER BY code LIMIT 2000`);
+        break;
+      case "parts":
+        out.parts = await map(tx`SELECT id AS value, reference || ' — ' || designation AS label FROM parts WHERE archived_at IS NULL ORDER BY reference LIMIT 2000`);
+        break;
       case "users":
         out.users = await map(tx`SELECT u.id AS value, u.full_name AS label FROM users u JOIN memberships m ON m.user_id = u.id
           WHERE m.tenant_id = app.current_tenant_id() AND m.is_active ORDER BY u.full_name`);

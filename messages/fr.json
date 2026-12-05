@@ -314,7 +314,46 @@
     "direction": "Sens",
     "paid_on": "Payé le",
     "method": "Mode",
-    "bank_account_id": "Compte bancaire"
+    "bank_account_id": "Compte bancaire",
+    "family": "Famille",
+    "manufacturer": "Fabricant",
+    "model": "Modèle",
+    "serial_number": "N° de série",
+    "location_id": "Localisation",
+    "location": "Localisation",
+    "criticality": "Criticité",
+    "commissioned_on": "Mise en service",
+    "warranty_end": "Fin de garantie",
+    "periodicity_months": "Périodicité (mois)",
+    "last_done_on": "Dernière réalisation",
+    "next_due_on": "Prochaine échéance",
+    "active": "Actif",
+    "active_hint": "Plan actif",
+    "min_qty": "Seuil mini",
+    "part_id": "Pièce",
+    "moved_on": "Date du mouvement",
+    "intervention_id": "Intervention",
+    "equipment_id": "Équipement",
+    "types": "Types",
+    "started_on": "Début",
+    "ended_on": "Fin",
+    "lead_id": "Intervenant principal",
+    "co_workers": "Co-intervenants",
+    "work_done": "Travaux réalisés",
+    "result": "Résultat technique",
+    "recommendations": "Recommandations",
+    "duration_hours": "Durée (h)",
+    "downtime_hours": "Indisponibilité (h)",
+    "value": "Valeur",
+    "min_value": "Critère mini",
+    "max_value": "Critère maxi",
+    "criterion_source": "Source du critère (document/protocole validé)",
+    "full_name": "Nom complet",
+    "organization": "Organisation",
+    "client_signatory": "Signataire client (autorisation)",
+    "authorization_note": "Commentaire de décision",
+    "signer_name": "Nom du signataire",
+    "signer_role": "Qualité"
   },
   "enums": {
     "orgKind": {
@@ -531,6 +570,55 @@
     "budgetStatus": {
       "brouillon": "Brouillon",
       "valide": "Validé"
+    },
+    "equipmentStatus": {
+      "en_service": "En service",
+      "en_panne": "En panne",
+      "en_maintenance": "En maintenance",
+      "en_stock": "En stock",
+      "hors_service": "Hors service",
+      "reforme": "Réformé"
+    },
+    "criticality": {
+      "faible": "Faible",
+      "moyenne": "Moyenne",
+      "haute": "Haute",
+      "vitale": "Vitale"
+    },
+    "interventionType": {
+      "installation": "Installation",
+      "mes": "Mise en service",
+      "preventive": "Maintenance préventive",
+      "corrective": "Maintenance corrective",
+      "formation": "Formation",
+      "controle": "Contrôle / qualification"
+    },
+    "interventionResult": {
+      "conforme": "Conforme",
+      "conforme_reserves": "Conforme avec réserves",
+      "non_conforme": "Non conforme"
+    },
+    "interventionStatus": {
+      "brouillon": "Brouillon",
+      "terminee": "Terminée",
+      "validee": "Validée",
+      "annulee": "Annulée"
+    },
+    "authorizationStatus": {
+      "non_demandee": "Exploitation : non décidée",
+      "autorisee": "Exploitation autorisée",
+      "refusee": "Exploitation refusée"
+    },
+    "signerRole": {
+      "intervenant": "Intervenant",
+      "client": "Client",
+      "formateur": "Formateur",
+      "participant": "Participant"
+    },
+    "stockKind": {
+      "entree": "Entrée",
+      "sortie": "Sortie",
+      "ajustement": "Ajustement (+/−)"
     }
   },
   "resources": {
@@ -637,7 +725,9 @@
       "projectBlocking": "{count} réserve(s) bloquante(s)",
       "projectOverdue": "{count} jalon(s) en retard",
       "projectRisk": "{count} risque(s) critique(s)"
-    }
+    },
+    "maintenanceOverdue": "Maintenances préventives en retard",
+    "toValidate": "Interventions terminées à valider"
   },
   "search": {
     "title": "Recherche",
@@ -650,7 +740,9 @@
       "contact": "Contact",
       "site": "Site",
       "activity": "Journal",
-      "action": "Action"
+      "action": "Action",
+      "equipment": "Équipement",
+      "intervention": "Intervention"
     }
   },
   "business": {
@@ -955,5 +1047,184 @@
       "currencyMismatch": "Le paiement et la facture doivent être dans la même devise.",
       "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet)."
     }
+  },
+  "bio": {
+    "title": "Biomédical",
+    "views": {
+      "parc": "Parc",
+      "interventions": "Interventions",
+      "maintenance": "Maintenance",
+      "stock": "Stock"
+    },
+    "equipment": {
+      "new": "Nouvel équipement",
+      "empty": "Aucun équipement.",
+      "export": "Exporter le parc (Excel)",
+      "qr": "Étiquette QR",
+      "qrHint": "À imprimer et coller sur l'équipement ; le scan ouvre cette fiche (connexion requise).",
+      "history": "Historique des interventions",
+      "projects": "Projets liés",
+      "plans": "Plans de maintenance",
+      "newPlan": "Nouveau plan",
+      "underWarranty": "Sous garantie jusqu'au {date}",
+      "warrantyExpired": "Garantie expirée",
+      "blockingOpen": "{n} réserve(s) bloquante(s) ouverte(s) : aucune autorisation d'exploitation possible tant qu'elle(s) n'est (ne sont) pas levée(s).",
+      "blocked": "Réserve bloquante",
+      "source": "Importé de {file}, ligne {row}",
+      "codePlaceholder": "Code équipement ou scan",
+      "noneInProject": "Aucun équipement rattaché."
+    },
+    "import": {
+      "button": "Importer un parc (XLSX/CSV)",
+      "hint": "Colonnes reconnues automatiquement (désignation obligatoire) ; aperçu et correction avant création. Les doublons (code ou fabricant + modèle + n° de série) sont ignorés.",
+      "analyse": "Analyser le fichier",
+      "preview": "Aperçu ({count} équipement(s) détecté(s))",
+      "confirm": "Importer ({count} ligne(s), doublons ignorés)",
+      "result": "{inserted} équipement(s) créé(s), {duplicates} doublon(s) ignoré(s), {errors} erreur(s).",
+      "existing": "Existe déjà ({code})",
+      "noLines": "Aucune ligne exploitable : une colonne Désignation est requise.",
+      "warn": {
+        "status": "État non reconnu (en service)",
+        "criticality": "Criticité non reconnue (moyenne)",
+        "date": "Date invalide ignorée",
+        "code": "Code invalide (généré)",
+        "duplicateInFile": "Doublon dans le fichier"
+      }
+    },
+    "itv": {
+      "new": "Nouvelle intervention",
+      "empty": "Aucune intervention.",
+      "nEquipment": "{n} équipement(s)",
+      "equipment": "Équipements",
+      "measurements": "Mesures",
+      "newMeasurement": "Nouvelle mesure",
+      "criterionHint": "Un critère (mini/maxi) n'est saisi qu'avec sa source (document ou protocole validé) ; aucun seuil n'est proposé par défaut.",
+      "attendees": "Participants à la formation",
+      "newAttendee": "Ajouter un participant",
+      "reservations": "Réserves",
+      "newReservation": "Nouvelle réserve",
+      "reservationTitle": "Intitulé de la réserve",
+      "photos": "Photos",
+      "addPhoto": "Ajouter une photo",
+      "caption": "Légende",
+      "signatures": "Signatures",
+      "sign": "Signer",
+      "signHere": "Zone de signature",
+      "clear": "Effacer",
+      "signatureOf": "Signature de",
+      "parts": "Pièces consommées",
+      "consume": "Consommer une pièce",
+      "reports": "PV générés",
+      "generate": "Générer le PV (PDF)",
+      "downloadPv": "Télécharger le PV n° {n}",
+      "finish": "Terminer",
+      "reopen": "Rouvrir",
+      "validate": "Valider (qualité)",
+      "cancel": "Annuler l'intervention",
+      "confirm": "Confirmer ce changement de statut ?",
+      "authDecide": "Décider de l'exploitation",
+      "authTitle": "Autorisation d'exploitation clinique",
+      "authorize": "Autoriser l'exploitation",
+      "refuse": "Refuser l'exploitation",
+      "authHint": "Décision humaine d'une personne habilitée, distincte du résultat technique et de la validation qualité. Impossible si le résultat est non conforme ou si une réserve bloquante est ouverte (intervention ou équipement). Aucune décision automatique.",
+      "blocking": "{n} réserve(s) bloquante(s)",
+      "technical": "Résultat technique",
+      "quality": "Validation qualité",
+      "clinical": "Exploitation clinique",
+      "validatedBy": "Validée par {name} le {date}",
+      "locked": "Intervention validée : contenu figé (seule la décision d'exploitation reste possible).",
+      "cancelled": "Intervention annulée."
+    },
+    "maintenance": {
+      "overdue": "En retard",
+      "soon": "Sous 30 j",
+      "ok": "À jour",
+      "empty": "Aucun plan de maintenance.",
+      "every": "Tous les {n} mois",
+      "inactive": "Inactif",
+      "hint": "Les plans sont gérés par la direction et les chefs de projet ; ils sont mis à jour automatiquement à la validation d'une maintenance préventive."
+    },
+    "stock": {
+      "newPart": "Nouvelle pièce",
+      "movement": "Mouvement de stock",
+      "level": "Stock",
+      "belowMin": "Sous le seuil",
+      "empty": "Aucune pièce."
+    },
+    "scan": {
+      "button": "Scanner un QR code",
+      "unsupported": "Scan caméra non disponible sur ce navigateur : saisissez le code.",
+      "denied": "Caméra inaccessible : saisissez le code."
+    },
+    "pv": {
+      "title": "PV d'intervention",
+      "client": "Client",
+      "dates": "Dates",
+      "technicalResult": "Résultat technique",
+      "quality": "Validation qualité",
+      "clinical": "Exploitation clinique",
+      "validatedBy": "Validé par",
+      "notValidated": "Non validé",
+      "none": "Non renseigné",
+      "equipment": "Équipements",
+      "measurements": "Mesures",
+      "criterion": "Critère",
+      "compliance": "Conformité",
+      "ok": "Conforme",
+      "ko": "Non conforme",
+      "noCriterion": "Sans critère",
+      "parts": "Pièces consommées",
+      "reservations": "Réserves",
+      "blocking": "Bloquante",
+      "attendees": "Participants",
+      "disclaimerTitle": "Mentions",
+      "disclaimer": "Le résultat technique, la validation qualité et l'autorisation d'exploitation clinique sont des décisions distinctes, prises par des personnes habilitées. Ce PV ne vaut autorisation d'exploitation que si elle y figure explicitement. Les critères de mesure proviennent exclusivement des sources indiquées."
+    },
+    "err": {
+      "validateRole": "Validation réservée au responsable du projet, à la direction ou à l'administrateur.",
+      "authorizeRole": "Décision d'exploitation réservée aux personnes habilitées.",
+      "blocking": "Autorisation impossible : réserve bloquante ouverte (intervention ou équipement).",
+      "nonConforme": "Autorisation impossible : résultat technique non conforme.",
+      "notValidated": "Autorisation impossible : l'intervention doit d'abord être validée.",
+      "signatory": "Indiquez le signataire client de l'autorisation.",
+      "locked": "Intervention validée : non modifiable.",
+      "transition": "Changement de statut d'intervention interdit.",
+      "stock": "Stock insuffisant.",
+      "location": "La localisation n'appartient pas au site choisi.",
+      "resultRequired": "Renseignez le résultat technique avant de terminer.",
+      "unknownCode": "Code équipement inconnu.",
+      "badImage": "Image attendue (JPEG, PNG ou WebP, 10 Mo max)."
+    }
+  },
+  "field": {
+    "title": "Terrain",
+    "subtitle": "Saisie d'interventions sur cet appareil, y compris hors ligne ; synchronisation explicite, sans doublon.",
+    "offline": "Hors ligne",
+    "offlineReady": "Disponible hors ligne sur cet appareil",
+    "offlineNotReady": "Mode hors ligne non préparé (navigateur non compatible ou cache indisponible)",
+    "noProjects": "Aucun projet dont vous êtes membre : demandez à être ajouté à l'équipe projet.",
+    "newDraft": "Nouvelle intervention",
+    "saveDraft": "Enregistrer le brouillon sur l'appareil",
+    "sync": "Synchroniser",
+    "syncing": "Synchronisation…",
+    "synced": "{code} synchronisée.",
+    "duplicate": "{code} était déjà synchronisée : aucun doublon créé.",
+    "conflict": "Conflit : {code} existe déjà avec un contenu différent. Brouillon local conservé.",
+    "conflictBadge": "Conflit",
+    "keepAsNew": "Créer comme nouvelle intervention",
+    "unknownCodes": "codes équipement inconnus : {codes}",
+    "offlineRetry": "Réseau indisponible : brouillons conservés, réessayez une fois connecté.",
+    "drafts": "Brouillons sur cet appareil ({n})",
+    "noDrafts": "Aucun brouillon en attente.",
+    "untitled": "(sans titre)",
+    "finished": "terminée",
+    "nEquipment": "{n} équipement(s)",
+    "deleteDraft": "Supprimer le brouillon",
+    "confirmDelete": "Supprimer définitivement ce brouillon local ?",
+    "invalid": "Champs à compléter",
+    "codesHint": "Les codes sont vérifiés à la synchronisation (équipements existants uniquement).",
+    "finishedHint": "Intervention terminée (résultat obligatoire)",
+    "photosPending": "Intervention synchronisée, photos à renvoyer : relancez la synchronisation.",
+    "mine": "Mes interventions en cours"
   }
 }

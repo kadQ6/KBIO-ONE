@@ -1,7 +1,194 @@
-import { PendingModule } from "@/components/pending-module";
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { EquipmentImport } from "@/components/biomedical/bio-client";
+import { DataTable } from "@/components/list/data-table";
+import { FilterBar } from "@/components/list/filter-bar";
+import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
+import { CreateRecordButton } from "@/components/records/record-panel";
+import { StatusBadge } from "@/components/status-badges";
+import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_STATUSES, INTERVENTION_TYPES, planState } from "@/lib/domain/biomedical";
+import { loadOptions } from "@/lib/queries/options";
+import { toPrefixQuery } from "@/lib/queries/search";
+import { cn } from "@/lib/utils";
 
-export default async function Page() {
-  await requirePage("biomedical.view");
-  return <PendingModule moduleKey="biomedical" lot={4} />;
+export const metadata = { title: "Biomédical" };
+type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string };
+const VIEWS = ["parc", "interventions", "maintenance", "stock"] as const;
+const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
+
+export default async function BiomedicalPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const user = await requirePage("biomedical.view");
+  const sp = await searchParams;
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const view = pick(sp.view, VIEWS) ?? "parc";
+  const page = pageParam(sp.page);
+  const tsq = sp.q ? toPrefixQuery(sp.q) : null;
+  const site = sp.site && /^[0-9a-f-]{36}$/.test(sp.site) ? sp.site : null;
+  const canEdit = can(user.role, "biomedical.edit");
+  const canPlan = can(user.role, "biomedical.validate");
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const today = new Date().toISOString().slice(0, 10);
+  const off = (page - 1) * PAGE_SIZE;
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const options = await loadOptions(tx, ["sites", "organizations", "locations", "projects", "parts"]);
+    if (view === "parc") {
+      const status = pick(sp.status, EQUIPMENT_STATUSES), crit = pick(sp.crit, CRITICALITIES);
+      const rows = await tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end,
+          s.name AS site_name, l.name AS location_name,
+          (SELECT min(next_due_on) FROM maintenance_plans mp WHERE mp.equipment_id = e.id AND mp.active) AS next_due,
+          EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked
+        FROM equipment e LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id
+        WHERE e.archived_at IS NULL
+          AND ${tsq ? tx`e.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${status ? tx`e.status = ${status}` : tx`true`} AND ${crit ? tx`e.criticality = ${crit}` : tx`true`}
+          AND ${site ? tx`e.site_id = ${site}` : tx`true`}
+        ORDER BY e.code LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+      return { options, rows, filters: { status, crit } };
+    }
+    if (view === "interventions") {
+      const status = pick(sp.status, INTERVENTION_STATUSES), type = pick(sp.type, INTERVENTION_TYPES);
+      const rows = await tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, p.code AS project_code, s.name AS site_name,
+          (SELECT count(*)::int FROM intervention_equipment ie WHERE ie.intervention_id = i.id) AS n_eq
+        FROM interventions i JOIN projects p ON p.id = i.project_id LEFT JOIN sites s ON s.id = i.site_id
+        WHERE ${tsq ? tx`i.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${status ? tx`i.status = ${status}` : tx`i.status <> 'annulee'`} AND ${type ? tx`${type} = ANY(i.types)` : tx`true`}
+          AND ${site ? tx`i.site_id = ${site}` : tx`true`}
+        ORDER BY (i.status = 'terminee') DESC, i.started_on DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+      return { options, rows, filters: { status, type } };
+    }
+    if (view === "maintenance") {
+      const rows = await tx`SELECT mp.*, e.code, e.designation, s.name AS site_name FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
+          LEFT JOIN sites s ON s.id = e.site_id
+        WHERE mp.active AND e.archived_at IS NULL AND ${site ? tx`e.site_id = ${site}` : tx`true`}
+          AND ${tsq ? tx`e.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+        ORDER BY mp.next_due_on LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+      return { options, rows, filters: {} };
+    }
+    const rows = await tx`SELECT p.*, coalesce((SELECT sum(quantity) FROM stock_movements sm WHERE sm.part_id = p.id), 0)::text AS level,
+        (SELECT max(moved_on) FROM stock_movements sm WHERE sm.part_id = p.id) AS last_move
+      FROM parts p WHERE p.archived_at IS NULL AND ${sp.q ? tx`(app.norm(p.reference) LIKE ${"%" + sp.q.toLowerCase() + "%"} OR app.norm(p.designation) LIKE app.norm(${"%" + sp.q + "%"}))` : tx`true`}
+      ORDER BY p.reference LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+    return { options, rows, filters: {} };
+  });
+  const list = data.rows.slice(0, PAGE_SIZE);
+  const siteSel = { name: "site", label: t("fields.site_id"), value: site ?? "", options: data.options.sites ?? [] };
+
+  const actions = view === "parc" ? (canEdit && <div className="flex flex-wrap items-center gap-2">
+      <EquipmentImport organizations={data.options.organizations ?? []} sites={data.options.sites ?? []} projects={data.options.projects ?? []} />
+      <a href="/biomedical/export" className="text-sm text-accent hover:underline">{t("bio.equipment.export")}</a>
+      <CreateRecordButton kind="equipment" title={t("bio.equipment.new")} label={t("bio.equipment.new")} options={data.options} defaultOpen={sp.new === "equipment"} />
+    </div>)
+    : view === "interventions" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
+        defaults={{ started_on: today }} defaultOpen={sp.new === "intervention"} />)
+      : view === "stock" ? (canEdit && <div className="flex gap-2">
+          <CreateRecordButton kind="stockMovement" title={t("bio.stock.movement")} label={t("bio.stock.movement")} variant="outline" options={data.options} defaults={{ moved_on: today, kind: "entree" }} />
+          <CreateRecordButton kind="part" title={t("bio.stock.newPart")} label={t("bio.stock.newPart")} />
+        </div>) : null;
+
+  return (
+    <>
+      <PageHeader title={t("bio.title")} actions={actions} />
+      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("bio.title")}>
+        {VIEWS.map((v) => (
+          <Link key={v} href={`/biomedical?view=${v}`} aria-current={view === v ? "page" : undefined}
+            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
+            {t(`bio.views.${v}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {view === "parc" && (
+        <>
+          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-parc" selects={[
+            siteSel,
+            { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: EQUIPMENT_STATUSES.map((s) => ({ value: s, label: t(`enums.equipmentStatus.${s}`) })) },
+            { name: "crit", label: t("fields.criticality"), value: (data.filters as { crit?: string }).crit ?? "", options: CRITICALITIES.map((s) => ({ value: s, label: t(`enums.criticality.${s}`) })) },
+          ]} />
+          {list.length === 0 ? <EmptyState title={sp.q || site ? t("resources.emptyFiltered") : t("bio.equipment.empty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "code", header: t("fields.code"), className: "font-mono text-xs", render: (r) => <Link href={`/biomedical/equipment/${r.id}`} className="text-accent hover:underline">{String(r.code)}</Link> },
+              { key: "des", header: t("fields.designation"), render: (r) => (
+                <Link href={`/biomedical/equipment/${r.id}`} className="font-medium hover:underline">{String(r.designation)}
+                  <span className="block text-xs font-normal text-muted">{[r.manufacturer, r.model, r.serial_number ? `SN ${r.serial_number}` : null].filter(Boolean).join(" · ")}</span>
+                </Link>) },
+              { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => [r.site_name, r.location_name].filter(Boolean).join(" — ") || "—" },
+              { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
+                {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
+              { key: "crit", header: t("fields.criticality"), hideOnMobile: true, render: (r) => <StatusBadge kind="criticality" value={String(r.criticality)} /> },
+              { key: "due", header: t("fields.next_due_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.next_due
+                ? <span className={String(r.next_due) < today ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ q: sp.q, site: site ?? undefined, status: sp.status, crit: sp.crit }} />
+        </>
+      )}
+
+      {view === "interventions" && (
+        <>
+          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-itv" hidden={{ view: "interventions" }} selects={[
+            siteSel,
+            { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: INTERVENTION_STATUSES.map((s) => ({ value: s, label: t(`enums.interventionStatus.${s}`) })) },
+            { name: "type", label: t("fields.types"), value: (data.filters as { type?: string }).type ?? "", options: INTERVENTION_TYPES.map((s) => ({ value: s, label: t(`enums.interventionType.${s}`) })) },
+          ]} />
+          {list.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "t", header: t("fields.title"), render: (r) => (
+                <Link href={`/biomedical/interventions/${r.id}`} className="font-medium hover:underline">{String(r.title)}
+                  <span className="block text-xs font-normal text-muted">{[r.code, r.project_code, r.site_name, t("bio.itv.nEquipment", { n: Number(r.n_eq) })].filter(Boolean).join(" · ")}</span>
+                </Link>) },
+              { key: "ty", header: t("fields.types"), hideOnMobile: true, render: (r) => (r.types as string[]).map((x) => t(`enums.interventionType.${x}`)).join(", ") },
+              { key: "d", header: t("fields.started_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => d(r.started_on) },
+              { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="interventionStatus" value={String(r.status)} />
+                {r.result ? <StatusBadge kind="interventionResult" value={String(r.result)} /> : null}
+                {r.authorization_status !== "non_demandee" ? <StatusBadge kind="authorizationStatus" value={String(r.authorization_status)} /> : null}</span> },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view: "interventions", q: sp.q, site: site ?? undefined, status: sp.status, type: sp.type }} />
+        </>
+      )}
+
+      {view === "maintenance" && (
+        <>
+          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-mnt" hidden={{ view: "maintenance" }} selects={[siteSel]} />
+          {!canPlan && <p className="mb-2 text-xs text-muted">{t("bio.maintenance.hint")}</p>}
+          {list.length === 0 ? <EmptyState title={t("bio.maintenance.empty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "eq", header: t("fields.equipment_id"), render: (r) => <Link href={`/biomedical/equipment/${r.equipment_id}`} className="hover:underline">
+                <span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.designation)}<span className="block text-xs text-muted">{String(r.site_name ?? "")}</span></Link> },
+              { key: "l", header: t("fields.label"), render: (r) => <>{String(r.label)}<span className="block text-xs text-muted">{t("bio.maintenance.every", { n: Number(r.periodicity_months) })}</span></> },
+              { key: "last", header: t("fields.last_done_on"), hideOnMobile: true, render: (r) => d(r.last_done_on) },
+              { key: "next", header: t("fields.next_due_on"), className: "whitespace-nowrap", render: (r) => {
+                const st = planState(String(r.next_due_on).slice(0, 10), today);
+                return <span className="inline-flex items-center gap-1">{d(r.next_due_on)} <Badge tone={st === "overdue" ? "danger" : st === "soon" ? "warn" : "ok"}>{t(`bio.maintenance.${st}`)}</Badge></span>;
+              } },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view: "maintenance", q: sp.q, site: site ?? undefined }} />
+        </>
+      )}
+
+      {view === "stock" && (
+        <>
+          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-stock" hidden={{ view: "stock" }} />
+          {list.length === 0 ? <EmptyState title={t("bio.stock.empty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "ref", header: t("fields.reference"), className: "font-mono text-xs", render: (r) => String(r.reference) },
+              { key: "des", header: t("fields.designation"), render: (r) => String(r.designation) },
+              { key: "lvl", header: t("bio.stock.level"), className: "text-right whitespace-nowrap", render: (r) => <span className="inline-flex items-center gap-1">
+                {fmt.number(Number(r.level))} {String(r.unit ?? "")}{Number(r.level) <= Number(r.min_qty) && Number(r.min_qty) > 0 ? <Badge tone="warn">{t("bio.stock.belowMin")}</Badge> : null}</span> },
+              { key: "min", header: t("fields.min_qty"), hideOnMobile: true, className: "text-right", render: (r) => fmt.number(Number(r.min_qty)) },
+              { key: "last", header: t("fields.moved_on"), hideOnMobile: true, render: (r) => d(r.last_move) },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view: "stock", q: sp.q }} />
+        </>
+      )}
+    </>
+  );
 }

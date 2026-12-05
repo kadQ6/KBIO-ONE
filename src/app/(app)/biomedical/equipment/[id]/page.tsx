@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import QRCode from "qrcode";
+import { BioDelete } from "@/components/biomedical/bio-client";
+import { DataTable } from "@/components/list/data-table";
+import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { StatusBadge } from "@/components/status-badges";
+import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { planState } from "@/lib/domain/biomedical";
+import { loadOptions } from "@/lib/queries/options";
+
+export const metadata = { title: "Équipement" };
+
+export default async function EquipmentPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePage("biomedical.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const today = new Date().toISOString().slice(0, 10);
+  const canEdit = can(user.role, "biomedical.edit");
+  const canPlan = can(user.role, "biomedical.validate");
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const [eq] = await tx`SELECT e.*, o.name AS org_name, s.name AS site_name, l.name AS location_name FROM equipment e
+      LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id WHERE e.id = ${id}`;
+    if (!eq) return null;
+    const [history, plans, projects, reservations, options] = await Promise.all([
+      tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, ie.result AS eq_result
+         FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id WHERE ie.equipment_id = ${id} ORDER BY i.started_on DESC LIMIT 100`,
+      tx`SELECT * FROM maintenance_plans WHERE equipment_id = ${id} ORDER BY active DESC, next_due_on`,
+      tx`SELECT p.id, p.code, p.title FROM project_equipment pe JOIN projects p ON p.id = pe.project_id WHERE pe.equipment_id = ${id} ORDER BY p.code`,
+      tx`SELECT r.id, r.title, r.is_blocking, r.status, r.project_id, r.lift_evidence FROM reservations r WHERE r.equipment_id = ${id} ORDER BY (r.status <> 'levee') DESC, r.created_at DESC`,
+      loadOptions(tx, ["organizations", "sites", "locations", "projects"]),
+    ]);
+    return { eq, history, plans, projects, reservations, options };
+  });
+  if (!data) notFound();
+  const { eq } = data;
+  const url = `${(process.env.APP_URL ?? "").replace(/\/$/, "")}/b/${encodeURIComponent(String(eq.code))}`;
+  const qr = await QRCode.toString(url, { type: "svg", margin: 1, errorCorrectionLevel: "M" });
+  const blocking = data.reservations.filter((r) => r.is_blocking && r.status !== "levee");
+  const src = eq.source as { file?: string; row?: number } | null;
+  const warranty = eq.warranty_end ? (String(eq.warranty_end).slice(0, 10) >= today
+    ? t("bio.equipment.underWarranty", { date: d(eq.warranty_end) }) : t("bio.equipment.warrantyExpired")) : null;
+
+  return (
+    <>
+      <nav className="mb-1 text-xs text-muted"><Link href="/biomedical" className="hover:underline">{t("bio.title")}</Link> / <span className="font-mono">{String(eq.code)}</span></nav>
+      <PageHeader title={String(eq.designation)} description={<span className="inline-flex flex-wrap items-center gap-2">
+        <StatusBadge kind="equipmentStatus" value={String(eq.status)} /><StatusBadge kind="criticality" value={String(eq.criticality)} />
+        <span>{[eq.manufacturer, eq.model, eq.serial_number ? `SN ${eq.serial_number}` : null].filter(Boolean).join(" · ")}</span></span>}
+        actions={canEdit && <EditRecordTrigger kind="equipment" title={String(eq.designation)} initial={eq} options={data.options}
+          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>} />
+
+      {blocking.length > 0 && <Alert tone="danger" className="mb-4">{t("bio.equipment.blockingOpen", { n: blocking.length })}</Alert>}
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            {([["fields.code", <span key="c" className="font-mono">{String(eq.code)}</span>], ["fields.family", eq.family], ["fields.organization_id", eq.org_name],
+              ["fields.site_id", [eq.site_name, eq.location_name].filter(Boolean).join(" — ")], ["fields.commissioned_on", eq.commissioned_on ? d(eq.commissioned_on) : null],
+              ["fields.warranty_end", warranty]] as [string, unknown][]).map(([k, v]) => (
+              <div key={k}><dt className="text-xs text-muted">{t(k)}</dt><dd>{(v as React.ReactNode) || "—"}</dd></div>
+            ))}
+          </dl>
+          {eq.notes ? <p className="mt-3 whitespace-pre-line text-sm">{String(eq.notes)}</p> : null}
+          {src?.file && <p className="mt-2 text-xs text-muted">{t("bio.equipment.source", { file: src.file, row: src.row ?? 0 })}</p>}
+        </Card>
+        <Card>
+          <div className="mx-auto w-40 [&_svg]:h-auto [&_svg]:w-full" role="img" aria-label={t("bio.equipment.qr")} dangerouslySetInnerHTML={{ __html: qr }} />
+          <p className="mt-1 text-center font-mono text-sm">{String(eq.code)}</p>
+          <p className="text-center text-xs text-muted">{t("bio.equipment.qrHint")}</p>
+        </Card>
+      </div>
+
+      <section className="mt-6">
+        <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("bio.equipment.plans")}</h2>
+          {canPlan && <CreateRecordButton kind="maintenancePlan" title={t("bio.equipment.newPlan")} label={t("bio.equipment.newPlan")} size="sm" variant="outline"
+            context={{ equipment_id: id }} options={data.options} defaults={{ active: "true" }} />}</div>
+        {data.plans.length === 0 ? <p className="text-sm text-muted">{t("bio.maintenance.empty")}</p> : (
+          <DataTable rows={data.plans} rowKey={(r) => String(r.id)} columns={[
+            { key: "l", header: t("fields.label"), render: (r) => canPlan ? <EditRecordTrigger kind="maintenancePlan" title={String(r.label)} initial={r} context={{ equipment_id: id }} options={data.options}>{String(r.label)}</EditRecordTrigger>
+              : String(r.label) },
+            { key: "p", header: t("fields.periodicity_months"), render: (r) => t("bio.maintenance.every", { n: Number(r.periodicity_months) }) },
+            { key: "last", header: t("fields.last_done_on"), hideOnMobile: true, render: (r) => d(r.last_done_on) },
+            { key: "next", header: t("fields.next_due_on"), render: (r) => {
+              if (!r.active) return <Badge>{t("bio.maintenance.inactive")}</Badge>;
+              const st = planState(String(r.next_due_on).slice(0, 10), today);
+              return <span className="inline-flex items-center gap-1">{d(r.next_due_on)} <Badge tone={st === "overdue" ? "danger" : st === "soon" ? "warn" : "ok"}>{t(`bio.maintenance.${st}`)}</Badge></span>;
+            } },
+          ]} />
+        )}
+      </section>
+
+      <section className="mt-6">
+        <h2 className="mb-2 text-sm font-semibold">{t("bio.equipment.history")}</h2>
+        {data.history.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
+          <DataTable rows={data.history} rowKey={(r) => String(r.id)} columns={[
+            { key: "t", header: t("fields.title"), render: (r) => <Link href={`/biomedical/interventions/${r.id}`} className="font-medium hover:underline">{String(r.title)}
+              <span className="block text-xs font-normal text-muted">{String(r.code)} · {(r.types as string[]).map((x) => t(`enums.interventionType.${x}`)).join(", ")}</span></Link> },
+            { key: "d", header: t("fields.started_on"), className: "whitespace-nowrap", render: (r) => d(r.started_on) },
+            { key: "s", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="interventionStatus" value={String(r.status)} />
+              {r.result ? <StatusBadge kind="interventionResult" value={String(r.result)} /> : null}</span> },
+          ]} />
+        )}
+      </section>
+
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <section>
+          <h2 className="mb-2 text-sm font-semibold">{t("bio.equipment.projects")}</h2>
+          {data.projects.length === 0 ? <p className="text-sm text-muted">—</p> : (
+            <ul className="space-y-1 text-sm">{data.projects.map((p) => <li key={String(p.id)} className="flex items-center gap-2">
+              <Link href={`/projects/${p.id}?tab=technique`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}</Link>
+              {canEdit && <BioDelete kind="projectEquipment" id={String(p.id)} extra={id} />}</li>)}</ul>
+          )}
+        </section>
+        <section>
+          <h2 className="mb-2 text-sm font-semibold">{t("bio.itv.reservations")}</h2>
+          {data.reservations.length === 0 ? <p className="text-sm text-muted">—</p> : (
+            <ul className="space-y-1 text-sm">{data.reservations.map((r) => <li key={String(r.id)} className="flex flex-wrap items-center gap-2">
+              <StatusBadge kind="reservationStatus" value={String(r.status)} />{r.is_blocking ? <Badge tone="danger">{t("bio.pv.blocking")}</Badge> : null}
+              <Link href={`/projects/${r.project_id}?tab=risques`} className="hover:underline">{String(r.title)}</Link></li>)}</ul>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

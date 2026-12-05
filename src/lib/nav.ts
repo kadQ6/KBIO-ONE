@@ -26,6 +26,8 @@ export const NEW_ITEMS: NewItem[] = [
   { labelKey: "projects.new", href: "/projects?new=1", capability: "projects.create" },
   { labelKey: "business.newOpportunity", href: "/business?new=1", capability: "business.edit" },
   { labelKey: "projects.newAction", href: "/today?newAction=1", capability: "projects.view" },
+  { labelKey: "bio.equipment.new", href: "/biomedical?new=equipment", capability: "biomedical.edit" },
+  { labelKey: "bio.itv.new", href: "/biomedical?view=interventions&new=intervention", capability: "biomedical.edit" },
   { labelKey: "resources.newOrganization", href: "/resources?tab=organizations&new=1", capability: "resources.edit" },
   { labelKey: "resources.newContact", href: "/resources?tab=contacts&new=1", capability: "resources.edit" },
   { labelKey: "settings.entity.new", href: "/settings/entities?new=1", capability: "entities.manage" },

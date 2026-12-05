@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = ["/login", "/invite", "/manifest.webmanifest", "/icon.svg", "/api/health"];
+const PUBLIC = ["/login", "/invite", "/manifest.webmanifest", "/icon.svg", "/api/health", "/sw.js"];
 
 /** Redirection rapide sans session. La vérification réelle reste côté serveur (requireUser). */
 export function proxy(req: NextRequest) {

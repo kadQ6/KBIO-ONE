@@ -32,6 +32,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     UNION ALL
     (SELECT 'action', a.id, a.title, p.code, coalesce('/projects/' || a.project_id || '?tab=actions', '/today'), ts_rank(a.search, q.q)
        FROM actions a LEFT JOIN projects p ON p.id = a.project_id, q WHERE a.search @@ q.q ORDER BY 6 DESC LIMIT 10)
+    UNION ALL
+    (SELECT 'equipment', e.id, e.code || ' — ' || e.designation, concat_ws(' · ', e.manufacturer, e.model, e.serial_number), '/biomedical/equipment/' || e.id, ts_rank(e.search, q.q)
+       FROM equipment e, q WHERE e.search @@ q.q AND e.archived_at IS NULL ORDER BY 6 DESC LIMIT 10)
+    UNION ALL
+    (SELECT 'intervention', i.id, i.code || ' — ' || i.title, p.code, '/biomedical/interventions/' || i.id, ts_rank(i.search, q.q)
+       FROM interventions i JOIN projects p ON p.id = i.project_id, q WHERE i.search @@ q.q ORDER BY 6 DESC LIMIT 10)
     ORDER BY rank DESC`) : [];
 
   return (

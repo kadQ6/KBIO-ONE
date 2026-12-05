@@ -1,0 +1,209 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import {
+  AddEquipmentByCode, AddSignature, AuthorizePanel, BioDelete, GenerateReport, InterventionStatusButtons, PhotoUpload,
+} from "@/components/biomedical/bio-client";
+import { DataTable } from "@/components/list/data-table";
+import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { StatusBadge } from "@/components/status-badges";
+import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { loadIntervention } from "@/lib/queries/biomedical";
+import { loadOptions } from "@/lib/queries/options";
+
+export const metadata = { title: "Intervention" };
+
+export default async function InterventionPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePage("biomedical.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const dt = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const det = await loadIntervention(tx, id);
+    if (!det) return null;
+    const [w] = await tx`SELECT app.project_write_ok(tenant_id, project_id) AS w, app.project_manage_ok(tenant_id, project_id) AS m FROM interventions WHERE id = ${id}`;
+    const options = await loadOptions(tx, ["sites", "users", "projects", "parts", "equipment"], { projectId: String(det.itv.project_id), interventionId: id });
+    return { ...det, write: !!w?.w, manage: !!w?.m, options };
+  });
+  if (!data) notFound();
+  const { itv } = data;
+  const open = itv.status === "brouillon" || itv.status === "terminee";
+  const canEdit = can(user.role, "biomedical.edit") && data.write && open;
+  const canValidate = can(user.role, "biomedical.validate") && data.manage;
+  const blocking = Number(itv.blocking);
+  const ictx = { intervention_id: id };
+
+  return (
+    <>
+      <nav className="mb-1 text-xs text-muted">
+        <Link href="/biomedical?view=interventions" className="hover:underline">{t("bio.title")}</Link> / <span className="font-mono">{String(itv.code)}</span>
+      </nav>
+      <PageHeader title={String(itv.title)} description={<span className="inline-flex flex-wrap items-center gap-2">
+          <StatusBadge kind="interventionStatus" value={String(itv.status)} />
+          <span>{String(itv.code)} · <Link href={`/projects/${itv.project_id}?tab=technique`} className="hover:underline">{String(itv.project_code)}</Link>
+            {itv.site_name ? ` · ${itv.site_name}` : ""} · {(itv.types as string[]).map((x) => t(`enums.interventionType.${x}`)).join(", ")}</span>
+        </span>}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          {canEdit && <EditRecordTrigger kind="intervention" title={String(itv.title)} initial={itv} context={{ project_id: String(itv.project_id) }} options={data.options}
+            className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>}
+          {data.write && <InterventionStatusButtons id={id} status={String(itv.status)} canValidate={canValidate} />}
+        </div>} />
+
+      {!open && <Alert tone="info" className="mb-4">{itv.status === "validee" ? t("bio.itv.locked") : t("bio.itv.cancelled")}</Alert>}
+
+      {/* Trois décisions distinctes : résultat technique, validation qualité, autorisation clinique */}
+      <div className="mb-6 grid gap-3 md:grid-cols-3">
+        <Card>
+          <p className="text-xs text-muted">{t("bio.itv.technical")}</p>
+          <p className="mt-1">{itv.result ? <StatusBadge kind="interventionResult" value={String(itv.result)} /> : <span className="text-muted">{t("bio.pv.none")}</span>}</p>
+          <p className="mt-1 text-xs text-muted">{[itv.lead_name, itv.co_workers].filter(Boolean).join(", ")} · {d(itv.started_on)}{itv.ended_on && itv.ended_on !== itv.started_on ? ` → ${d(itv.ended_on)}` : ""}</p>
+        </Card>
+        <Card>
+          <p className="text-xs text-muted">{t("bio.itv.quality")}</p>
+          <p className="mt-1 text-sm">{itv.validated_at ? t("bio.itv.validatedBy", { name: String(itv.validator_name), date: dt(itv.validated_at) }) : <span className="text-muted">{t("bio.pv.notValidated")}</span>}</p>
+        </Card>
+        <Card>
+          <p className="text-xs text-muted">{t("bio.itv.clinical")}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <StatusBadge kind="authorizationStatus" value={String(itv.authorization_status)} />
+            {blocking > 0 && <Badge tone="danger">{t("bio.itv.blocking", { n: blocking })}</Badge>}
+            {itv.status === "validee" && canValidate && <AuthorizePanel id={id} current={String(itv.authorization_status)} signatory={itv.client_signatory as string | null} />}
+          </div>
+          {itv.authorized_at && <p className="mt-1 text-xs text-muted">{String(itv.authorizer_name)} · {dt(itv.authorized_at)}{itv.client_signatory ? ` · ${itv.client_signatory}` : ""}</p>}
+          {itv.authorization_note && <p className="mt-1 text-xs">{String(itv.authorization_note)}</p>}
+        </Card>
+      </div>
+
+      {(itv.work_done || itv.recommendations) && (
+        <Card className="mb-6 space-y-2 text-sm">
+          {itv.work_done && <div><p className="text-xs text-muted">{t("fields.work_done")}</p><p className="whitespace-pre-line">{String(itv.work_done)}</p></div>}
+          {itv.recommendations && <div><p className="text-xs text-muted">{t("fields.recommendations")}</p><p className="whitespace-pre-line">{String(itv.recommendations)}</p></div>}
+        </Card>
+      )}
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.equipment")}</h2>
+          {canEdit && <AddEquipmentByCode interventionId={id} />}
+        </div>
+        {data.equipment.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <DataTable rows={data.equipment} rowKey={(r) => String(r.id)} columns={[
+            { key: "c", header: t("fields.code"), className: "font-mono text-xs", render: (r) => <Link href={`/biomedical/equipment/${r.equipment_id}`} className="text-accent hover:underline">{String(r.code)}</Link> },
+            { key: "d", header: t("fields.designation"), render: (r) => <>{String(r.designation)}<span className="block text-xs text-muted">{[r.manufacturer, r.model, r.serial_number].filter(Boolean).join(" · ")}</span></> },
+            { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <BioDelete kind="interventionEquipment" id={String(r.id)} /> : null },
+          ]} />
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.measurements")}</h2>
+          {canEdit && <CreateRecordButton kind="measurement" title={t("bio.itv.newMeasurement")} label={t("bio.itv.newMeasurement")} size="sm" variant="outline" context={ictx} options={data.options} />}
+        </div>
+        <p className="mb-2 text-xs text-muted">{t("bio.itv.criterionHint")}</p>
+        {data.measurements.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <DataTable rows={data.measurements} rowKey={(r) => String(r.id)} columns={[
+            { key: "l", header: t("fields.label"), render: (r) => <>{String(r.label)}{r.equipment_code ? <span className="ml-1 font-mono text-xs text-muted">{String(r.equipment_code)}</span> : null}</> },
+            { key: "v", header: t("fields.value"), className: "whitespace-nowrap text-right", render: (r) => `${fmt.number(Number(r.value))} ${r.unit ?? ""}` },
+            { key: "c", header: t("bio.pv.criterion"), hideOnMobile: true, render: (r) => r.min_value === null && r.max_value === null ? <span className="text-muted">{t("bio.pv.noCriterion")}</span>
+              : <>{[r.min_value !== null ? `≥ ${fmt.number(Number(r.min_value))}` : null, r.max_value !== null ? `≤ ${fmt.number(Number(r.max_value))}` : null].filter(Boolean).join(" ")}
+                <span className="block text-xs text-muted">{String(r.criterion_source)}</span></> },
+            { key: "ok", header: t("bio.pv.compliance"), render: (r) => r.compliant === null ? "—" : <Badge tone={r.compliant ? "ok" : "danger"}>{r.compliant ? t("bio.pv.ok") : t("bio.pv.ko")}</Badge> },
+            { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <BioDelete kind="measurement" id={String(r.id)} /> : null },
+          ]} />
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.reservations")}</h2>
+          {data.write && open && <CreateRecordButton kind="reservation" title={t("bio.itv.newReservation")} label={t("bio.itv.newReservation")} size="sm" variant="outline"
+            context={{ project_id: String(itv.project_id), intervention_id: id }} options={data.options} defaults={{ site_id: String(itv.site_id ?? "") }} omit={["lift_evidence"]} />}
+        </div>
+        {data.reservations.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <ul className="space-y-1 text-sm">{data.reservations.map((r) => (
+            <li key={String(r.id)} className="flex flex-wrap items-center gap-2">
+              <StatusBadge kind="reservationStatus" value={String(r.status)} />{r.is_blocking ? <Badge tone="danger">{t("bio.pv.blocking")}</Badge> : null}
+              <EditRecordTrigger kind="reservation" title={String(r.title)} initial={r} context={{ project_id: String(r.project_id), intervention_id: String(r.intervention_id ?? "") }} options={data.options}>{String(r.title)}</EditRecordTrigger>
+              {r.equipment_code ? <span className="font-mono text-xs text-muted">{String(r.equipment_code)}</span> : null}
+              {r.status === "levee" ? <span className="text-xs text-muted">✓ {String(r.lifted_by_name ?? "")} — {String(r.lift_evidence ?? "")}</span> : null}
+            </li>))}</ul>
+        )}
+      </section>
+
+      {((itv.types as string[]).includes("formation") || data.attendees.length > 0) && (
+        <section className="mb-6">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{t("bio.itv.attendees")}</h2>
+            {canEdit && <CreateRecordButton kind="trainingAttendee" title={t("bio.itv.newAttendee")} label={t("bio.itv.newAttendee")} size="sm" variant="outline" context={ictx} />}
+          </div>
+          {data.attendees.length === 0 ? <p className="text-sm text-muted">—</p> : (
+            <ul className="space-y-1 text-sm">{data.attendees.map((a) => <li key={String(a.id)} className="flex items-center gap-2">
+              {String(a.full_name)} <span className="text-xs text-muted">{[a.job_title, a.organization].filter(Boolean).join(" · ")}</span>
+              {canEdit && <BioDelete kind="attendee" id={String(a.id)} />}</li>)}</ul>
+          )}
+        </section>
+      )}
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.parts")}</h2>
+          {canEdit && <CreateRecordButton kind="stockMovement" title={t("bio.itv.consume")} label={t("bio.itv.consume")} size="sm" variant="outline"
+            context={{ ...ictx, kind: "sortie" }} options={data.options} defaults={{ moved_on: String(itv.started_on).slice(0, 10) }} />}
+        </div>
+        {data.parts.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <ul className="space-y-1 text-sm">{data.parts.map((p, i) => <li key={i}><span className="font-mono text-xs text-muted">{String(p.reference)}</span> {String(p.designation)} × {fmt.number(-Number(p.quantity))} {String(p.unit ?? "")}</li>)}</ul>
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.photos")}</h2>
+          {canEdit && <PhotoUpload interventionId={id} />}
+        </div>
+        {data.photos.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <div className="flex flex-wrap gap-3">{data.photos.map((p) => (
+            <figure key={String(p.id)} className="w-40">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <a href={`/documents/${p.document_id}?inline=1`} target="_blank" rel="noopener noreferrer"><img src={`/documents/${p.document_id}?inline=1`} alt={String(p.caption ?? p.filename)} className="h-28 w-40 rounded border border-border object-cover" /></a>
+              <figcaption className="flex items-center justify-between gap-1 text-xs text-muted"><span className="truncate">{String(p.caption ?? "")}</span>{canEdit && <BioDelete kind="photo" id={String(p.id)} />}</figcaption>
+            </figure>))}</div>
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.signatures")}</h2>
+          {canEdit && <AddSignature interventionId={id} />}
+        </div>
+        {data.signatures.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <div className="flex flex-wrap gap-3">{data.signatures.map((s) => (
+            <figure key={String(s.id)} className="w-48 rounded border border-border bg-white p-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={String(s.image_png)} alt={`${t("bio.itv.signatureOf")} ${s.signer_name}`} className="h-16 w-full object-contain" />
+              <figcaption className="text-xs text-slate-700">{String(s.signer_name)} · {t(`enums.signerRole.${s.signer_role}`)}<span className="block text-slate-500">{dt(s.signed_at)}</span></figcaption>
+            </figure>))}</div>
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.reports")}</h2>
+          {data.write && itv.status !== "annulee" && <GenerateReport interventionId={id} />}
+        </div>
+        {data.reports.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <ul className="space-y-1 text-sm">{data.reports.map((r) => (
+            <li key={String(r.report_no)}><a href={`/documents/${r.document_id}`} className="text-accent hover:underline">PV n° {String(r.report_no)}</a>
+              <span className="text-xs text-muted"> · {t(`enums.interventionStatus.${r.intervention_status}`)} · {String(r.author ?? "")} · {dt(r.created_at)}</span></li>))}</ul>
+        )}
+      </section>
+    </>
+  );
+}

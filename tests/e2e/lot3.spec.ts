@@ -155,7 +155,8 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await page.locator("input[type=file][name=file]").setInputFiles({ name: `releve-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
     await page.locator("form button[type=submit]", { hasText: "Importer un relevé" }).click();
     await expect(page.getByText("2 ligne(s) importée(s), 0 doublon(s) ignoré(s), 0 ligne(s) illisible(s).")).toBeVisible();
-    // Ré-import : dédoublonnage
+    // Ré-import : dédoublonnage (page rechargée : le formulaire est re-rendu après le premier import)
+    await page.reload();
     await page.locator("input[type=file][name=file]").setInputFiles({ name: `releve-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
     await page.locator("form button[type=submit]", { hasText: "Importer un relevé" }).click();
     await expect(page.getByText("0 ligne(s) importée(s), 2 doublon(s) ignoré(s), 0 ligne(s) illisible(s).")).toBeVisible();
@@ -166,7 +167,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
 
   test("technicien : ni achats ni finances", async ({ page }) => {
     await login(page, "tech@exemple.test");
-    await page.goto("/projects?reset=1");
+    await page.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await page.getByRole("link", { name: /Installation bloc opératoire/ }).click();
     await expect(page.getByRole("heading", { name: "[FICTIF] Installation bloc opératoire" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Achats" })).toHaveCount(0);
@@ -177,7 +178,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
 
   test("lecture : achats en consultation, finances projet inaccessibles", async ({ page }) => {
     await login(page, "lecture@exemple.test");
-    await page.goto("/projects?reset=1");
+    await page.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await page.getByRole("link", { name: /Installation bloc opératoire/ }).click();
     await page.getByRole("link", { name: "Achats" }).click();
     await expect(page.getByRole("button", { name: "Nouvelle demande d'achat" })).toHaveCount(0);

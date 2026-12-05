@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-04_
+_Dernière mise à jour : 2026-12-05_
 
 ## État des lots
 | Lot | État | Notes |
@@ -9,8 +9,9 @@ _Dernière mise à jour : 2026-12-04_
 | 1 Référentiels / projets / Aujourd'hui | ✅ terminé | Voir détail ci-dessous ; restes listés |
 | 2 Business | ✅ terminé | Recette 1 couverte en E2E ; restes listés |
 | 3 Finances | ✅ terminé | Recette 3 couverte en E2E ; restes listés |
-| 4 Biomédical | ⏳ prochain | |
-| 5–7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
+| 4 Biomédical | ✅ terminé | Recette 4 couverte en E2E ; restes listés |
+| 5 Connecteurs | ⏳ prochain | Choix messagerie Hostinger requis |
+| 6–7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
 
 ## Lot 0 — livré
 - Migration `0001_foundation` : tenants, users, memberships (+ restriction par entité), legal_entities, sessions, invitations, login_attempts, audit_events append-only, fonctions RLS (`app.tenant_ok`, `app.entity_ok`, `app.has_role`), triggers standards.
@@ -35,6 +36,24 @@ _Dernière mise à jour : 2026-12-04_
 - Chaque pièce conserve montant d'origine, taux, date et source (`resolveFx`, refus si taux manquant) ; montant projet généré.
 - Indicateurs (`projectFinance`) : contractualisé, facturé, encaissé, créances (échues), engagé = max(commandé, facturé) par commande, encouru = max(reçu, facturé), décaissé, reste à engager/payer, trésorerie projet, coût final estimé, marge et taux ; budget mensuel prévu/engagé/réalisé.
 - Écrans : onglets projet Achats (demande → approbation → envoi → réceptions, alerte facturé > commandé) et Finances (KPI, contrats, budget depuis offre validée/copie/vide, factures, paiements, avoirs, notes de frais) ; module Finances (synthèse par projet, créances échues + brouillon de relance, fournisseurs à payer, paiements, banque : import CSV/XLSX dédoublonné, suggestions et rapprochement manuel, solde bancaire distinct ; clôtures mensuelles) ; export comptable Excel ; Aujourd'hui : créances échues et commandes à approuver.
+
+## Lot 4 — livré
+- Migration `0005_biomedical` (+ down testé) : equipment (code `EQ-NNNNNN`, dédoublonnage fabricant+modèle+série, provenance d'import), project_equipment, equipment_documents, maintenance_plans, parts + stock_movements (jamais négatif, append-only), interventions (code `INT-AAAA-NNNNN`, types multiples, `client_uuid` + `payload_hash`), intervention_equipment, measurements (critère min/max uniquement avec source), training_attendees, signatures (immuables, SHA-256), intervention_photos, intervention_reports (PV versionnés) ; réserves liées à une intervention/un équipement.
+- Trois décisions séparées en base : résultat technique (technicien), validation qualité (responsable projet/direction/admin, fige l'intervention), autorisation d'exploitation clinique (humaine, signataire client obligatoire, impossible si non conforme ou réserve bloquante ouverte sur l'intervention ou l'équipement). Maintenance préventive validée → plan recalé.
+- Écrans : Biomédical (parc filtré/paginé, import XLSX/CSV en 2 étapes, export Excel ; interventions ; échéancier de maintenance ; stock), fiche équipement (QR imprimable → `/b/CODE`, garantie, plans, historique, réserves), fiche intervention (équipements par code/scan, mesures, réserves, participants, pièces, photos, signatures, PV PDF filigrané « BROUILLON » tant que non validé), onglet projet Technique, Aujourd'hui (maintenances en retard, interventions à valider), recherche globale, « + Nouveau ».
+- Terrain `/field` : hors ligne (service worker + IndexedDB), brouillons par utilisateur, synchronisation explicite idempotente (aucun doublon ; conflit signalé, brouillon conservé, « créer comme nouvelle »), photos envoyées après synchro ; cache vidé à la connexion.
+- Seed : 2 équipements [FICTIF] + 1 plan de maintenance (idempotent).
+
+## Tests exécutés (2026-12-05, lot 4)
+- `npm test` : 119/119 ✅ (dont db biomédical 11 : code/doublon, RLS finance/autre tenant, plans, idempotence `client_uuid`, critère sans source refusé, résultat obligatoire, signatures immuables, validation par rôle + verrou + plan recalé, autorisation bloquée par réserve puis accordée, non conforme jamais autorisé, stock ; unit biomédical 7).
+- `npm run test:e2e` : 12/12 ✅ dont recette 4 (import CSV avec doublon ignoré → technicien hors ligne : brouillon avec équipement, réserve bloquante, signature → retour réseau, synchro, une seule intervention → validation qualité → PV PDF → autorisation refusée (réserve) → levée avec preuve → autorisation ; lecture sans action). Correctifs de robustesse E2E lots 1/3 (pagination des listes, re-rendu après import).
+- lint ✅ · typecheck ✅ · build ✅.
+
+## Restes connus lot 4 (non bloquants)
+- OCR de plaque signalétique : lot 6. Import : doublons ignorés (pas de mise à jour d'équipements existants).
+- Réservation de pièces non implémentée (consommation directe uniquement).
+- Une autorisation accordée n'est pas révoquée automatiquement si une réserve bloquante apparaît ensuite (alerte affichée sur l'équipement).
+- Scan QR caméra selon navigateur (BarcodeDetector) ; saisie du code en repli. Photos WebP non intégrées au PV (JPEG/PNG oui).
 
 ## Tests exécutés (2026-12-04, lot 3)
 - `npm test` : 101/101 ✅ (dont unit finance 8 : indicateurs sans double comptage en 2 devises, rapprochement, relevés ; db finance 11 : flux achats et rôles, réception, technicien, immutabilité/doublons de factures, affectations, avoirs, budget verrouillé, clôture, autre tenant).
@@ -83,4 +102,4 @@ _Dernière mise à jour : 2026-12-04_
 - Stockage des originaux en production : adaptateur local seulement (Vercel = système de fichiers éphémère) ; choisir un stockage objet (S3, R2, Supabase Storage…) avant mise en ligne.
 
 ## Prochaine tâche
-Lot 4 : Biomédical — référentiel équipements, import parc, interventions, réserves, PDF, terrain/PWA, synchronisation hors ligne.
+Lot 5 : Connecteurs — nécessite le choix du connecteur messagerie (IMAP/SMTP Hostinger ou autre) ; aucun envoi externe sans confirmation.

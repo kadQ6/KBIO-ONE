@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
+import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
 import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
@@ -32,7 +33,7 @@ const monthStart = z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullish().or(z.lit
 const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v || null);
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
-export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts";
+export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts";
 
 export interface FieldSpec {
   name: string;
@@ -218,12 +219,14 @@ export const RECORD_DEFS = {
     table: "reservations",
     capability: "projects.view",
     schema: z.object({
-      project_id: reqId, title: req(300), location_text: txt(300), site_id: id, is_blocking: z.boolean(),
+      project_id: reqId, intervention_id: id, equipment_id: id, title: req(300), location_text: txt(300), site_id: id, is_blocking: z.boolean(),
       action_required: txt(2000), evidence: txt(2000), status: z.enum(RESERVATION_STATUSES), lift_evidence: txt(2000),
     }),
     fields: [
       projectId,
+      { name: "intervention_id", type: "text", hidden: true },
       { name: "title", type: "text", required: true, full: true },
+      { name: "equipment_id", type: "select", source: "equipment", full: true },
       { name: "site_id", type: "select", source: "sites" }, { name: "location_text", type: "text" },
       { name: "is_blocking", type: "checkbox", full: true },
       { name: "action_required", type: "textarea", full: true }, { name: "evidence", type: "textarea", full: true },
@@ -550,6 +553,122 @@ export const RECORD_DEFS = {
       { name: "notes", type: "textarea", full: true },
     ],
     revalidate: ["layout:/finance", "layout:/projects"],
+  },
+  equipment: {
+    table: "equipment",
+    capability: "biomedical.edit",
+    schema: z.object({
+      code: z.string().trim().toUpperCase().regex(/^[A-Z0-9._/-]{1,40}$/).nullish().or(z.literal("")).transform((v) => v || ""),
+      designation: req(300), family: txt(100), manufacturer: txt(200), model: txt(200), serial_number: txt(100),
+      organization_id: id, site_id: id, location_id: id, status: z.enum(EQUIPMENT_STATUSES), criticality: z.enum(CRITICALITIES),
+      commissioned_on: date, warranty_end: date, notes: txt(5000),
+    }),
+    fields: [
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "code", type: "text" }, { name: "family", type: "text" },
+      { name: "manufacturer", type: "text" }, { name: "model", type: "text" }, { name: "serial_number", type: "text" },
+      { name: "status", type: "select", options: EQUIPMENT_STATUSES, enumKey: "equipmentStatus", required: true, defaultValue: "en_service" },
+      { name: "criticality", type: "select", options: CRITICALITIES, enumKey: "criticality", required: true, defaultValue: "moyenne" },
+      { name: "organization_id", type: "select", source: "organizations", full: true },
+      { name: "site_id", type: "select", source: "sites" }, { name: "location_id", type: "select", source: "locations" },
+      { name: "commissioned_on", type: "date" }, { name: "warranty_end", type: "date" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  maintenancePlan: {
+    table: "maintenance_plans",
+    capability: "biomedical.validate",
+    schema: z.object({
+      equipment_id: reqId, project_id: id, label: req(300), periodicity_months: intRange(1, 120), last_done_on: date, next_due_on: reqDate,
+      active: z.boolean(), notes: txt(2000),
+    }),
+    fields: [
+      { name: "equipment_id", type: "text", hidden: true, required: true },
+      { name: "label", type: "text", required: true, full: true },
+      { name: "periodicity_months", type: "number", required: true, min: 1, max: 120, defaultValue: "12" },
+      { name: "next_due_on", type: "date", required: true }, { name: "last_done_on", type: "date" },
+      { name: "project_id", type: "select", source: "projects" },
+      { name: "active", type: "checkbox", defaultValue: "true" }, { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/biomedical", "/today"],
+  },
+  part: {
+    table: "parts",
+    capability: "biomedical.edit",
+    schema: z.object({ reference: req(100), designation: req(300), unit: txt(30), min_qty: dec(0) }),
+    fields: [
+      { name: "reference", type: "text", required: true }, { name: "unit", type: "text" },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "min_qty", type: "text", defaultValue: "0" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  stockMovement: {
+    table: "stock_movements",
+    capability: "biomedical.edit",
+    schema: z.object({
+      part_id: reqId, intervention_id: id, kind: z.enum(STOCK_KINDS), quantity: signedDec, moved_on: reqDate, notes: txt(1000),
+    }).transform((d) => ({ ...d, quantity: d.kind === "sortie" ? String(-Math.abs(Number(d.quantity))) : d.kind === "entree" ? String(Math.abs(Number(d.quantity))) : d.quantity })),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true },
+      { name: "part_id", type: "select", source: "parts", required: true, full: true },
+      { name: "kind", type: "select", options: STOCK_KINDS, enumKey: "stockKind", required: true, defaultValue: "sortie" },
+      { name: "quantity", type: "text", required: true }, { name: "moved_on", type: "date", required: true },
+      { name: "notes", type: "text", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  intervention: {
+    table: "interventions",
+    capability: "biomedical.edit",
+    schema: z.object({
+      project_id: reqId, site_id: id, types: z.array(z.enum(INTERVENTION_TYPES)).min(1), title: req(300), started_on: reqDate, ended_on: date,
+      lead_id: id, co_workers: txt(500), work_done: txt(20000), result: z.enum(INTERVENTION_RESULTS).nullish().or(z.literal("")).transform((v) => v || null),
+      recommendations: txt(10000), duration_hours: optDec(), downtime_hours: optDec(),
+    }),
+    fields: [
+      { name: "project_id", type: "select", source: "projects", required: true, full: true },
+      { name: "title", type: "text", required: true, full: true },
+      { name: "types", type: "multiselect", options: INTERVENTION_TYPES, enumKey: "interventionType", required: true, full: true },
+      { name: "started_on", type: "date", required: true }, { name: "ended_on", type: "date" },
+      { name: "site_id", type: "select", source: "sites" }, { name: "lead_id", type: "select", source: "users" },
+      { name: "co_workers", type: "text", full: true },
+      { name: "work_done", type: "textarea", full: true },
+      { name: "result", type: "select", options: INTERVENTION_RESULTS, enumKey: "interventionResult" },
+      { name: "duration_hours", type: "text" }, { name: "downtime_hours", type: "text" },
+      { name: "recommendations", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/biomedical", "/projects/:project"],
+  },
+  measurement: {
+    table: "measurements",
+    capability: "biomedical.edit",
+    schema: z.object({
+      intervention_id: reqId, equipment_id: id, label: req(200), value: signedDec, unit: txt(30),
+      min_value: signedDec.nullish().or(z.literal("")).transform((v) => v || null), max_value: signedDec.nullish().or(z.literal("")).transform((v) => v || null),
+      criterion_source: txt(500),
+    }).refine((d) => (d.min_value === null && d.max_value === null) || !!d.criterion_source, { path: ["criterion_source"], message: "source" }),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true, required: true },
+      { name: "label", type: "text", required: true, full: true },
+      { name: "value", type: "text", required: true }, { name: "unit", type: "text" },
+      { name: "equipment_id", type: "select", source: "equipment", full: true },
+      { name: "min_value", type: "text" }, { name: "max_value", type: "text" },
+      { name: "criterion_source", type: "text", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  trainingAttendee: {
+    table: "training_attendees",
+    capability: "biomedical.edit",
+    schema: z.object({ intervention_id: reqId, full_name: req(200), job_title: txt(200), organization: txt(200) }),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true, required: true },
+      { name: "full_name", type: "text", required: true, full: true },
+      { name: "job_title", type: "text" }, { name: "organization", type: "text" },
+    ],
+    revalidate: ["layout:/biomedical"],
   },
 } satisfies Record<string, RecordDef>;
 

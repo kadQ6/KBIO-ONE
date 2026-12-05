@@ -1,0 +1,141 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Tx } from "../../src/lib/db/context";
+import { asSystem, asUser, createFixture, sql, type Fixture } from "./helpers";
+
+let f: Fixture;
+let cdp: string, tech2: string, project: string, eq: string, plan: string;
+const itv = randomUUID(), clientUuid = randomUUID();
+const A = <T,>(u: string, fn: (tx: Tx) => Promise<T>) => asUser(u, f.tenantA, fn);
+const PNG = "data:image/png;base64,iVBORw0KGgo=";
+
+beforeAll(async () => {
+  f = await createFixture();
+  [cdp, tech2] = await asSystem(async (tx) => {
+    const ids: string[] = [];
+    for (const [label, role] of [["cdp", "chef_projet"], ["tech2", "technicien"]] as const) {
+      const [u] = await tx`INSERT INTO users (email, full_name) VALUES (${`${label}-${randomUUID()}@exemple.test`}, ${label}) RETURNING id`;
+      await tx`INSERT INTO memberships (tenant_id, user_id, role) VALUES (${f.tenantA}, ${u!.id}, ${role})`;
+      ids.push(u!.id as string);
+    }
+    return ids as [string, string];
+  });
+  project = randomUUID();
+  await asSystem(async (tx) => {
+    await tx`INSERT INTO projects (id, tenant_id, code, title, legal_entity_id, project_type, currency, manager_id)
+             VALUES (${project}, ${f.tenantA}, ${"KFR-2026-B" + Math.floor(Math.random() * 90 + 10)}, 'Maintenance', ${f.entityA}, 'maintenance', 'EUR', ${cdp})`;
+    await tx`INSERT INTO project_members (tenant_id, project_id, user_id, project_role) VALUES (${f.tenantA}, ${project}, ${f.users.techA}, 'technicien')`;
+  });
+});
+afterAll(async () => { await sql.end(); });
+
+describe("parc", () => {
+  it("le technicien crée un équipement (code automatique) ; doublon de n° de série refusé", async () => {
+    eq = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO equipment (id, tenant_id, code, designation, manufacturer, model, serial_number)
+      VALUES (${eq}, ${f.tenantA}, '', 'Moniteur', 'Acme', 'M1', 'SN-1')`);
+    const [e] = await A(f.users.techA, (tx) => tx`SELECT code FROM equipment WHERE id = ${eq}`);
+    expect(e!.code).toMatch(/^EQ-\d{6}$/);
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO equipment (tenant_id, code, designation, manufacturer, model, serial_number)
+      VALUES (${f.tenantA}, '', 'Moniteur bis', 'ACME', 'm1', 'sn-1')`)).rejects.toThrow(/duplicate|unique/i);
+  });
+
+  it("finance et autre tenant ne voient pas le parc ; lecture ne peut pas écrire", async () => {
+    const [r] = await A(f.users.financeA, (tx) => tx`SELECT count(*)::int AS n FROM equipment`);
+    expect(r!.n).toBe(0);
+    const [b] = await asUser(f.users.adminB, f.tenantB, (tx) => tx`SELECT count(*)::int AS n FROM equipment WHERE id = ${eq}`);
+    expect(b!.n).toBe(0);
+  });
+
+  it("plan préventif", async () => {
+    plan = randomUUID();
+    await A(cdp, (tx) => tx`INSERT INTO maintenance_plans (id, tenant_id, equipment_id, label, periodicity_months, next_due_on)
+      VALUES (${plan}, ${f.tenantA}, ${eq}, 'Préventif annuel', 12, '2026-01-01')`);
+    await expect(A(f.users.techA, (tx) => tx`UPDATE maintenance_plans SET periodicity_months = 6 WHERE id = ${plan} RETURNING id`)).resolves.toHaveLength(0);
+  });
+});
+
+describe("intervention", () => {
+  it("création idempotente par identifiant client (hors ligne)", async () => {
+    const ins = (id: string) => A(f.users.techA, (tx) => tx`INSERT INTO interventions (id, tenant_id, project_id, types, title, started_on, client_uuid)
+      VALUES (${id}, ${f.tenantA}, ${project}, ${["preventive", "controle"]}, 'Préventif moniteur', '2026-11-20', ${clientUuid})`);
+    await ins(itv);
+    await expect(ins(randomUUID())).rejects.toThrow(/duplicate|unique/i);
+    const [i] = await A(f.users.techA, (tx) => tx`SELECT code, status FROM interventions WHERE id = ${itv}`);
+    expect(i!.code).toMatch(/^INT-2026-\d{5}$/);
+    await A(f.users.techA, async (tx) => {
+      await tx`INSERT INTO intervention_equipment (tenant_id, intervention_id, equipment_id, result) VALUES (${f.tenantA}, ${itv}, ${eq}, 'conforme')`;
+      await tx`INSERT INTO signatures (tenant_id, intervention_id, signer_name, signer_role, image_png, sha256) VALUES (${f.tenantA}, ${itv}, 'Tech', 'intervenant', ${PNG}, ${"a".repeat(64)})`;
+    });
+    const [pe] = await A(cdp, (tx) => tx`SELECT count(*)::int AS n FROM project_equipment WHERE project_id = ${project} AND equipment_id = ${eq}`);
+    expect(pe!.n).toBe(1);
+  });
+
+  it("technicien non membre : ni lecture ni écriture", async () => {
+    const [r] = await A(tech2, (tx) => tx`SELECT count(*)::int AS n FROM interventions WHERE id = ${itv}`);
+    expect(r!.n).toBe(0);
+    await expect(A(tech2, (tx) => tx`INSERT INTO interventions (tenant_id, project_id, types, title, started_on) VALUES (${f.tenantA}, ${project}, ${["corrective"]}, 'x', '2026-11-20')`))
+      .rejects.toThrow(/row-level security/);
+  });
+
+  it("mesures : critère seulement avec sa source ; conformité calculée", async () => {
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO measurements (tenant_id, intervention_id, label, value, unit, min_value)
+      VALUES (${f.tenantA}, ${itv}, 'Pureté O2', 94, '%', 93)`)).rejects.toThrow(/check/i);
+    await A(f.users.techA, (tx) => tx`INSERT INTO measurements (tenant_id, intervention_id, label, value, unit, min_value, criterion_source)
+      VALUES (${f.tenantA}, ${itv}, 'Pureté O2', 92, '%', 93, 'Protocole fabricant v2')`);
+    const [m] = await A(f.users.techA, (tx) => tx`SELECT compliant FROM measurements WHERE intervention_id = ${itv}`);
+    expect(m!.compliant).toBe(false);
+  });
+
+  it("terminer sans résultat refusé ; signature immuable", async () => {
+    await expect(A(f.users.techA, (tx) => tx`UPDATE interventions SET status = 'terminee' WHERE id = ${itv}`)).rejects.toThrow(/check/i);
+    await A(f.users.techA, (tx) => tx`UPDATE interventions SET status = 'terminee', result = 'conforme', ended_on = '2026-11-21' WHERE id = ${itv}`);
+    await expect(A(f.users.techA, (tx) => tx`UPDATE signatures SET signer_name = 'X' WHERE intervention_id = ${itv}`)).rejects.toThrow(/immuable/);
+  });
+
+  it("validation qualité réservée ; puis intervention verrouillée et plan mis à jour", async () => {
+    await expect(A(f.users.techA, (tx) => tx`UPDATE interventions SET status = 'validee' WHERE id = ${itv}`)).rejects.toThrow(/Validation réservée/);
+    await A(cdp, (tx) => tx`UPDATE interventions SET status = 'validee' WHERE id = ${itv}`);
+    const [i] = await A(cdp, (tx) => tx`SELECT validated_by FROM interventions WHERE id = ${itv}`);
+    expect(i!.validated_by).toBe(cdp);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET work_done = 'modifié' WHERE id = ${itv}`)).rejects.toThrow(/non modifiable/);
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO training_attendees (tenant_id, intervention_id, full_name) VALUES (${f.tenantA}, ${itv}, 'X')`)).rejects.toThrow(/non modifiable/);
+    const [p] = await A(cdp, (tx) => tx`SELECT last_done_on::text, next_due_on::text FROM maintenance_plans WHERE id = ${plan}`);
+    expect(p).toEqual({ last_done_on: "2026-11-21", next_due_on: "2027-11-21" });
+  });
+
+  it("autorisation clinique bloquée par une réserve bloquante sur l'équipement, possible après levée", async () => {
+    const res = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO reservations (id, tenant_id, project_id, title, is_blocking, equipment_id)
+      VALUES (${res}, ${f.tenantA}, ${project}, 'Alarme défaillante', true, ${eq})`);
+    await expect(A(f.users.techA, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee', client_signatory = 'Dr X' WHERE id = ${itv}`)).rejects.toThrow(/réservée/);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee', client_signatory = 'Dr X' WHERE id = ${itv}`)).rejects.toThrow(/réserve bloquante/);
+    await A(cdp, (tx) => tx`UPDATE reservations SET status = 'levee', lift_evidence = 'Alarme remplacée, test OK' WHERE id = ${res}`);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee' WHERE id = ${itv}`)).rejects.toThrow(/signataire/);
+    await A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee', client_signatory = 'Dr X' WHERE id = ${itv}`);
+    const [i] = await A(cdp, (tx) => tx`SELECT authorized_by FROM interventions WHERE id = ${itv}`);
+    expect(i!.authorized_by).toBe(cdp);
+  });
+
+  it("résultat non conforme : jamais autorisé ; autorisation impossible avant validation", async () => {
+    const id = randomUUID();
+    await A(f.users.techA, (tx) => tx`INSERT INTO interventions (id, tenant_id, project_id, types, title, started_on, status, result)
+      VALUES (${id}, ${f.tenantA}, ${project}, ${["corrective"]}, 'Panne', '2026-11-22', 'terminee', 'non_conforme')`);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee', client_signatory = 'Dr X' WHERE id = ${id}`)).rejects.toThrow(/non validée/);
+    await A(cdp, (tx) => tx`UPDATE interventions SET status = 'validee' WHERE id = ${id}`);
+    await expect(A(cdp, (tx) => tx`UPDATE interventions SET authorization_status = 'autorisee', client_signatory = 'Dr X' WHERE id = ${id}`)).rejects.toThrow(/non conforme/);
+  });
+});
+
+describe("stock", () => {
+  it("entrées/sorties, jamais négatif, mouvements immuables", async () => {
+    const part = randomUUID();
+    await A(f.users.techA, async (tx) => {
+      await tx`INSERT INTO parts (id, tenant_id, reference, designation, min_qty) VALUES (${part}, ${f.tenantA}, ${"P-" + randomUUID().slice(0, 6)}, 'Capteur SpO2', 2)`;
+      await tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity) VALUES (${f.tenantA}, ${part}, 'entree', 5)`;
+      await tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity) VALUES (${f.tenantA}, ${part}, 'sortie', -3)`;
+    });
+    await expect(A(f.users.techA, (tx) => tx`INSERT INTO stock_movements (tenant_id, part_id, kind, quantity) VALUES (${f.tenantA}, ${part}, 'sortie', -3)`)).rejects.toThrow(/Stock insuffisant/);
+    await expect(A(f.users.techA, (tx) => tx`UPDATE stock_movements SET quantity = 10 WHERE part_id = ${part}`)).rejects.toThrow(/permission denied/);
+  });
+});

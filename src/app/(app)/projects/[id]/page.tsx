@@ -15,6 +15,7 @@ import { can } from "@/lib/auth/permissions";
 import { cn } from "@/lib/utils";
 import { FinanceTab, loadProjectFinanceTab } from "./finance-tab";
 import { PurchasesTab, loadPurchases } from "./purchases-tab";
+import { TechniqueTab, loadTechnique } from "./technique-tab";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 
 const HIDEABLE = new Set<ProjectTab>(["technique", "achats", "finances", "documents", "reporting", "risques", "planning"]);
@@ -42,6 +43,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     const denied = new Set<string>();
     if (!can(user.role, "purchases.view")) denied.add("achats");
     if (!can(user.role, "finance.project")) denied.add("finances");
+    if (!can(user.role, "biomedical.view")) denied.add("technique");
     const requested = PROJECT_TABS.includes(sp.tab as ProjectTab) ? (sp.tab as ProjectTab) : "synthese";
     const tab: ProjectTab = hidden.has(requested) || denied.has(requested) ? "synthese" : requested;
     const options = await loadOptions(tx, ["users", "sites", "milestones", "organizations", "entities"], { projectId: id });
@@ -53,6 +55,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     const q: Record<string, R[]> = {};
     let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
     let finance: Awaited<ReturnType<typeof loadProjectFinanceTab>> | null = null;
+    let technique: Awaited<ReturnType<typeof loadTechnique>> | null = null;
     if (tab === "synthese") {
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
@@ -72,15 +75,17 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         WHERE r.project_id = ${id} ORDER BY (r.status = 'levee'), r.is_blocking DESC, r.created_at DESC`;
     } else if (tab === "achats") {
       purchases = await loadPurchases(tx, id);
+    } else if (tab === "technique") {
+      technique = await loadTechnique(tx, id);
     } else if (tab === "finances") {
       finance = await loadProjectFinanceTab(tx, id, sp.budget);
     } else if (tab === "equipe") {
       q.members = await tx`SELECT pm.*, u.full_name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ${id} ORDER BY pm.project_role, u.full_name`;
     }
-    return { project, tab, hidden, denied, options, counts, q, purchases, finance };
+    return { project, tab, hidden, denied, options, counts, q, purchases, finance, technique };
   });
   if (!data) notFound();
-  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance } = data;
+  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance, technique } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
   const ctx = { project_id: id };
@@ -309,6 +314,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {tab === "achats" && purchases && (
         <PurchasesTab projectId={id} currency={String(p.currency)} data={purchases} canEdit={can(user.role, "purchases.edit") && p.status !== "cloture_final"} canApprove={can(user.role, "purchases.approve")} />
       )}
+
+      {tab === "technique" && technique && <TechniqueTab projectId={id} data={technique} canEdit={can(user.role, "biomedical.edit") && canWrite && p.status !== "cloture_final"} />}
 
       {tab === "finances" && finance && <FinanceTab projectId={id} currency={String(p.currency)} data={finance} canEdit={can(user.role, "finance.edit")} />}
 

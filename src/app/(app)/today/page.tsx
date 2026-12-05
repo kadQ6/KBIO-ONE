@@ -58,7 +58,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 30` : [];
     const toApprove = can(user.role, "purchases.approve") ? await tx`SELECT po.id, po.reference, po.project_id, p.code, o.name AS supplier FROM purchase_orders po
       JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id WHERE po.status = 'demande' ORDER BY po.created_at LIMIT 10` : [];
-    return { actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
+    const bio = can(user.role, "biomedical.view");
+    const plansDue = bio ? await tx`SELECT mp.id, mp.label, mp.next_due_on::text, e.id AS equipment_id, e.code FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
+      WHERE mp.active AND mp.next_due_on < current_date AND e.archived_at IS NULL ORDER BY mp.next_due_on LIMIT 10` : [];
+    const toValidate = can(user.role, "biomedical.validate") ? await tx`SELECT i.id, i.code, i.title FROM interventions i
+      WHERE i.status = 'terminee' AND app.project_manage_ok(i.tenant_id, i.project_id) ORDER BY i.updated_at LIMIT 10` : [];
+    return { plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -183,6 +188,27 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 {data.toApprove.map((po) => (
                   <li key={String(po.id)}><Link href={`/projects/${po.project_id}?tab=achats`} className="hover:underline">
                     <span className="font-mono text-xs text-muted">{String(po.code)}</span> {String(po.reference)} · {String(po.supplier)}</Link></li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {data.toValidate.length > 0 && (
+            <Section title={t("today.toValidate")} count={data.toValidate.length}>
+              <ul className="space-y-2 text-sm">
+                {data.toValidate.map((i) => (
+                  <li key={String(i.id)}><Link href={`/biomedical/interventions/${i.id}`} className="hover:underline">
+                    <span className="font-mono text-xs text-muted">{String(i.code)}</span> {String(i.title)}</Link></li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          {data.plansDue.length > 0 && (
+            <Section title={t("today.maintenanceOverdue")} count={data.plansDue.length}>
+              <ul className="space-y-2 text-sm">
+                {data.plansDue.map((m) => (
+                  <li key={String(m.id)}><Link href={`/biomedical/equipment/${m.equipment_id}`} className="hover:underline">
+                    <span className="font-mono text-xs text-muted">{String(m.code)}</span> {String(m.label)}</Link>
+                    <span className="block text-xs text-danger">{d(m.next_due_on)}</span></li>
                 ))}
               </ul>
             </Section>

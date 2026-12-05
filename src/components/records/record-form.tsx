@@ -73,7 +73,7 @@ export function RecordForm({ kind, initial, context, options = {}, onDone, onCan
       case "checkbox":
         return (
           <label className="inline-flex items-center gap-2 text-sm">
-            <input type="checkbox" name={f.name} defaultChecked={initial?.[f.name] === true} className="h-4 w-4 accent-[var(--accent)]" />
+            <input type="checkbox" name={f.name} defaultChecked={initial ? initial[f.name] === true : (defaults?.[f.name] ?? f.defaultValue) === "true"} className="h-4 w-4 accent-[var(--accent)]" />
             {t(`fields.${f.name}_hint`)}
           </label>
         );

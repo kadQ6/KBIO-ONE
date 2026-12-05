@@ -12,6 +12,9 @@ export const CAPABILITIES = {
   "projects.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
   "projects.create": ["admin", "direction", "chef_projet"],
   "biomedical.view": ["admin", "direction", "chef_projet", "technicien", "lecture"],
+  "biomedical.edit": ["admin", "direction", "chef_projet", "technicien"],
+  /** Validation qualité, autorisation d'exploitation, plans de maintenance (la RLS limite au périmètre géré) */
+  "biomedical.validate": ["admin", "direction", "chef_projet"],
   "field.use": ["admin", "chef_projet", "technicien"],
   "finance.view": ["admin", "direction", "finance"],
   "finance.edit": ["admin", "finance"],

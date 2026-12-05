@@ -314,7 +314,46 @@
     "direction": "Direction",
     "paid_on": "Paid on",
     "method": "Method",
-    "bank_account_id": "Bank account"
+    "bank_account_id": "Bank account",
+    "family": "Family",
+    "manufacturer": "Manufacturer",
+    "model": "Model",
+    "serial_number": "Serial number",
+    "location_id": "Location",
+    "location": "Location",
+    "criticality": "Criticality",
+    "commissioned_on": "Commissioned on",
+    "warranty_end": "Warranty end",
+    "periodicity_months": "Periodicity (months)",
+    "last_done_on": "Last done",
+    "next_due_on": "Next due",
+    "active": "Active",
+    "active_hint": "Plan active",
+    "min_qty": "Minimum stock",
+    "part_id": "Part",
+    "moved_on": "Movement date",
+    "intervention_id": "Intervention",
+    "equipment_id": "Equipment",
+    "types": "Types",
+    "started_on": "Start",
+    "ended_on": "End",
+    "lead_id": "Lead technician",
+    "co_workers": "Co-workers",
+    "work_done": "Work done",
+    "result": "Technical result",
+    "recommendations": "Recommendations",
+    "duration_hours": "Duration (h)",
+    "downtime_hours": "Downtime (h)",
+    "value": "Value",
+    "min_value": "Criterion min",
+    "max_value": "Criterion max",
+    "criterion_source": "Criterion source (validated document/protocol)",
+    "full_name": "Full name",
+    "organization": "Organisation",
+    "client_signatory": "Client signatory (authorisation)",
+    "authorization_note": "Decision comment",
+    "signer_name": "Signer name",
+    "signer_role": "Capacity"
   },
   "enums": {
     "orgKind": {
@@ -531,6 +570,55 @@
     "budgetStatus": {
       "brouillon": "Draft",
       "valide": "Validated"
+    },
+    "equipmentStatus": {
+      "en_service": "In service",
+      "en_panne": "Out of order",
+      "en_maintenance": "Under maintenance",
+      "en_stock": "In stock",
+      "hors_service": "Decommissioned",
+      "reforme": "Retired"
+    },
+    "criticality": {
+      "faible": "Low",
+      "moyenne": "Medium",
+      "haute": "High",
+      "vitale": "Life-critical"
+    },
+    "interventionType": {
+      "installation": "Installation",
+      "mes": "Commissioning",
+      "preventive": "Preventive maintenance",
+      "corrective": "Corrective maintenance",
+      "formation": "Training",
+      "controle": "Testing / qualification"
+    },
+    "interventionResult": {
+      "conforme": "Compliant",
+      "conforme_reserves": "Compliant with reservations",
+      "non_conforme": "Non-compliant"
+    },
+    "interventionStatus": {
+      "brouillon": "Draft",
+      "terminee": "Completed",
+      "validee": "Validated",
+      "annulee": "Cancelled"
+    },
+    "authorizationStatus": {
+      "non_demandee": "Clinical use: not decided",
+      "autorisee": "Clinical use authorised",
+      "refusee": "Clinical use refused"
+    },
+    "signerRole": {
+      "intervenant": "Technician",
+      "client": "Client",
+      "formateur": "Trainer",
+      "participant": "Participant"
+    },
+    "stockKind": {
+      "entree": "In",
+      "sortie": "Out",
+      "ajustement": "Adjustment (+/−)"
     }
   },
   "resources": {
@@ -637,7 +725,9 @@
       "projectBlocking": "{count} blocking reservation(s)",
       "projectOverdue": "{count} late milestone(s)",
       "projectRisk": "{count} critical risk(s)"
-    }
+    },
+    "maintenanceOverdue": "Overdue preventive maintenance",
+    "toValidate": "Completed interventions to validate"
   },
   "search": {
     "title": "Search",
@@ -650,7 +740,9 @@
       "contact": "Contact",
       "site": "Site",
       "activity": "Log",
-      "action": "Action"
+      "action": "Action",
+      "equipment": "Equipment",
+      "intervention": "Intervention"
     }
   },
   "business": {
@@ -955,5 +1047,184 @@
       "currencyMismatch": "Payment and invoice must be in the same currency.",
       "inconsistent": "Inconsistent documents (counterparty, direction, currency or project)."
     }
+  },
+  "bio": {
+    "title": "Biomedical",
+    "views": {
+      "parc": "Fleet",
+      "interventions": "Interventions",
+      "maintenance": "Maintenance",
+      "stock": "Stock"
+    },
+    "equipment": {
+      "new": "New equipment",
+      "empty": "No equipment.",
+      "export": "Export fleet (Excel)",
+      "qr": "QR label",
+      "qrHint": "Print and stick on the device; scanning opens this page (sign-in required).",
+      "history": "Intervention history",
+      "projects": "Linked projects",
+      "plans": "Maintenance plans",
+      "newPlan": "New plan",
+      "underWarranty": "Under warranty until {date}",
+      "warrantyExpired": "Warranty expired",
+      "blockingOpen": "{n} open blocking reservation(s): clinical use cannot be authorised until lifted.",
+      "blocked": "Blocking reservation",
+      "source": "Imported from {file}, row {row}",
+      "codePlaceholder": "Equipment code or scan",
+      "noneInProject": "No linked equipment."
+    },
+    "import": {
+      "button": "Import fleet (XLSX/CSV)",
+      "hint": "Columns detected automatically (designation required); preview and fix before creating. Duplicates (code or manufacturer + model + serial) are skipped.",
+      "analyse": "Analyse file",
+      "preview": "Preview ({count} item(s) detected)",
+      "confirm": "Import ({count} row(s), duplicates skipped)",
+      "result": "{inserted} item(s) created, {duplicates} duplicate(s) skipped, {errors} error(s).",
+      "existing": "Already exists ({code})",
+      "noLines": "No usable row: a Designation column is required.",
+      "warn": {
+        "status": "Unknown status (in service)",
+        "criticality": "Unknown criticality (medium)",
+        "date": "Invalid date ignored",
+        "code": "Invalid code (generated)",
+        "duplicateInFile": "Duplicate in file"
+      }
+    },
+    "itv": {
+      "new": "New intervention",
+      "empty": "No interventions.",
+      "nEquipment": "{n} device(s)",
+      "equipment": "Equipment",
+      "measurements": "Measurements",
+      "newMeasurement": "New measurement",
+      "criterionHint": "A criterion (min/max) is only entered with its source (validated document or protocol); no default threshold is suggested.",
+      "attendees": "Training attendees",
+      "newAttendee": "Add attendee",
+      "reservations": "Reservations",
+      "newReservation": "New reservation",
+      "reservationTitle": "Reservation title",
+      "photos": "Photos",
+      "addPhoto": "Add photo",
+      "caption": "Caption",
+      "signatures": "Signatures",
+      "sign": "Sign",
+      "signHere": "Signature area",
+      "clear": "Clear",
+      "signatureOf": "Signature of",
+      "parts": "Parts used",
+      "consume": "Use a part",
+      "reports": "Generated reports",
+      "generate": "Generate report (PDF)",
+      "downloadPv": "Download report #{n}",
+      "finish": "Complete",
+      "reopen": "Reopen",
+      "validate": "Validate (quality)",
+      "cancel": "Cancel intervention",
+      "confirm": "Confirm this status change?",
+      "authDecide": "Decide on clinical use",
+      "authTitle": "Clinical use authorisation",
+      "authorize": "Authorise clinical use",
+      "refuse": "Refuse clinical use",
+      "authHint": "Human decision by an authorised person, separate from the technical result and quality validation. Not possible if the result is non-compliant or a blocking reservation is open (intervention or device). No automatic decision.",
+      "blocking": "{n} blocking reservation(s)",
+      "technical": "Technical result",
+      "quality": "Quality validation",
+      "clinical": "Clinical use",
+      "validatedBy": "Validated by {name} on {date}",
+      "locked": "Validated intervention: content frozen (only the clinical-use decision remains).",
+      "cancelled": "Intervention cancelled."
+    },
+    "maintenance": {
+      "overdue": "Overdue",
+      "soon": "Within 30 d",
+      "ok": "Up to date",
+      "empty": "No maintenance plan.",
+      "every": "Every {n} month(s)",
+      "inactive": "Inactive",
+      "hint": "Plans are managed by management and project managers; they update automatically when a preventive maintenance is validated."
+    },
+    "stock": {
+      "newPart": "New part",
+      "movement": "Stock movement",
+      "level": "Stock",
+      "belowMin": "Below minimum",
+      "empty": "No parts."
+    },
+    "scan": {
+      "button": "Scan a QR code",
+      "unsupported": "Camera scan not available in this browser: type the code.",
+      "denied": "Camera unavailable: type the code."
+    },
+    "pv": {
+      "title": "Intervention report",
+      "client": "Client",
+      "dates": "Dates",
+      "technicalResult": "Technical result",
+      "quality": "Quality validation",
+      "clinical": "Clinical use",
+      "validatedBy": "Validated by",
+      "notValidated": "Not validated",
+      "none": "Not provided",
+      "equipment": "Equipment",
+      "measurements": "Measurements",
+      "criterion": "Criterion",
+      "compliance": "Compliance",
+      "ok": "Compliant",
+      "ko": "Non-compliant",
+      "noCriterion": "No criterion",
+      "parts": "Parts used",
+      "reservations": "Reservations",
+      "blocking": "Blocking",
+      "attendees": "Attendees",
+      "disclaimerTitle": "Notes",
+      "disclaimer": "Technical result, quality validation and clinical-use authorisation are separate decisions taken by authorised people. This report only authorises clinical use if explicitly stated. Measurement criteria come exclusively from the sources shown."
+    },
+    "err": {
+      "validateRole": "Validation restricted to the project manager, management or administrator.",
+      "authorizeRole": "Clinical-use decision restricted to authorised people.",
+      "blocking": "Cannot authorise: open blocking reservation (intervention or device).",
+      "nonConforme": "Cannot authorise: non-compliant technical result.",
+      "notValidated": "Cannot authorise: the intervention must be validated first.",
+      "signatory": "Enter the client signatory of the authorisation.",
+      "locked": "Validated intervention: read-only.",
+      "transition": "Intervention status change not allowed.",
+      "stock": "Insufficient stock.",
+      "location": "The location does not belong to the selected site.",
+      "resultRequired": "Enter the technical result before completing.",
+      "unknownCode": "Unknown equipment code.",
+      "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max)."
+    }
+  },
+  "field": {
+    "title": "Field",
+    "subtitle": "Record interventions on this device, including offline; explicit sync, no duplicates.",
+    "offline": "Offline",
+    "offlineReady": "Available offline on this device",
+    "offlineNotReady": "Offline mode not prepared (unsupported browser or cache unavailable)",
+    "noProjects": "You are not a member of any project: ask to be added to the project team.",
+    "newDraft": "New intervention",
+    "saveDraft": "Save draft on device",
+    "sync": "Sync",
+    "syncing": "Syncing…",
+    "synced": "{code} synced.",
+    "duplicate": "{code} was already synced: no duplicate created.",
+    "conflict": "Conflict: {code} already exists with different content. Local draft kept.",
+    "conflictBadge": "Conflict",
+    "keepAsNew": "Create as new intervention",
+    "unknownCodes": "unknown equipment codes: {codes}",
+    "offlineRetry": "Network unavailable: drafts kept, retry once online.",
+    "drafts": "Drafts on this device ({n})",
+    "noDrafts": "No pending drafts.",
+    "untitled": "(untitled)",
+    "finished": "completed",
+    "nEquipment": "{n} device(s)",
+    "deleteDraft": "Delete draft",
+    "confirmDelete": "Permanently delete this local draft?",
+    "invalid": "Fields to complete",
+    "codesHint": "Codes are checked on sync (existing equipment only).",
+    "finishedHint": "Intervention completed (result required)",
+    "photosPending": "Intervention synced, photos still to send: sync again.",
+    "mine": "My ongoing interventions"
   }
 }

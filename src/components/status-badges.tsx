@@ -19,6 +19,11 @@ const TONES: Record<string, Record<string, Tone>> = {
   invoiceStatus: { brouillon: "neutral", validee: "ok", annulee: "neutral" },
   expenseStatus: { soumise: "info", approuvee: "accent", remboursee: "ok", rejetee: "neutral" },
   budgetStatus: { brouillon: "neutral", valide: "ok" },
+  equipmentStatus: { en_service: "ok", en_panne: "danger", en_maintenance: "warn", en_stock: "info", hors_service: "neutral", reforme: "neutral" },
+  criticality: { faible: "neutral", moyenne: "info", haute: "warn", vitale: "danger" },
+  interventionStatus: { brouillon: "neutral", terminee: "info", validee: "ok", annulee: "neutral" },
+  interventionResult: { conforme: "ok", conforme_reserves: "warn", non_conforme: "danger" },
+  authorizationStatus: { non_demandee: "neutral", autorisee: "ok", refusee: "danger" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

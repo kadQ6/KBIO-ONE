@@ -25,6 +25,16 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/reste dû|montant du paiement/, "finance.err.overAllocation"],
   [/Devise du paiement/, "finance.err.currencyMismatch"],
   [/incohérent/, "finance.err.inconsistent"],
+  [/Validation réservée/, "bio.err.validateRole"],
+  [/Autorisation réservée/, "bio.err.authorizeRole"],
+  [/réserve bloquante/, "bio.err.blocking"],
+  [/résultat non conforme/, "bio.err.nonConforme"],
+  [/intervention non validée/, "bio.err.notValidated"],
+  [/signataire client requis/, "bio.err.signatory"],
+  [/Intervention validée : non modifiable|Signature immuable/, "bio.err.locked"],
+  [/Transition d'intervention interdite/, "bio.err.transition"],
+  [/Stock insuffisant/, "bio.err.stock"],
+  [/Emplacement hors du site/, "bio.err.location"],
 ];
 
 /** Traduit les erreurs techniques en clés i18n sans divulguer de détails internes. */

@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -9,6 +9,8 @@ import { loginAction } from "@/lib/actions/auth";
 export function LoginForm() {
   const t = useTranslations();
   const [state, action, pending] = useActionState(loginAction, undefined);
+  // Page terrain mise en cache hors ligne : jamais conservée d'une session à l'autre
+  useEffect(() => { if ("caches" in window) void caches.delete("kbio-field-v1"); }, []);
   return (
     <form action={action} className="space-y-4">
       {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}

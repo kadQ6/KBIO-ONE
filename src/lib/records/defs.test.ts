@@ -10,7 +10,10 @@ function fd(entries: [string, string][]) {
 describe("définitions d'enregistrements", () => {
   it("chaque champ déclaré existe dans le schéma", () => {
     for (const [kind, def] of Object.entries(RECORD_DEFS)) {
-      const shape = (def.schema as unknown as { shape: Record<string, unknown> }).shape;
+      type S = { shape?: Record<string, unknown>; in?: S };
+      const sc = def.schema as unknown as S;
+      const shape = (sc.shape ?? sc.in?.shape)!; // schéma transformé (pipe) : on lit l'entrée
+      expect(shape, kind).toBeDefined();
       for (const f of def.fields) expect(shape[f.name], `${kind}.${f.name}`).toBeDefined();
     }
   });

@@ -82,6 +82,21 @@ await sql.begin(async (tx) => {
     await tx`INSERT INTO activities (tenant_id, project_id, kind, body) VALUES
       (${demo}, ${pr!.id}, 'visite', 'Visite de site : salles prêtes sauf salle 2 (prise de terre).')`;
   }
+
+  // Parc biomédical fictif (idempotent : uniquement si le tenant n'a aucun équipement)
+  const [{ ne }] = (await tx`SELECT count(*)::int AS ne FROM equipment WHERE tenant_id = ${demo}`) as unknown as [{ ne: number }];
+  if (ne === 0) {
+    const [cdp] = await tx`SELECT id FROM users WHERE email = 'cdp@exemple.test'`;
+    await tx`SELECT set_config('app.user_id', ${cdp!.id}, true), set_config('app.tenant_id', ${demo}, true)`;
+    const [site] = await tx`SELECT id, organization_id FROM sites WHERE tenant_id = ${demo} ORDER BY created_at LIMIT 1`;
+    const [eq] = await tx`INSERT INTO equipment (tenant_id, designation, family, manufacturer, model, serial_number, organization_id, site_id, criticality, commissioned_on)
+      VALUES (${demo}, '[FICTIF] Moniteur multiparamétrique', 'Monitorage', '[FICTIF] FabriDémo', 'MX-100', 'FICTIF-SN-0001', ${site?.organization_id ?? null}, ${site?.id ?? null}, 'haute', current_date - 400)
+      RETURNING id`;
+    await tx`INSERT INTO equipment (tenant_id, designation, family, manufacturer, model, serial_number, organization_id, site_id)
+      VALUES (${demo}, '[FICTIF] Pousse-seringue', 'Perfusion', '[FICTIF] FabriDémo', 'PS-20', 'FICTIF-SN-0002', ${site?.organization_id ?? null}, ${site?.id ?? null})`;
+    await tx`INSERT INTO maintenance_plans (tenant_id, equipment_id, label, periodicity_months, next_due_on)
+      VALUES (${demo}, ${eq!.id}, '[FICTIF] Maintenance préventive annuelle', 12, current_date + 20)`;
+  }
 });
 await sql.end();
 console.log(`Seed fictif appliqué. Comptes *@exemple.test, mot de passe : ${PASSWORD}`);
