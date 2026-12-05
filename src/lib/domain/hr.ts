@@ -79,3 +79,28 @@ export function projectHrCost(rows: HrCostRow[], projectCurrency: string, rates:
   out.excluded = roundMoney(out.excluded, projectCurrency);
   return out;
 }
+
+export const HR_ABSENCE_KINDS = ["conges", "formation", "indisponible", "autre"] as const;
+export const HR_MISSION_STATUSES = ["prevue", "confirmee", "terminee", "annulee"] as const;
+
+const dayNum = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))) / 86_400_000;
+/** Jours calendaires communs à deux périodes inclusives (0 si disjointes). */
+export function overlapDays(a: { start_on: string; end_on: string }, b: { start_on: string; end_on: string }): number {
+  const s = Math.max(dayNum(a.start_on), dayNum(b.start_on)), e = Math.min(dayNum(a.end_on), dayNum(b.end_on));
+  return e >= s ? e - s + 1 : 0;
+}
+
+/** Disponibilité d'une personne sur un mois : jours calendaires d'absence et de mission (missions annulées ignorées), charge affectée. */
+export function monthAvailability(month: string, absences: { start_on: string; end_on: string }[], missions: { start_on: string; end_on: string; status: string }[], loadPct: Num) {
+  const m = { start_on: month, end_on: monthEnd(month) };
+  const days = overlapDays(m, m);
+  const absent = Math.min(days, absences.reduce((a, x) => a + overlapDays(m, x), 0));
+  const mission = Math.min(days, missions.filter((x) => x.status !== "annulee").reduce((a, x) => a + overlapDays(m, x), 0));
+  const load = D(loadPct);
+  return { days, absent, mission, load, free: Decimal.max(D(100).minus(load), 0) };
+}
+
+/** Missions actives chevauchant une absence (alerte de planification, non bloquante). */
+export function missionConflicts<M extends { id: string; start_on: string; end_on: string; status: string }>(missions: M[], absences: { start_on: string; end_on: string }[]): M[] {
+  return missions.filter((m) => m.status !== "annulee" && absences.some((a) => overlapDays(m, a) > 0));
+}

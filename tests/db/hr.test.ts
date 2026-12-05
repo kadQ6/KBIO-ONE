@@ -81,4 +81,23 @@ describe("RH projets", () => {
     const [e] = await asSystem((tx) => tx`SELECT person_id FROM expenses WHERE project_id = ${p1}`);
     expect(e!.person_id).toBe(person);
   });
+
+  it("équipes : compétences ; missions sans chevauchement (annulées ignorées) ; chef de projet sur ses projets ; indisponibilités RH", async () => {
+    await A(f.users.adminA, (tx) => tx`UPDATE hr_people SET skills = ${["Imagerie", "Oxygène"]} WHERE id = ${person}`);
+    expect((await A(cdp, (tx) => tx`SELECT id FROM hr_people WHERE 'Oxygène' = ANY(skills)`)).map((r) => r.id)).toEqual([person]);
+    const ins = (u: string, project: string | null, s: string, e: string, status = "prevue") => A(u, (tx) => tx`INSERT INTO hr_missions (tenant_id, person_id, project_id, purpose, destination, start_on, end_on, status)
+      VALUES (${f.tenantA}, ${person}, ${project}, 'Installation [FICTIF]', 'Djibouti', ${s}, ${e}, ${status})`);
+    await ins(cdp, p1, "2026-11-02", "2026-11-10");
+    await expect(ins(f.users.adminA, p2, "2026-11-09", "2026-11-12")).rejects.toThrow(/chevauchement/);
+    await ins(f.users.adminA, p2, "2026-11-09", "2026-11-12", "annulee");
+    await expect(ins(cdp, p2, "2026-12-01", "2026-12-03")).rejects.toThrow(/row-level security/);
+    await expect(ins(cdp, null, "2026-12-01", "2026-12-03")).rejects.toThrow(/row-level security/);
+    expect((await A(cdp, (tx) => tx`SELECT id FROM hr_missions WHERE person_id = ${person}`)).length).toBe(2);
+    expect((await A(f.users.techA, (tx) => tx`SELECT id FROM hr_missions`)).length).toBe(0);
+    await A(f.users.financeA, (tx) => tx`INSERT INTO hr_absences (tenant_id, person_id, kind, start_on, end_on) VALUES (${f.tenantA}, ${person}, 'conges', '2026-12-20', '2026-12-31')`);
+    await expect(A(cdp, (tx) => tx`INSERT INTO hr_absences (tenant_id, person_id, kind, start_on, end_on) VALUES (${f.tenantA}, ${person}, 'conges', '2027-01-02', '2027-01-03')`))
+      .rejects.toThrow(/row-level security/);
+    expect((await A(cdp, (tx) => tx`SELECT kind FROM hr_absences WHERE person_id = ${person}`)).map((r) => r.kind)).toEqual(["conges"]);
+    expect((await A(f.users.techA, (tx) => tx`SELECT id FROM hr_absences`)).length).toBe(0);
+  });
 });

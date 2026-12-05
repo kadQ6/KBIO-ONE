@@ -23,11 +23,16 @@ export async function loadPeople(tx: Tx, opts: { archived: boolean; q: string | 
   return tx`SELECT p.*, le.code AS entity_code, le.name AS entity_name, o.name AS org_name,
       (SELECT coalesce(sum(percent), 0)::text FROM hr_allocations a WHERE a.person_id = p.id AND a.month = ${opts.month}) AS month_load,
       (SELECT string_agg(DISTINCT pr.code, ', ') FROM hr_allocations a JOIN projects pr ON pr.id = a.project_id WHERE a.person_id = p.id AND a.month = ${opts.month}) AS month_projects,
+        (SELECT coalesce(json_agg(json_build_object('start_on', a.start_on::text, 'end_on', a.end_on::text, 'kind', a.kind) ORDER BY a.start_on), '[]') FROM hr_absences a
+        WHERE a.person_id = p.id AND a.end_on >= ${opts.month}::date AND a.start_on < (${opts.month}::date + interval '1 month')) AS absences,
+      (SELECT coalesce(json_agg(json_build_object('start_on', m.start_on::text, 'end_on', m.end_on::text, 'status', m.status, 'destination', m.destination) ORDER BY m.start_on), '[]') FROM hr_missions m
+        WHERE m.person_id = p.id AND m.status <> 'annulee' AND m.end_on >= ${opts.month}::date AND m.start_on < (${opts.month}::date + interval '1 month')) AS missions,
       ${opts.costs ? tx`(SELECT json_build_object('currency', r.currency, 'total', (r.gross_salary + r.employer_charges + r.other_costs)::text)
         FROM hr_cost_rates r WHERE r.person_id = p.id AND r.effective_from <= ${opts.month} ORDER BY r.effective_from DESC LIMIT 1)` : tx`NULL::json`} AS cost
     FROM hr_people p LEFT JOIN legal_entities le ON le.id = p.employer_entity_id LEFT JOIN organizations o ON o.id = p.employer_org_id
     WHERE ${opts.archived ? tx`p.archived_at IS NOT NULL` : tx`p.archived_at IS NULL`}
-      AND ${like ? tx`(p.full_name ILIKE ${like} OR p.job_title ILIKE ${like} OR o.name ILIKE ${like} OR le.name ILIKE ${like})` : tx`true`}
+      AND ${like ? tx`(p.full_name ILIKE ${like} OR p.job_title ILIKE ${like} OR o.name ILIKE ${like} OR le.name ILIKE ${like}
+        OR EXISTS (SELECT 1 FROM unnest(p.skills || p.languages) s WHERE s ILIKE ${like}))` : tx`true`}
     ORDER BY p.full_name LIMIT 500`;
 }
 
@@ -47,7 +52,10 @@ export async function loadPerson(tx: Tx, id: string, costs: boolean) {
     FROM expenses e JOIN projects pr ON pr.id = e.project_id
     WHERE e.person_id = ${id} OR (e.person_id IS NULL AND ${person.user_id as string | null}::uuid IS NOT NULL AND e.employee_id = ${person.user_id as string | null}::uuid)
     ORDER BY e.spent_on DESC LIMIT 500`;
-  return { person, allocations, rates, expenses };
+  const absences = await tx`SELECT a.*, a.start_on::text AS start_on, a.end_on::text AS end_on FROM hr_absences a WHERE a.person_id = ${id} ORDER BY a.start_on DESC LIMIT 200`;
+  const missions = await tx`SELECT m.*, m.start_on::text AS start_on, m.end_on::text AS end_on, pr.code AS project_code FROM hr_missions m
+    LEFT JOIN projects pr ON pr.id = m.project_id WHERE m.person_id = ${id} ORDER BY m.start_on DESC LIMIT 200`;
+  return { person, allocations, rates, expenses, absences, missions };
 }
 
 /** Bilan par projet et par personne (rôles RH) : jours-mois affectés, coût en devise du coût, notes de frais approuvées en devise projet. */
@@ -65,4 +73,11 @@ export async function loadHrBalance(tx: Tx, from: string, to: string) {
           AND (e.person_id = p.id OR (e.person_id IS NULL AND p.user_id IS NOT NULL AND e.employee_id = p.user_id))) AS expenses
     FROM a JOIN projects pr ON pr.id = a.project_id JOIN hr_people p ON p.id = a.person_id
     GROUP BY pr.id, p.id, a.currency ORDER BY pr.code, p.full_name`;
+}
+
+/** Missions en cours et à venir (tous projets visibles), hors annulées. */
+export async function loadMissions(tx: Tx, today: string) {
+  return tx`SELECT m.*, m.start_on::text AS start_on, m.end_on::text AS end_on, p.full_name, pr.code AS project_code
+    FROM hr_missions m JOIN hr_people p ON p.id = m.person_id LEFT JOIN projects pr ON pr.id = m.project_id
+    WHERE m.end_on >= ${today} AND m.status <> 'annulee' ORDER BY m.start_on, p.full_name LIMIT 300`;
 }

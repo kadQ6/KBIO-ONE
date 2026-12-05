@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import type { Option } from "@/components/records/record-form";
-import { allocateAction, deleteHrRowAction } from "@/lib/actions/hr";
+import { allocateAction, deleteHrRowAction, type HrDeletable } from "@/lib/actions/hr";
 import type { ActionState } from "@/lib/actions/result";
 
 function useRun() {
@@ -59,7 +59,7 @@ export function AllocationForm({ personId, people, projects, month }: { personId
   );
 }
 
-export function HrDelete({ kind, id }: { kind: "allocation" | "costRate"; id: string }) {
+export function HrDelete({ kind, id }: { kind: HrDeletable; id: string }) {
   const t = useTranslations("common");
   const { pending, state, run } = useRun();
   return (

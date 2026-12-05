@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadByMonth, monthEnd, monthsBetween, projectHrCost, rateAt, rateTotal } from "./hr";
+import { loadByMonth, missionConflicts, monthAvailability, monthEnd, overlapDays, monthsBetween, projectHrCost, rateAt, rateTotal } from "./hr";
 import { projectFinance } from "./finance";
 
 describe("RH — calculs", () => {
@@ -44,5 +44,15 @@ describe("RH — calculs", () => {
     expect(f.incurred.toString()).toBe("2000");
     expect(f.hrCommitted.toString()).toBe("6000");
     expect(f.estimatedFinalCost.toString()).toBe("8000");
+  });
+
+  it("disponibilités : jours communs, absences et missions du mois, conflits", () => {
+    expect(overlapDays({ start_on: "2026-12-28", end_on: "2027-01-03" }, { start_on: "2027-01-01", end_on: "2027-01-31" })).toBe(3);
+    expect(overlapDays({ start_on: "2026-12-01", end_on: "2026-12-02" }, { start_on: "2026-12-03", end_on: "2026-12-04" })).toBe(0);
+    const a = monthAvailability("2027-02-01", [{ start_on: "2027-01-25", end_on: "2027-02-05" }],
+      [{ start_on: "2027-02-10", end_on: "2027-02-14", status: "confirmee" }, { start_on: "2027-02-20", end_on: "2027-02-21", status: "annulee" }], "60");
+    expect([a.days, a.absent, a.mission, a.free.toString()]).toEqual([28, 5, 5, "40"]);
+    const ms = [{ id: "m1", start_on: "2027-02-03", end_on: "2027-02-08", status: "prevue" }, { id: "m2", start_on: "2027-02-03", end_on: "2027-02-08", status: "annulee" }];
+    expect(missionConflicts(ms, [{ start_on: "2027-02-05", end_on: "2027-02-05" }]).map((m) => m.id)).toEqual(["m1"]);
   });
 });

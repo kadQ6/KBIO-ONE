@@ -145,6 +145,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Finance projet : coût RH compté dans l'engagé, l'encouru, le coût final estimé et le budget mensuel (sauf personnes « hors finance », p. ex. sous-traitant déjà facturé par facture fournisseur). Conversion en devise projet au taux daté de fin de mois ; sans taux, montant exclu et signalé.
 - Tests : unit +4 ; db RH 5 ; E2E RH 1 (+ axe onglet RH). `npm test` 224/224, E2E 27/27, lint, typecheck, build OK.
 
+## Équipes (Ressources › RH) — livré (2026-12-05)
+- Migration `0016_hr_teams` (+ down testé) : compétences et langues sur la fiche ; `hr_absences` (congés, formation, indisponible, autre — **aucun motif médical ou personnel stocké**) ; `hr_missions` (objet, projet facultatif, destination, pays, dates, statut prévue → confirmée → terminée / annulée, transport, hébergement) ; **pas deux missions actives d'une même personne sur des dates qui se chevauchent** (contrôle en base, missions annulées ignorées).
+- Droits : lecture rôles RH et chefs de projet ; indisponibilités gérées par admin / direction / finance ; missions par les rôles RH ou par le chef de projet pour ses projets ; technicien / lecture : aucun accès.
+- Écrans : onglet RH — recherche par nom / compétence / langue, compétences, disponibilité du mois (jours d'absence, missions, % libre), missions en cours et à venir ; fiche personne — missions (alerte si chevauchement avec une indisponibilité), indisponibilités.
+- Tests : unit +1 ; db +1 ; E2E RH étendu. `npm test` 226/226, E2E 27/27, lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

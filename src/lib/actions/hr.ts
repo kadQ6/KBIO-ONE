@@ -43,13 +43,20 @@ export async function allocateAction(input: z.input<typeof allocationInput>): Pr
   }
 }
 
-/** Supprime une affectation mensuelle ou un coût mensuel (RLS : périmètre et rôle). */
-export async function deleteHrRowAction(kind: "allocation" | "costRate", id: string): Promise<ActionState> {
+/** Supprime une ligne RH (affectation, coût mensuel, indisponibilité, mission) — RLS : périmètre et rôle. */
+const DELETABLE = {
+  allocation: { table: "hr_allocations", cap: "hr.view" },
+  costRate: { table: "hr_cost_rates", cap: "hr.costs" },
+  absence: { table: "hr_absences", cap: "hr.costs" },
+  mission: { table: "hr_missions", cap: "hr.view" },
+} as const;
+export type HrDeletable = keyof typeof DELETABLE;
+
+export async function deleteHrRowAction(kind: HrDeletable, id: string): Promise<ActionState> {
   try {
-    await requireCapability(kind === "costRate" ? "hr.costs" : "hr.view");
-    const res = await dbAsCurrentUser((tx) => kind === "costRate"
-      ? tx`DELETE FROM hr_cost_rates WHERE id = ${uuid.parse(id)}`
-      : tx`DELETE FROM hr_allocations WHERE id = ${uuid.parse(id)}`);
+    const d = DELETABLE[z.enum(Object.keys(DELETABLE) as [HrDeletable, ...HrDeletable[]]).parse(kind)];
+    await requireCapability(d.cap);
+    const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(d.table)} WHERE id = ${uuid.parse(id)}`);
     if (res.count === 0) return { error: "errors.forbidden" };
     refresh();
     return { ok: true };

@@ -416,7 +416,12 @@
     "end_on": "Fin",
     "count_in_finance": "Compter en finance projet",
     "count_in_finance_hint": "Inclure ce coût dans l'engagé / réalisé des projets (décocher si refacturé par facture fournisseur)",
-    "note": "Note"
+    "note": "Note",
+    "languages": "Langues",
+    "destination": "Destination",
+    "purpose": "Objet de la mission",
+    "transport": "Transport (vols, véhicule…)",
+    "lodging": "Hébergement"
   },
   "enums": {
     "orgKind": {
@@ -823,6 +828,18 @@
       "sous_traitance": "Sous-traitance (refacturé)",
       "stage": "Stage",
       "autre": "Autre"
+    },
+    "hrAbsenceKind": {
+      "conges": "Congés",
+      "formation": "Formation",
+      "indisponible": "Indisponible",
+      "autre": "Autre"
+    },
+    "hrMissionStatus": {
+      "prevue": "Prévue",
+      "confirmee": "Confirmée",
+      "terminee": "Terminée",
+      "annulee": "Annulée"
     }
   },
   "resources": {
@@ -2176,7 +2193,25 @@
       "overAllocated": "Affectation totale supérieure à 100 % sur au moins un mois.",
       "outsidePeriod": "Mois hors de la période d'emploi de la personne.",
       "employer": "Choisir un employeur : une entité ou une organisation externe (une seule).",
-      "period": "Période invalide (60 mois maximum)."
+      "period": "Période invalide (60 mois maximum).",
+      "missionOverlap": "Cette personne a déjà une mission sur ces dates."
+    },
+    "search": "Nom, compétence, langue",
+    "availability": "Disponibilité du mois",
+    "absentDays": "Absent {n} j",
+    "freePct": "Libre {n} %",
+    "missions": {
+      "title": "Missions et déplacements",
+      "new": "Nouvelle mission",
+      "empty": "Aucune mission en cours ou à venir.",
+      "dates": "Dates",
+      "conflict": "{n} mission(s) chevauchent une indisponibilité."
+    },
+    "absences": {
+      "title": "Indisponibilités",
+      "new": "Nouvelle indisponibilité",
+      "empty": "Aucune indisponibilité.",
+      "hint": "Aucun motif médical ou personnel n'est enregistré : seulement le type et les dates."
     }
   }
 }

@@ -16,6 +16,7 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Affectation totale supérieure/, "hr.err.overAllocated"],
   [/période d.emploi/, "hr.err.outsidePeriod"],
   [/"hr_people_employer"/, "hr.err.employer"],
+  [/Mission en chevauchement/, "hr.err.missionOverlap"],
   [/Période clôturée/, "finance.err.periodClosed"],
   [/Budget validé immuable/, "finance.err.budgetLocked"],
   [/Facture validée immuable|Facture validée : suppression/, "finance.err.invoiceLocked"],

@@ -18,6 +18,7 @@ const TONES: Record<string, Record<string, Tone>> = {
   poStatus: { demande: "info", approuvee: "accent", envoyee: "warn", recue_partielle: "warn", recue: "ok", annulee: "neutral" },
   invoiceStatus: { brouillon: "neutral", validee: "ok", annulee: "neutral" },
   expenseStatus: { soumise: "info", approuvee: "accent", remboursee: "ok", rejetee: "neutral" },
+  hrMissionStatus: { prevue: "info", confirmee: "accent", terminee: "ok", annulee: "neutral" },
   budgetStatus: { brouillon: "neutral", valide: "ok" },
   equipmentStatus: { en_service: "ok", en_panne: "danger", en_maintenance: "warn", en_stock: "info", hors_service: "neutral", reforme: "neutral" },
   criticality: { faible: "neutral", moyenne: "info", haute: "warn", vitale: "danger" },

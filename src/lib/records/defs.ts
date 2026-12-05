@@ -10,7 +10,7 @@ import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/do
 import {
   ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, MODEL_DOC_TYPES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
 } from "@/lib/domain/gmao";
-import { HR_CONTRACT_TYPES } from "@/lib/domain/hr";
+import { HR_ABSENCE_KINDS, HR_CONTRACT_TYPES, HR_MISSION_STATUSES } from "@/lib/domain/hr";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
@@ -932,7 +932,7 @@ export const RECORD_DEFS = {
     capability: "hr.costs",
     schema: z.object({
       full_name: req(200), job_title: txt(200), employer_entity_id: id, employer_org_id: id, contract_type: z.enum(HR_CONTRACT_TYPES),
-      start_on: date, end_on: date, user_id: id, count_in_finance: z.boolean(), email, phone: txt(50), notes: txt(5000),
+      start_on: date, end_on: date, user_id: id, count_in_finance: z.boolean(), email, phone: txt(50), notes: txt(5000), skills: tags, languages: tags,
     }).refine((d) => !!d.employer_entity_id !== !!d.employer_org_id, { path: ["employer_org_id"], message: "employer" })
       .refine((d) => !d.start_on || !d.end_on || d.end_on >= d.start_on, { path: ["end_on"], message: "<" }),
     fields: [
@@ -942,6 +942,7 @@ export const RECORD_DEFS = {
       { name: "user_id", type: "select", source: "users" },
       { name: "start_on", type: "date" }, { name: "end_on", type: "date" },
       { name: "email", type: "email" }, { name: "phone", type: "text" },
+      { name: "skills", type: "tags", full: true }, { name: "languages", type: "tags", full: true },
       { name: "count_in_finance", type: "checkbox", defaultValue: "true", full: true },
       { name: "notes", type: "textarea", full: true },
     ],
@@ -961,6 +962,38 @@ export const RECORD_DEFS = {
       { name: "other_costs", type: "text", defaultValue: "0" }, { name: "note", type: "text", full: true },
     ],
     revalidate: ["layout:/resources", "layout:/projects", "layout:/finance"],
+  },
+  hrAbsence: {
+    table: "hr_absences",
+    capability: "hr.costs",
+    schema: z.object({ person_id: reqId, kind: z.enum(HR_ABSENCE_KINDS), start_on: reqDate, end_on: reqDate, note: txt(500) })
+      .refine((d) => d.end_on >= d.start_on, { path: ["end_on"], message: "<" }),
+    fields: [
+      { name: "person_id", type: "text", hidden: true, required: true },
+      { name: "kind", type: "select", options: HR_ABSENCE_KINDS, enumKey: "hrAbsenceKind", required: true, defaultValue: "conges" },
+      { name: "start_on", type: "date", required: true }, { name: "end_on", type: "date", required: true },
+      { name: "note", type: "text", full: true },
+    ],
+    revalidate: ["layout:/resources"],
+  },
+  hrMission: {
+    table: "hr_missions",
+    capability: "hr.view",
+    schema: z.object({
+      person_id: reqId, project_id: id, purpose: req(300), destination: req(200), country, start_on: reqDate, end_on: reqDate,
+      status: z.enum(HR_MISSION_STATUSES), transport: txt(500), lodging: txt(500), notes: txt(2000),
+    }).refine((d) => d.end_on >= d.start_on, { path: ["end_on"], message: "<" }),
+    fields: [
+      { name: "person_id", type: "select", source: "hrPeople", required: true },
+      { name: "project_id", type: "select", source: "projects" },
+      { name: "purpose", type: "text", required: true, full: true },
+      { name: "destination", type: "text", required: true }, { name: "country", type: "text", max: 2 },
+      { name: "start_on", type: "date", required: true }, { name: "end_on", type: "date", required: true },
+      { name: "status", type: "select", options: HR_MISSION_STATUSES, enumKey: "hrMissionStatus", required: true, defaultValue: "prevue" },
+      { name: "transport", type: "text", full: true }, { name: "lodging", type: "text", full: true },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/resources", "layout:/projects"],
   },
 } satisfies Record<string, RecordDef>;
 

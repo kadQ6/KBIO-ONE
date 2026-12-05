@@ -416,7 +416,12 @@
     "end_on": "End",
     "count_in_finance": "Count in project finance",
     "count_in_finance_hint": "Include this cost in project committed / actual (uncheck when re-invoiced through supplier invoices)",
-    "note": "Note"
+    "note": "Note",
+    "languages": "Languages",
+    "destination": "Destination",
+    "purpose": "Mission purpose",
+    "transport": "Transport (flights, vehicle…)",
+    "lodging": "Accommodation"
   },
   "enums": {
     "orgKind": {
@@ -823,6 +828,18 @@
       "sous_traitance": "Subcontracting (re-invoiced)",
       "stage": "Internship",
       "autre": "Other"
+    },
+    "hrAbsenceKind": {
+      "conges": "Leave",
+      "formation": "Training",
+      "indisponible": "Unavailable",
+      "autre": "Other"
+    },
+    "hrMissionStatus": {
+      "prevue": "Planned",
+      "confirmee": "Confirmed",
+      "terminee": "Completed",
+      "annulee": "Cancelled"
     }
   },
   "resources": {
@@ -2176,7 +2193,25 @@
       "overAllocated": "Total allocation above 100% on at least one month.",
       "outsidePeriod": "Month outside the person's employment period.",
       "employer": "Choose one employer: an entity or an external organization.",
-      "period": "Invalid period (60 months max)."
+      "period": "Invalid period (60 months max).",
+      "missionOverlap": "This person already has a mission on these dates."
+    },
+    "search": "Name, skill, language",
+    "availability": "Month availability",
+    "absentDays": "Away {n} d",
+    "freePct": "Free {n}%",
+    "missions": {
+      "title": "Missions and travel",
+      "new": "New mission",
+      "empty": "No current or upcoming mission.",
+      "dates": "Dates",
+      "conflict": "{n} mission(s) overlap an unavailability."
+    },
+    "absences": {
+      "title": "Unavailability",
+      "new": "New unavailability",
+      "empty": "No unavailability.",
+      "hint": "No medical or personal reason is stored: only type and dates."
     }
   }
 }

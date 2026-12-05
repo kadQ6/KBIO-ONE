@@ -59,7 +59,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
       <>
         <PageHeader title={t("resources.title")} description={t("hr.description")} />
         {tabNav}
-        <HrTab data={hr} month={month} from={from} to={to} costs={costs} archived={archived} />
+        <HrTab data={hr} month={month} from={from} to={to} costs={costs} archived={archived} q={sp.q} />
       </>
     );
   }

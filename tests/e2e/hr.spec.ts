@@ -52,6 +52,31 @@ test.describe("RH projets (Ressources)", () => {
       await expect(form.getByRole("alert")).toContainText("supérieure à 100 %");
     }
 
+    // Équipes : compétence, mission, indisponibilité qui la chevauche (alerte), recherche par compétence
+    const skill = `Oxygène-${uniq()}`;
+    await page.goto(personUrl);
+    await page.getByRole("button", { name: "Modifier" }).click();
+    await page.fill("dialog[open] #f-hrPerson-skills", skill);
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    const day = (o: number) => new Date(Date.now() + o * 86_400_000).toISOString().slice(0, 10);
+    await page.getByRole("button", { name: "Nouvelle mission" }).click();
+    await page.fill("dialog[open] #f-hrMission-purpose", "Installation centrale oxygène [FICTIF]");
+    await page.fill("dialog[open] #f-hrMission-destination", "Djibouti");
+    await page.fill("dialog[open] #f-hrMission-start_on", day(10));
+    await page.fill("dialog[open] #f-hrMission-end_on", day(15));
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await page.getByRole("button", { name: "Nouvelle indisponibilité" }).click();
+    await page.fill("dialog[open] #f-hrAbsence-start_on", day(14));
+    await page.fill("dialog[open] #f-hrAbsence-end_on", day(20));
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(page.getByText("1 mission(s) chevauchent une indisponibilité.")).toBeVisible();
+    await page.goto(`/resources?tab=hr&q=${encodeURIComponent(skill)}`);
+    await expect(page.getByRole("link", { name: new RegExp(name.replace(/[[\]]/g, "\\$&")) }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Missions et déplacements" })).toBeVisible();
+
     // Chef de projet : coût RH agrégé dans les finances du projet, fiche sans salaire
     await login(page, "cdp@exemple.test");
     await page.goto(`${projectHref}?tab=finances`);

@@ -9,7 +9,7 @@ import { Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
-import { rateAt, rateTotal, type HrRate } from "@/lib/domain/hr";
+import { missionConflicts, rateAt, rateTotal, type HrRate } from "@/lib/domain/hr";
 import { D, type Decimal } from "@/lib/domain/money";
 import { loadOptions } from "@/lib/queries/options";
 import { loadPerson } from "@/lib/queries/hr";
@@ -30,10 +30,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const mo = (v: unknown) => fmt.dateTime(new Date(String(v)), { month: "short", year: "numeric" });
   const data = await dbAsCurrentUser(async (tx) => {
     const r = await loadPerson(tx, id, costs);
-    return r ? { ...r, options: await loadOptions(tx, ["entities", "organizations", "users", "projects"]) } : null;
+    return r ? { ...r, options: await loadOptions(tx, ["entities", "organizations", "users", "projects", "hrPeople"]) } : null;
   });
   if (!data) notFound();
-  const { person: p, allocations, rates, expenses } = data;
+  const { person: p, allocations, rates, expenses, absences, missions } = data;
+  const conflicts = missionConflicts(missions as unknown as { id: string; start_on: string; end_on: string; status: string }[], absences as unknown as { start_on: string; end_on: string }[]);
+  const span = (r: R) => `${d(r.start_on)} → ${d(r.end_on)}`;
   const today = new Date().toISOString().slice(0, 10);
   const current = rateAt(rates as unknown as HrRate[], `${today.slice(0, 7)}-01`);
 
@@ -72,6 +74,49 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         {costs && <Card><dl><dt className="text-xs text-muted">{t("hr.monthlyCost")}</dt>
           <dd className="mt-1 font-semibold">{current ? money(rateTotal(current).toString(), current.currency) : <span className="text-danger">{t("hr.noCost")}</span>}</dd></dl></Card>}
       </div>
+
+      {((p.skills as string[]).length > 0 || (p.languages as string[]).length > 0) && (
+        <div className="mb-6 flex flex-wrap items-center gap-1 text-sm">
+          {(p.skills as string[]).map((k) => <Badge key={k}>{k}</Badge>)}
+          {(p.languages as string[]).map((k) => <Badge key={k} tone="info">{k}</Badge>)}
+        </div>
+      )}
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("hr.missions.title")}</h2>
+          {!p.archived_at && <CreateRecordButton kind="hrMission" title={t("hr.missions.new")} label={t("hr.missions.new")} size="sm" variant="outline"
+            context={{ person_id: id }} options={data.options} />}
+        </div>
+        {conflicts.length > 0 && <p className="mb-2 text-xs text-danger" role="status">{t("hr.missions.conflict", { n: conflicts.length })}</p>}
+        {missions.length === 0 ? <p className="text-sm text-muted">{t("hr.missions.empty")}</p> : (
+          <DataTable rows={missions as unknown as R[]} rowKey={(m) => String(m.id)} columns={[
+            { key: "d", header: t("hr.missions.dates"), className: "whitespace-nowrap", render: (m) => span(m) },
+            { key: "w", header: t("fields.destination"), render: (m) => <><EditRecordTrigger kind="hrMission" title={String(m.purpose)} initial={m} context={{ person_id: id }} options={data.options}>
+              {String(m.destination)}{m.country ? ` (${m.country})` : ""}</EditRecordTrigger>
+              <span className="block text-xs text-muted">{[m.project_code, m.purpose, m.transport, m.lodging].filter(Boolean).join(" · ")}</span></> },
+            { key: "s", header: t("fields.status"), render: (m) => <StatusBadge kind="hrMissionStatus" value={String(m.status)} /> },
+            { key: "x", header: "", className: "text-right", render: (m) => <HrDelete kind="mission" id={String(m.id)} /> },
+          ]} />
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("hr.absences.title")}</h2>
+          {costs && <CreateRecordButton kind="hrAbsence" title={t("hr.absences.new")} label={t("hr.absences.new")} size="sm" variant="outline" context={{ person_id: id }} />}
+        </div>
+        <p className="mb-2 text-xs text-muted">{t("hr.absences.hint")}</p>
+        {absences.length === 0 ? <p className="text-sm text-muted">{t("hr.absences.empty")}</p> : (
+          <DataTable rows={absences as unknown as R[]} rowKey={(a) => String(a.id)} columns={[
+            { key: "d", header: t("hr.missions.dates"), className: "whitespace-nowrap", render: (a) => costs
+              ? <EditRecordTrigger kind="hrAbsence" title={t("hr.absences.title")} initial={a} context={{ person_id: id }}>{span(a)}</EditRecordTrigger> : span(a) },
+            { key: "k", header: t("fields.kind"), render: (a) => t(`enums.hrAbsenceKind.${a.kind}`) },
+            { key: "n", header: t("fields.note"), render: (a) => String(a.note ?? "") },
+            ...(costs ? [{ key: "x", header: "", className: "text-right", render: (a: R) => <HrDelete kind="absence" id={String(a.id)} /> }] : []),
+          ]} />
+        )}
+      </section>
 
       {costs && (
         <section className="mb-6">

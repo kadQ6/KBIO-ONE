@@ -7,7 +7,9 @@ import { CreateRecordButton } from "@/components/records/record-panel";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 import type { Tx } from "@/lib/db";
 import { D, type Decimal } from "@/lib/domain/money";
-import { loadHrBalance, loadPeople } from "@/lib/queries/hr";
+import { monthAvailability } from "@/lib/domain/hr";
+import { loadHrBalance, loadMissions, loadPeople } from "@/lib/queries/hr";
+import { StatusBadge } from "@/components/status-badges";
 import { loadOptions } from "@/lib/queries/options";
 
 type R = Record<string, unknown>;
@@ -16,16 +18,19 @@ export async function loadHrTab(tx: Tx, o: { archived: boolean; q: string | null
   const people = await loadPeople(tx, o);
   const balance = o.costs ? await loadHrBalance(tx, o.from, o.to) : [];
   const options = await loadOptions(tx, ["entities", "organizations", "users", "projects", "hrPeople"]);
-  return { people, balance, options };
+  const missions = await loadMissions(tx, new Date().toISOString().slice(0, 10));
+  return { people, balance, options, missions };
 }
 
 /** Onglet RH : personnes affectées aux projets, charge du mois, bilan coûts par projet (rôles habilités). */
-export async function HrTab({ data, month, from, to, costs, archived }: {
-  data: Awaited<ReturnType<typeof loadHrTab>>; month: string; from: string; to: string; costs: boolean; archived: boolean;
+export async function HrTab({ data, month, from, to, costs, archived, q }: {
+  data: Awaited<ReturnType<typeof loadHrTab>>; month: string; from: string; to: string; costs: boolean; archived: boolean; q?: string;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
+  const d = (v: unknown) => fmt.dateTime(new Date(String(v)), { day: "numeric", month: "short" });
+  type Span = { start_on: string; end_on: string; status?: string; destination?: string; kind?: string };
   const rows = data.people as unknown as R[];
   const byProject = new Map<string, R[]>();
   for (const b of data.balance as unknown as R[]) byProject.set(String(b.project_id), [...(byProject.get(String(b.project_id)) ?? []), b]);
@@ -35,6 +40,8 @@ export async function HrTab({ data, month, from, to, costs, archived }: {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <form className="flex flex-wrap items-end gap-2 text-xs" action="/resources">
           <input type="hidden" name="tab" value="hr" />
+          <label className="flex flex-col">{t("hr.search")}
+            <input type="search" name="q" defaultValue={q ?? ""} className="h-8 w-48 rounded-md border border-border bg-surface px-2 text-sm" /></label>
           <label className="flex flex-col">{t("hr.month")}
             <input type="month" name="month" defaultValue={month.slice(0, 7)} className="h-8 rounded-md border border-border bg-surface px-2 text-sm" /></label>
           {costs && <>
@@ -61,15 +68,41 @@ export async function HrTab({ data, month, from, to, costs, archived }: {
             { key: "e", header: t("hr.employer"), render: (r) => <>{String(r.entity_code ? `${r.entity_code} — ${r.entity_name}` : r.org_name ?? "—")}
               {r.employer_org_id ? <Badge tone="info">{t("hr.external")}</Badge> : null}</> },
             { key: "c", header: t("fields.contract_type"), hideOnMobile: true, render: (r) => t(`enums.hrContractType.${r.contract_type}`) },
+            { key: "s", header: t("fields.skills"), hideOnMobile: true, render: (r) => <span className="flex flex-wrap gap-1">{(r.skills as string[]).map((k) => <Badge key={k}>{k}</Badge>)}</span> },
             { key: "l", header: t("hr.load"), render: (r) => {
               const load = Number(r.month_load);
               return <span className={load > 100 ? "text-danger" : load === 0 ? "text-muted" : undefined}>{fmt.number(load)} %
                 {r.month_projects ? <span className="block text-xs text-muted">{String(r.month_projects)}</span> : null}</span>;
             } },
+            { key: "av", header: t("hr.availability"), render: (r) => {
+              const abs = r.absences as Span[], mis = r.missions as Span[];
+              const a = monthAvailability(month, abs, mis.map((m) => ({ ...m, status: m.status ?? "prevue" })), String(r.month_load));
+              return <span className="text-xs">
+                {a.absent > 0 && <span className="block">{t("hr.absentDays", { n: a.absent })} ({abs.map((x) => `${d(x.start_on)}–${d(x.end_on)}`).join(", ")})</span>}
+                {mis.map((m, i) => <span key={i} className="block">✈ {m.destination} {d(m.start_on)}–{d(m.end_on)}</span>)}
+                {a.absent === 0 && mis.length === 0 && <span className="text-muted">{t("hr.freePct", { n: a.free.toNumber() })}</span>}
+              </span>;
+            } },
             ...(costs ? [{ key: "m", header: t("hr.monthlyCost"), className: "whitespace-nowrap text-right", render: (r: R) => {
               const c = r.cost as { currency: string; total: string } | null;
               return c ? money(c.total, c.currency) : <span className="text-xs text-danger">{t("hr.noCost")}</span>;
             } }, { key: "a", header: "", className: "text-right", render: (r: R) => <ArchiveToggle kind="hrPerson" id={String(r.id)} archived={!!r.archived_at} /> }] : []),
+          ]} />
+        )}
+      </section>
+
+      <section>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("hr.missions.title")}</h2>
+          <CreateRecordButton kind="hrMission" title={t("hr.missions.new")} label={t("hr.missions.new")} size="sm" variant="outline" options={data.options} />
+        </div>
+        {data.missions.length === 0 ? <p className="text-sm text-muted">{t("hr.missions.empty")}</p> : (
+          <DataTable rows={data.missions as unknown as R[]} rowKey={(m) => String(m.id)} columns={[
+            { key: "d", header: t("hr.missions.dates"), className: "whitespace-nowrap", render: (m) => `${d(m.start_on)} → ${d(m.end_on)}` },
+            { key: "p", header: t("fields.full_name"), render: (m) => <Link href={`/resources/hr/${m.person_id}`} className="text-accent hover:underline">{String(m.full_name)}</Link> },
+            { key: "w", header: t("fields.destination"), render: (m) => <>{String(m.destination)}{m.country ? ` (${m.country})` : ""}
+              <span className="block text-xs text-muted">{[m.project_code, m.purpose].filter(Boolean).join(" · ")}</span></> },
+            { key: "s", header: t("fields.status"), render: (m) => <StatusBadge kind="hrMissionStatus" value={String(m.status)} /> },
           ]} />
         )}
       </section>
