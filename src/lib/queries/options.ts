@@ -18,8 +18,8 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
           ? await map(tx`SELECT e.id AS value, e.code || ' — ' || e.designation AS label FROM intervention_equipment ie JOIN equipment e ON e.id = ie.equipment_id
               WHERE ie.intervention_id = ${ctx.interventionId} ORDER BY e.code`)
           : ctx.projectId
-            ? await map(tx`SELECT e.id AS value, e.code || ' — ' || e.designation AS label FROM project_equipment pe JOIN equipment e ON e.id = pe.equipment_id
-                WHERE pe.project_id = ${ctx.projectId} ORDER BY e.code LIMIT 2000`)
+            ? await map(tx`SELECT e.id AS value, e.code || ' — ' || e.designation AS label FROM equipment e
+                WHERE e.project_id = ${ctx.projectId} AND e.archived_at IS NULL ORDER BY e.code LIMIT 2000`)
             : await map(tx`SELECT id AS value, code || ' — ' || designation AS label FROM equipment WHERE archived_at IS NULL ORDER BY code LIMIT 2000`);
         break;
       case "parts":

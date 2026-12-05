@@ -32,15 +32,18 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
     const [eq] = await tx`SELECT e.*, o.name AS org_name, s.name AS site_name, l.name AS location_name FROM equipment e
       LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id WHERE e.id = ${id}`;
     if (!eq) return null;
-    const [history, plans, projects, reservations, options] = await Promise.all([
+    const [history, plans, transfers, reservations, options] = await Promise.all([
       tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, ie.result AS eq_result
          FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id WHERE ie.equipment_id = ${id} ORDER BY i.started_on DESC LIMIT 100`,
       tx`SELECT * FROM maintenance_plans WHERE equipment_id = ${id} ORDER BY active DESC, next_due_on`,
-      tx`SELECT p.id, p.code, p.title FROM project_equipment pe JOIN projects p ON p.id = pe.project_id WHERE pe.equipment_id = ${id} ORDER BY p.code`,
+      tx`SELECT t.transferred_at, fp.code AS from_code, tp.code AS to_code, u.full_name AS author FROM equipment_transfers t
+          LEFT JOIN projects fp ON fp.id = t.from_project_id LEFT JOIN projects tp ON tp.id = t.to_project_id LEFT JOIN users u ON u.id = t.transferred_by
+          WHERE t.equipment_id = ${id} ORDER BY t.transferred_at DESC LIMIT 50`,
       tx`SELECT r.id, r.title, r.is_blocking, r.status, r.project_id, r.lift_evidence FROM reservations r WHERE r.equipment_id = ${id} ORDER BY (r.status <> 'levee') DESC, r.created_at DESC`,
       loadOptions(tx, ["organizations", "sites", "locations", "projects"]),
     ]);
-    return { eq, history, plans, projects, reservations, options };
+    const [base] = eq.project_id ? await tx`SELECT id, code, title FROM projects WHERE id = ${eq.project_id as string}` : [];
+    return { eq, history, plans, transfers, base, reservations, options };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "equipment", id));
@@ -116,12 +119,15 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <section>
-          <h2 className="mb-2 text-sm font-semibold">{t("bio.equipment.projects")}</h2>
-          {data.projects.length === 0 ? <p className="text-sm text-muted">—</p> : (
-            <ul className="space-y-1 text-sm">{data.projects.map((p) => <li key={String(p.id)} className="flex items-center gap-2">
-              <Link href={`/projects/${p.id}?tab=technique`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}</Link>
-              {canEdit && <BioDelete kind="projectEquipment" id={String(p.id)} extra={id} />}</li>)}</ul>
-          )}
+          <h2 className="mb-2 text-sm font-semibold">{t("gmao.equipment.base")}</h2>
+          {data.base
+            ? <p className="flex items-center gap-2 text-sm"><Link href={`/biomedical/bases/${data.base.id}`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(data.base.code)}</span> {String(data.base.title)}</Link>
+                {canEdit && <BioDelete kind="projectEquipment" id={String(data.base.id)} extra={id} label={t("gmao.parc.detach")} />}</p>
+            : <p className="text-sm text-muted">{t("gmao.equipment.noBase")}</p>}
+          {data.transfers.length > 0 && <>
+            <h3 className="mb-1 mt-3 text-xs font-semibold text-muted">{t("gmao.equipment.transfers")}</h3>
+            <ul className="space-y-0.5 text-xs text-muted">{data.transfers.map((x, i) => <li key={i}>{fmt.dateTime(new Date(String(x.transferred_at)), { dateStyle: "medium" })} — {t("gmao.equipment.from", { from: String(x.from_code ?? "—"), to: String(x.to_code ?? "—") })}{x.author ? ` · ${x.author}` : ""}</li>)}</ul>
+          </>}
         </section>
         <section>
           <h2 className="mb-2 text-sm font-semibold">{t("bio.itv.reservations")}</h2>

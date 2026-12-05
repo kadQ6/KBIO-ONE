@@ -70,3 +70,7 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).
 - Accessibilité : `tests/e2e/lot7.spec.ts` (axe-core, WCAG 2.1 AA, aucune violation grave/critique sur les pages clés).
 - `tests/e2e` : Playwright (`npm run test:e2e`, base migrée + seed + build). En local hors Playwright standard : `PW_CHROMIUM_PATH=/chemin/chrome`.
+
+## GMAO par projet
+- Base GMAO = projet : `equipment.project_id` (unique), transferts tracés par trigger. Calculs purs dans `src/lib/domain/gmao.ts` (planning, indicateurs), requêtes `src/lib/queries/gmao.ts`, actions `src/lib/actions/gmao.ts`, page `/biomedical/bases/[id]`.
+- Demandes/OT : transitions miroir `WO_TRANSITIONS` ↔ `app.work_order_guard` ; l'état de l'équipement suit les pannes.

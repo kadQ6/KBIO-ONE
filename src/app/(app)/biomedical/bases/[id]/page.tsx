@@ -1,0 +1,351 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { AddEquipmentByCode, BioDelete, EquipmentImport } from "@/components/biomedical/bio-client";
+import { GmaoDelete, ProjectSiteLink, ProjectSiteUnlink, WorkOrderActions } from "@/components/gmao/gmao-client";
+import { DataTable } from "@/components/list/data-table";
+import { FilterBar } from "@/components/list/filter-bar";
+import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
+import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { StatusBadge } from "@/components/status-badges";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { CRITICALITIES, EQUIPMENT_STATUSES } from "@/lib/domain/biomedical";
+import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, type WoLite, type WoStatus } from "@/lib/domain/gmao";
+import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadWorkOrders } from "@/lib/queries/gmao";
+import { loadOptions } from "@/lib/queries/options";
+import { toPrefixQuery } from "@/lib/queries/search";
+import { cn } from "@/lib/utils";
+
+export const metadata = { title: "GMAO" };
+const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "budget"] as const;
+type Tab = (typeof TABS)[number];
+type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string };
+const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
+/** Valeur datetime-local (UTC) pour le formulaire. */
+const dtLocal = (v: unknown) => (v ? new Date(String(v)).toISOString().slice(0, 16) : "");
+
+export default async function GmaoBasePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {
+  const user = await requirePage("biomedical.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  const sp = await searchParams;
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const tab: Tab = pick(sp.tab, TABS) ?? "tableau";
+  const thisYear = new Date().getUTCFullYear();
+  const year = /^\d{4}$/.test(sp.year ?? "") && Math.abs(Number(sp.year) - thisYear) <= 20 ? Number(sp.year) : thisYear;
+  const page = pageParam(sp.page);
+  const canEdit = can(user.role, "biomedical.edit");
+  const canManage = can(user.role, "biomedical.validate");
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const dt = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "short", timeStyle: "short" }) : "—");
+  const pctf = (v: number | null) => (v === null ? "—" : fmt.number(v, { style: "percent", maximumFractionDigits: 1 }));
+  const hrs = (v: number | null) => (v === null ? "—" : `${fmt.number(v, { maximumFractionDigits: 1 })} h`);
+  const now = new Date();
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const head = await loadBaseHeader(tx, id);
+    if (!head) return null;
+    const options = await loadOptions(tx, ["sites", "locations", "organizations", "projects", "equipment", "users"], { projectId: id });
+    const r: Record<string, unknown> = {};
+    if (tab === "tableau") r.kpis = await loadKpis(tx, id, year, head.targets);
+    if (tab === "tableau" || tab === "budget") r.budget = await loadBudget(tx, id, year, (head.settings?.hourly_rate as string) ?? null);
+    if (tab === "parc") {
+      const q = sp.q ? toPrefixQuery(sp.q) : null;
+      const site = sp.site && /^[0-9a-f-]{36}$/.test(sp.site) ? sp.site : null;
+      r.parc = await loadParc(tx, { base: id, q, status: pick(sp.status, EQUIPMENT_STATUSES), crit: pick(sp.crit, CRITICALITIES), site, limit: PAGE_SIZE + 1, offset: (page - 1) * PAGE_SIZE });
+    }
+    if (tab === "sites") {
+      r.sites = await loadBaseSites(tx, id);
+      r.allSites = await loadOptions(tx, ["sites"]);
+    }
+    if (tab === "planning") r.planning = await loadPlanning(tx, id, year);
+    if (tab === "demandes") r.orders = await loadWorkOrders(tx, id, { status: sp.status === "all" ? "all" : pick(sp.status, WO_STATUSES), priority: pick(sp.priority, WO_PRIORITIES), q: sp.q ? toPrefixQuery(sp.q) : null });
+    if (tab === "interventions") r.itv = await tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.duration_hours, w.code AS wo_code
+        FROM interventions i LEFT JOIN work_orders w ON w.intervention_id = i.id WHERE i.project_id = ${id} AND i.status <> 'annulee' ORDER BY i.started_on DESC LIMIT 300`;
+    return { ...head, options, x: r };
+  });
+  if (!data) notFound();
+  const p = data.project;
+  const ctx = { project_id: id };
+  const currency = String(p.currency);
+  const money = (v: unknown) => fmt.number(Number(v), { style: "currency", currency });
+  const link = (over: Partial<SP>) => {
+    const qs = new URLSearchParams(Object.entries({ tab, year: String(year), ...over }).filter(([, v]) => v !== undefined && v !== "") as [string, string][]);
+    return `/biomedical/bases/${id}?${qs}`;
+  };
+  const yearNav = (
+    <span className="inline-flex items-center gap-2 text-sm">
+      <Link href={link({ year: String(year - 1) })} className="rounded px-2 hover:bg-surface-2" aria-label={t("gmao.prevYear")}>←</Link>
+      <span className="font-medium tabular-nums">{year}</span>
+      <Link href={link({ year: String(year + 1) })} className="rounded px-2 hover:bg-surface-2" aria-label={t("gmao.nextYear")}>→</Link>
+    </span>
+  );
+  const settingsInitial = data.settings ?? { project_id: id };
+
+  return (
+    <>
+      <PageHeader title={`${t("gmao.title")} — ${p.code}`} description={<>{String(p.title)}{p.client_name ? ` · ${p.client_name}` : ""} · <Link href={`/projects/${id}`} className="text-accent underline">{t("gmao.openProject")}</Link></>}
+        actions={canManage ? <EditRecordTrigger kind="gmaoSettings" title={t("gmao.settings.title")} initial={settingsInitial} context={ctx}
+          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("gmao.settings.title")}</EditRecordTrigger> : null} />
+      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("gmao.title")}>
+        {TABS.map((v) => (
+          <Link key={v} href={`/biomedical/bases/${id}?tab=${v}&year=${year}`} aria-current={tab === v ? "page" : undefined}
+            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
+            {t(`gmao.tabs.${v}`)}
+          </Link>
+        ))}
+      </nav>
+
+      {tab === "tableau" && (() => {
+        const k = data.x.kpis as Awaited<ReturnType<typeof loadKpis>>;
+        const b = data.x.budget as Awaited<ReturnType<typeof loadBudget>>;
+        const target = Number(data.settings?.availability_target ?? 95) / 100;
+        const tiles: [string, string, string?, ("ok" | "warn" | "danger")?][] = [
+          [t("gmao.kpi.equipment"), String(k.equipmentCount), t("gmao.kpi.tracked", { n: k.inServiceBase })],
+          [t("gmao.kpi.down"), String(k.down), undefined, k.down > 0 ? "danger" : "ok"],
+          [t("gmao.kpi.availability"), pctf(k.availability), t("gmao.kpi.target", { v: pctf(target) }), k.availability === null ? undefined : k.availability >= target ? "ok" : "danger"],
+          [t("gmao.kpi.openOrders"), String(k.openOrders), t("gmao.kpi.late", { n: k.lateOrders }), k.lateOrders > 0 ? "warn" : undefined],
+          [t("gmao.kpi.mttr"), hrs(k.mttrHours), t("gmao.kpi.failures", { n: k.failures })],
+          [t("gmao.kpi.mtbf"), hrs(k.mtbfHours)],
+          [t("gmao.kpi.response"), hrs(k.responseHours), t("gmao.kpi.withinTarget", { v: pctf(k.withinTargetRate) })],
+          [t("gmao.kpi.preventive"), pctf(k.preventiveRate), t("gmao.kpi.preventiveDetail", { done: k.preventiveDone, late: k.preventiveLate }), k.preventiveLate > 0 ? "warn" : undefined],
+          [t("gmao.kpi.budget"), b.planned.gt(0) ? pctf(Number(b.actual.div(b.planned))) : "—", `${money(b.actual.toString())} / ${money(b.planned.toString())}`, b.planned.gt(0) && b.actual.gt(b.planned) ? "danger" : undefined],
+        ];
+        return (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.kpi.title")}</h2>{yearNav}</div>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+              {tiles.map(([label, value, sub, tone]) => (
+                <Card key={label}><dl>
+                  <dt className="text-xs text-muted">{label}</dt>
+                  <dd className={cn("mt-1 text-xl font-semibold tabular-nums", tone === "danger" && "text-danger", tone === "warn" && "text-warn", tone === "ok" && "text-ok")}>{value}</dd>
+                  {sub ? <dd className="mt-0.5 text-xs text-muted">{sub}</dd> : null}
+                </dl></Card>
+              ))}
+            </div>
+            <details className="text-xs text-muted"><summary className="cursor-pointer">{t("gmao.kpi.definitions")}</summary>
+              <ul className="mt-2 list-disc space-y-1 pl-5">{(["availability", "mtbf", "mttr", "response", "preventive", "budget"] as const).map((x) => <li key={x}>{t(`gmao.def.${x}`)}</li>)}</ul></details>
+          </div>
+        );
+      })()}
+
+      {tab === "parc" && (() => {
+        const rows = (data.x.parc ?? []) as Record<string, unknown>[];
+        const list = rows.slice(0, PAGE_SIZE);
+        return (
+          <>
+            {canEdit && <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+              <AddEquipmentByCode projectId={id} />
+              <EquipmentImport organizations={data.options.organizations ?? []} sites={data.options.sites ?? []} projects={[]} projectId={id} />
+              <CreateRecordButton kind="equipment" title={t("bio.equipment.new")} label={t("bio.equipment.new")} options={data.options} context={ctx} />
+            </div>}
+            <FilterBar action={`/biomedical/bases/${id}`} q={sp.q} persistKey={`gmao-parc-${id}`} hidden={{ tab: "parc" }} selects={[
+              { name: "site", label: t("fields.site_id"), value: sp.site ?? "", options: data.options.sites ?? [] },
+              { name: "status", label: t("fields.status"), value: sp.status ?? "", options: EQUIPMENT_STATUSES.map((s) => ({ value: s, label: t(`enums.equipmentStatus.${s}`) })) },
+              { name: "crit", label: t("fields.criticality"), value: sp.crit ?? "", options: CRITICALITIES.map((s) => ({ value: s, label: t(`enums.criticality.${s}`) })) },
+            ]} />
+            {list.length === 0 ? <EmptyState title={t("gmao.parc.empty")} /> : (
+              <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+                { key: "code", header: t("fields.code"), className: "font-mono text-xs", render: (r) => <Link href={`/biomedical/equipment/${r.id}`} className="text-accent hover:underline">{String(r.code)}</Link> },
+                { key: "des", header: t("fields.designation"), render: (r) => <Link href={`/biomedical/equipment/${r.id}`} className="font-medium hover:underline">{String(r.designation)}
+                  <span className="block text-xs font-normal text-muted">{[r.manufacturer, r.model, r.serial_number ? `SN ${r.serial_number}` : null].filter(Boolean).join(" · ")}</span></Link> },
+                { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => [r.site_name, r.location_name].filter(Boolean).join(" — ") || "—" },
+                { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
+                  {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
+                { key: "crit", header: t("fields.criticality"), hideOnMobile: true, render: (r) => <StatusBadge kind="criticality" value={String(r.criticality)} /> },
+                { key: "due", header: t("fields.next_due_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.next_due
+                  ? <span className={String(r.next_due) < now.toISOString().slice(0, 10) ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },
+                ...(canEdit ? [{ key: "x", header: "", className: "text-right", render: (r: Record<string, unknown>) => <BioDelete kind="projectEquipment" id={id} extra={String(r.id)} label={t("gmao.parc.detach")} /> }] : []),
+              ]} />
+            )}
+            <Pagination page={page} hasMore={rows.length > PAGE_SIZE} basePath={`/biomedical/bases/${id}`} params={{ tab: "parc", q: sp.q, site: sp.site, status: sp.status, crit: sp.crit }} />
+          </>
+        );
+      })()}
+
+      {tab === "sites" && (() => {
+        const s = data.x.sites as Awaited<ReturnType<typeof loadBaseSites>>;
+        const all = ((data.x.allSites as { sites?: { value: string; label: string }[] }).sites ?? []).filter((o) => !s.sites.some((x) => x.id === o.value && x.linked));
+        return (
+          <div className="space-y-4">
+            {canManage && <div className="flex flex-wrap items-center justify-end gap-2">
+              <ProjectSiteLink projectId={id} sites={all} />
+              <CreateRecordButton kind="site" title={t("resources.newSite")} label={t("resources.newSite")} size="sm" variant="ghost" options={data.options} />
+              <CreateRecordButton kind="location" title={t("resources.newLocation")} label={t("resources.newLocation")} size="sm" variant="ghost" options={data.options} />
+            </div>}
+            {s.sites.length === 0 ? <EmptyState title={t("gmao.sites.empty")} /> : s.sites.map((site) => (
+              <Card key={String(site.id)}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-medium">{String(site.name)}<span className="ml-2 text-xs font-normal text-muted">{[site.city, site.country].filter(Boolean).join(", ")}</span></h3>
+                  <span className="inline-flex items-center gap-2 text-sm">
+                    <Link href={`/biomedical/bases/${id}?tab=parc&site=${site.id}`} className="text-accent hover:underline">{t("gmao.sites.nEq", { n: Number(site.n_eq) })}</Link>
+                    {Number(site.n_down) > 0 ? <Badge tone="danger">{t("gmao.sites.nDown", { n: Number(site.n_down) })}</Badge> : null}
+                    {!site.linked ? <Badge tone="warn">{t("gmao.sites.notLinked")}</Badge> : canManage ? <ProjectSiteUnlink projectId={id} siteId={String(site.id)} /> : null}
+                  </span>
+                </div>
+                {(() => {
+                  const locs = s.locations.filter((l) => l.site_id === site.id);
+                  return locs.length ? (
+                    <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                      {locs.map((l) => <li key={String(l.id)} className="flex justify-between gap-2 rounded bg-surface-2 px-2 py-1">
+                        <span>{String(l.name)} <span className="text-xs text-muted">{t(`enums.locationKind.${l.kind}`)}</span></span><span className="tabular-nums text-muted">{Number(l.n_eq)}</span></li>)}
+                    </ul>) : <p className="mt-2 text-xs text-muted">{t("gmao.sites.noLocations")}</p>;
+                })()}
+              </Card>
+            ))}
+            {s.noSite > 0 && <p className="text-sm text-muted">{t("gmao.sites.noSite", { n: s.noSite })}</p>}
+          </div>
+        );
+      })()}
+
+      {tab === "planning" && (() => {
+        const rows = data.x.planning as Awaited<ReturnType<typeof loadPlanning>>;
+        const months = Array.from({ length: 12 }, (_, m) => fmt.dateTime(new Date(Date.UTC(year, m, 1)), { month: "short", timeZone: "UTC" }));
+        const cls = { done: "bg-ok/20 text-ok", late: "bg-danger/15 text-danger", planned: "bg-accent/15 text-accent" } as const;
+        const sym = { done: "✓", late: "!", planned: "●" } as const;
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex flex-wrap gap-3 text-xs text-muted">{(["done", "late", "planned"] as const).map((k) => <span key={k}><span className={cn("mr-1 inline-block w-5 rounded text-center", cls[k])}>{sym[k]}</span>{t(`gmao.planning.${k}`)}</span>)}</p>
+              {yearNav}
+            </div>
+            {rows.length === 0 ? <EmptyState title={t("gmao.planning.empty")}>{t("gmao.planning.hint")}</EmptyState> : (
+              <div tabIndex={0} className="overflow-x-auto rounded-lg border border-border bg-surface focus-visible:outline-2 focus-visible:outline-accent">
+                <table className="w-full text-sm">
+                  <caption className="sr-only">{t("gmao.tabs.planning")} {year}</caption>
+                  <thead className="bg-surface-2 text-xs text-muted"><tr>
+                    <th scope="col" className="px-3 py-2 text-left font-medium">{t("fields.equipment_id")}</th>
+                    {months.map((m) => <th key={m} scope="col" className="w-10 px-1 py-2 text-center font-medium">{m}</th>)}
+                  </tr></thead>
+                  <tbody>{rows.map((r) => (
+                    <tr key={String(r.id)} className="border-t border-border">
+                      <th scope="row" className="px-3 py-1.5 text-left font-normal">
+                        <Link href={`/biomedical/equipment/${r.equipment_id}`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.designation)}</Link>
+                        <span className="block text-xs text-muted">{String(r.label)} · {t("bio.maintenance.every", { n: Number(r.periodicity_months) })}{r.site_name ? ` · ${r.site_name}` : ""}</span>
+                      </th>
+                      {r.cells.map((c, m) => <td key={m} className="px-1 py-1.5 text-center">{c ? <span className={cn("inline-block w-6 rounded text-xs", cls[c])} title={t(`gmao.planning.${c}`)}>{sym[c]}<span className="sr-only">{t(`gmao.planning.${c}`)}</span></span> : null}</td>)}
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
+      {tab === "demandes" && (() => {
+        const rows = data.x.orders as Awaited<ReturnType<typeof loadWorkOrders>>;
+        return (
+          <>
+            {canEdit && <div className="mb-3 flex justify-end">
+              <CreateRecordButton kind="workOrder" title={t("gmao.wo.new")} label={t("gmao.wo.new")} options={data.options} context={ctx} defaults={{ reported_at: dtLocal(now) }} />
+            </div>}
+            <FilterBar action={`/biomedical/bases/${id}`} q={sp.q} persistKey={`gmao-wo-${id}`} hidden={{ tab: "demandes" }} selects={[
+              { name: "status", label: t("fields.status"), value: sp.status ?? "", options: [...WO_STATUSES.map((s) => ({ value: s, label: t(`enums.woStatus.${s}`) })), { value: "all", label: t("common.all") }] },
+              { name: "priority", label: t("fields.priority"), value: sp.priority ?? "", options: WO_PRIORITIES.map((s) => ({ value: s, label: t(`enums.woPriority.${s}`) })) },
+            ]} />
+            {rows.length === 0 ? <EmptyState title={t("gmao.wo.empty")} /> : (
+              <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
+                { key: "t", header: t("fields.title"), render: (r) => <>
+                  {canEdit && ["demande", "planifie", "en_cours", "resolu"].includes(String(r.status))
+                    ? <EditRecordTrigger kind="workOrder" title={`${r.code} — ${r.title}`} initial={{ ...r, reported_at: dtLocal(r.reported_at) }} context={ctx} options={data.options}>{String(r.title)}</EditRecordTrigger>
+                    : <span className="font-medium">{String(r.title)}</span>}
+                  <span className="block text-xs text-muted">{[r.code, r.eq_code ? `${r.eq_code} ${r.eq_designation}` : null, r.requested_by ? t("gmao.wo.by", { name: String(r.requested_by) }) : null].filter(Boolean).join(" · ")}</span>
+                  {r.itv_code ? <Link href={`/biomedical/interventions/${r.intervention_id}`} className="text-xs text-accent hover:underline">{String(r.itv_code)}</Link> : null}
+                  {r.resolution ? <span className="block text-xs text-muted">✓ {String(r.resolution)}</span> : null}
+                  {r.reject_reason ? <span className="block text-xs text-muted">✗ {String(r.reject_reason)}</span> : null}
+                </> },
+                { key: "p", header: t("fields.priority"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="woPriority" value={String(r.priority)} />
+                  {r.equipment_down ? <Badge tone="danger">{t("gmao.wo.down")}</Badge> : null}</span> },
+                { key: "d", header: t("gmao.wo.reported"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => <>{dt(r.reported_at)}
+                  {isLate(r as unknown as WoLite, data.targets, now) ? <span className="block"><Badge tone="warn">{t("gmao.wo.lateBadge", { h: data.targets[r.priority as keyof typeof data.targets] })}</Badge></span> : null}
+                  {r.resolved_at ? <span className="block text-xs text-muted">→ {dt(r.resolved_at)}</span> : null}</> },
+                { key: "a", header: t("gmao.wo.assignee"), hideOnMobile: true, render: (r) => <>{String(r.assignee_name ?? "—")}{r.planned_on ? <span className="block text-xs text-muted">{d(r.planned_on)}</span> : null}</> },
+                { key: "s", header: t("fields.status"), render: (r) => <StatusBadge kind="woStatus" value={String(r.status)} /> },
+                ...(canEdit ? [{ key: "x", header: "", className: "text-right", render: (r: Record<string, unknown>) =>
+                  <WorkOrderActions id={String(r.id)} status={r.status as WoStatus} hasIntervention={!!r.intervention_id} /> }] : []),
+              ]} />
+            )}
+          </>
+        );
+      })()}
+
+      {tab === "interventions" && (() => {
+        const rows = data.x.itv as Record<string, unknown>[];
+        return (
+          <>
+            {canEdit && <div className="mb-3 flex justify-end">
+              <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options} context={ctx} defaults={{ started_on: now.toISOString().slice(0, 10) }} />
+            </div>}
+            {rows.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
+              <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
+                { key: "t", header: t("fields.title"), render: (r) => <Link href={`/biomedical/interventions/${r.id}`} className="font-medium hover:underline">{String(r.title)}
+                  <span className="block text-xs font-normal text-muted">{[r.code, r.wo_code, (r.types as string[]).map((x) => t(`enums.interventionType.${x}`)).join(", ")].filter(Boolean).join(" · ")}</span></Link> },
+                { key: "d", header: t("fields.started_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => d(r.started_on) },
+                { key: "h", header: t("fields.duration_hours"), hideOnMobile: true, className: "text-right", render: (r) => (r.duration_hours ? hrs(Number(r.duration_hours)) : "—") },
+                { key: "s", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="interventionStatus" value={String(r.status)} />
+                  {r.result ? <StatusBadge kind="interventionResult" value={String(r.result)} /> : null}</span> },
+              ]} />
+            )}
+          </>
+        );
+      })()}
+
+      {tab === "budget" && (() => {
+        const b = data.x.budget as Awaited<ReturnType<typeof loadBudget>>;
+        const rate = data.settings?.hourly_rate as string | undefined;
+        return (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">{rate ? t("gmao.budget.labour", { h: fmt.number(Number(b.totalHours)), rate: money(rate) }) : t("gmao.budget.noRate")}</p>
+              {yearNav}
+            </div>
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("gmao.budget.title", { year })}</h2>
+                {canManage && <CreateRecordButton kind="gmaoBudgetLine" title={t("gmao.budget.newLine")} label={t("gmao.budget.newLine")} size="sm" variant="outline" context={ctx} defaults={{ year: String(year) }} />}
+              </div>
+              <DataTable rows={COST_CATEGORIES.map((c) => ({ c, ...b.byCat[c]! }))} rowKey={(r) => r.c} columns={[
+                { key: "c", header: t("gmao.budget.category"), render: (r) => r.line && canManage
+                  ? <EditRecordTrigger kind="gmaoBudgetLine" title={t(`enums.costCategory.${r.c}`)} initial={r.line} context={ctx}>{t(`enums.costCategory.${r.c}`)}</EditRecordTrigger>
+                  : t(`enums.costCategory.${r.c}`) },
+                { key: "p", header: t("gmao.budget.planned"), className: "text-right whitespace-nowrap", render: (r) => (r.line ? money(r.planned.toString()) : "—") },
+                { key: "a", header: t("gmao.budget.actual"), className: "text-right whitespace-nowrap", render: (r) => money(r.actual.toString()) },
+                { key: "g", header: t("gmao.budget.gap"), className: "text-right whitespace-nowrap", render: (r) => {
+                  if (!r.line) return "—";
+                  const gap = r.planned.minus(r.actual);
+                  return <span className={gap.lt(0) ? "text-danger" : undefined}>{money(gap.toString())}{r.planned.gt(0) ? ` (${pctf(Number(r.actual.div(r.planned)))})` : ""}</span>;
+                } },
+                ...(canManage ? [{ key: "x", header: "", className: "text-right", render: (r: { line: Record<string, unknown> | null }) => (r.line ? <GmaoDelete kind="budget" id={String(r.line.id)} /> : null) }] : []),
+              ]} />
+              <p className="mt-2 text-sm"><strong>{t("gmao.budget.total")}</strong> : {money(b.actual.toString())} / {money(b.planned.toString())}
+                <span className="ml-3 text-xs text-muted">{(["preventif", "correctif", "autre"] as const).map((n) => `${t(`enums.costNature.${n}`)} ${money(b.byNature[n].toString())}`).join(" · ")}</span></p>
+            </section>
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("gmao.budget.costs")}</h2>
+                {canEdit && <CreateRecordButton kind="maintenanceCost" title={t("gmao.budget.newCost")} label={t("gmao.budget.newCost")} size="sm" variant="outline" context={ctx} options={data.options}
+                  defaults={{ incurred_on: now.toISOString().slice(0, 10) }} />}
+              </div>
+              {b.costs.length === 0 ? <p className="text-sm text-muted">{t("gmao.budget.noCosts")}</p> : (
+                <DataTable rows={b.costs} rowKey={(r) => String(r.id)} columns={[
+                  { key: "l", header: t("fields.label"), render: (r) => <>{canEdit
+                    ? <EditRecordTrigger kind="maintenanceCost" title={String(r.label)} initial={r} context={ctx} options={data.options}>{String(r.label)}</EditRecordTrigger>
+                    : String(r.label)}<span className="block text-xs text-muted">{[t(`enums.costCategory.${r.category}`), t(`enums.costNature.${r.nature}`), r.eq_code, r.wo_code].filter(Boolean).join(" · ")}</span></> },
+                  { key: "d", header: t("fields.incurred_on"), className: "whitespace-nowrap", render: (r) => d(r.incurred_on) },
+                  { key: "a", header: t("fields.amount"), className: "text-right whitespace-nowrap", render: (r) => money(r.amount) },
+                  ...(canEdit ? [{ key: "x", header: "", className: "text-right", render: (r: Record<string, unknown>) => <GmaoDelete kind="cost" id={String(r.id)} /> }] : []),
+                ]} />
+              )}
+              <p className="mt-2 text-xs text-muted">{t("gmao.budget.currency", { currency })}</p>
+            </section>
+          </div>
+        );
+      })()}
+    </>
+  );
+}

@@ -37,6 +37,12 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Rapport validé|Faits du rapport immuables/, "reports.err.locked"],
   [/Autorisation d'envoi de données requise/, "ai.err.consentRequired"],
   [/Emplacement hors du site/, "bio.err.location"],
+  [/rapproché en banque/, "finance.err.paymentReconciled"],
+  [/déjà affecté aux factures|tiers, sens, devise et entité non modifiables/, "finance.err.paymentAllocated"],
+  [/Transition non autorisée|Demande close/, "gmao.err.transition"],
+  [/hors de la base GMAO|autre base GMAO/, "gmao.err.otherBase"],
+  [/Transfert impossible/, "gmao.err.transferOpen"],
+  [/Résolution antérieure/, "gmao.err.dates"],
 ];
 
 /** Traduit les erreurs techniques en clés i18n sans divulguer de détails internes. */

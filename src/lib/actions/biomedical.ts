@@ -148,11 +148,10 @@ export async function confirmEquipmentImportAction(documentId: string, input: z.
           await tx.savepoint((sp) => sp`INSERT INTO equipment ${sp({
             id, tenant_id: u.tenantId, code: l.code ?? "", designation: l.designation, family: l.family, manufacturer: l.manufacturer, model: l.model,
             serial_number: l.serial_number, organization_id: d.organization_id, site_id: d.site_id, location_id: loc?.id ?? null, status: l.status,
-            criticality: l.criticality, commissioned_on: l.commissioned_on, warranty_end: l.warranty_end,
+            criticality: l.criticality, commissioned_on: l.commissioned_on, warranty_end: l.warranty_end, project_id: d.project_id ?? null,
             notes: [l.notes, l.location && !loc ? `Localisation : ${l.location}` : null].filter(Boolean).join("\n") || null,
             source: JSON.stringify({ document_id: docId, file: doc.filename, sheet: kind === "xlsx" ? sheet.name : null, row: l.row }),
           })}`);
-          if (d.project_id) await tx.savepoint((sp) => sp`INSERT INTO project_equipment (tenant_id, project_id, equipment_id) VALUES (${u.tenantId}, ${d.project_id}, ${id}) ON CONFLICT DO NOTHING`);
           inserted++;
         } catch (e) {
           if ((e as { code?: string }).code === "23505") duplicates++;
@@ -191,15 +190,20 @@ export async function addInterventionEquipmentAction(interventionId: string, cod
   }
 }
 
+/** Rattache un équipement (par code) à la base GMAO du projet ; s'il appartient à une autre base, c'est un transfert (tracé). */
 export async function linkProjectEquipmentAction(projectId: string, code: string): Promise<ActionState> {
   try {
     await requireCapability("biomedical.edit");
     const p = uuid.parse(projectId);
     const c = z.string().trim().toUpperCase().min(1).max(40).parse(code);
-    const ok = await dbAsCurrentUser(async (tx, u) => {
+    const ok = await dbAsCurrentUser(async (tx) => {
       const [e] = await tx`SELECT id FROM equipment WHERE code = ${c} AND archived_at IS NULL`;
       if (!e) return false;
-      await tx`INSERT INTO project_equipment (tenant_id, project_id, equipment_id) VALUES (${u.tenantId}, ${p}, ${e.id}) ON CONFLICT DO NOTHING`;
+      const res = await tx`UPDATE equipment SET project_id = ${p} WHERE id = ${e.id as string} AND project_id IS DISTINCT FROM ${p}`;
+      if (res.count === 0) {
+        const [same] = await tx`SELECT 1 FROM equipment WHERE id = ${e.id as string} AND project_id = ${p}`;
+        if (!same) throw Object.assign(new Error("forbidden"), { code: "42501" });
+      }
       return true;
     });
     if (!ok) return { error: "bio.err.unknownCode" };
@@ -211,7 +215,7 @@ export async function linkProjectEquipmentAction(projectId: string, code: string
 }
 
 const DELETABLE = { interventionEquipment: "intervention_equipment", measurement: "measurements", attendee: "training_attendees", photo: "intervention_photos",
-  projectEquipment: "project_equipment", equipmentDocument: "equipment_documents", plan: "maintenance_plans" } as const;
+  projectEquipment: "equipment", equipmentDocument: "equipment_documents", plan: "maintenance_plans" } as const;
 
 export async function deleteBioRowAction(kind: keyof typeof DELETABLE, id: string, extra?: string): Promise<ActionState> {
   try {
@@ -219,7 +223,7 @@ export async function deleteBioRowAction(kind: keyof typeof DELETABLE, id: strin
     const table = DELETABLE[kind];
     if (!table) return { error: "errors.validation" };
     const res = await dbAsCurrentUser((tx) => kind === "projectEquipment"
-      ? tx`DELETE FROM project_equipment WHERE project_id = ${uuid.parse(id)} AND equipment_id = ${uuid.parse(extra)}`
+      ? tx`UPDATE equipment SET project_id = NULL WHERE project_id = ${uuid.parse(id)} AND id = ${uuid.parse(extra)}` // retiré de la base (tracé)
       : tx`DELETE FROM ${tx(table)} WHERE id = ${uuid.parse(id)}`);
     if (res.count === 0) return { error: "errors.forbidden" };
     revalidateBio(kind === "projectEquipment" ? id : null);

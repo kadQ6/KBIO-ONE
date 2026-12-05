@@ -356,7 +356,22 @@
     "authorization_note": "Commentaire de décision",
     "signer_name": "Nom du signataire",
     "signer_role": "Qualité",
-    "url": "Adresse (https://…)"
+    "url": "Adresse (https://…)",
+    "incurred_on": "Date",
+    "reported_at": "Signalé le",
+    "equipment_down": "Équipement à l'arrêt",
+    "requested_by": "Demandeur",
+    "assignee_id": "Technicien affecté",
+    "planned_on": "Intervention prévue le",
+    "hourly_rate": "Taux horaire main-d'œuvre (devise du projet)",
+    "target_urgente_h": "Délai cible urgente (h)",
+    "target_haute_h": "Délai cible haute (h)",
+    "target_normale_h": "Délai cible normale (h)",
+    "target_basse_h": "Délai cible basse (h)",
+    "availability_target": "Objectif de disponibilité (%)",
+    "year": "Année",
+    "nature": "Nature",
+    "work_order_id": "Demande / OT"
   },
   "enums": {
     "orgKind": {
@@ -668,6 +683,32 @@
       "asana": "Asana",
       "calendar": "Google Agenda",
       "autre": "Lien"
+    },
+    "woStatus": {
+      "demande": "Demande",
+      "planifie": "OT planifié",
+      "en_cours": "En cours",
+      "resolu": "Résolu",
+      "cloture": "Clôturé",
+      "rejete": "Rejeté"
+    },
+    "woPriority": {
+      "urgente": "Urgente",
+      "haute": "Haute",
+      "normale": "Normale",
+      "basse": "Basse"
+    },
+    "costCategory": {
+      "main_oeuvre": "Main-d'œuvre",
+      "pieces": "Pièces",
+      "sous_traitance": "Sous-traitance",
+      "contrats": "Contrats",
+      "autre": "Autre"
+    },
+    "costNature": {
+      "preventif": "Préventif",
+      "correctif": "Correctif",
+      "autre": "Autre"
     }
   },
   "resources": {
@@ -1107,16 +1148,19 @@
       "overReceipt": "Quantité reçue supérieure à la quantité commandée.",
       "overAllocation": "Montant supérieur au reste dû ou au paiement disponible.",
       "currencyMismatch": "Le paiement et la facture doivent être dans la même devise.",
-      "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet)."
+      "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet).",
+      "paymentReconciled": "Paiement rapproché en banque : annulez d'abord le rapprochement.",
+      "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté."
     }
   },
   "bio": {
     "title": "Biomédical",
     "views": {
-      "parc": "Parc",
+      "parc": "Parc global",
       "interventions": "Interventions",
       "maintenance": "Maintenance",
-      "stock": "Stock"
+      "stock": "Stock",
+      "bases": "Bases GMAO"
     },
     "equipment": {
       "new": "Nouvel équipement",
@@ -1650,5 +1694,131 @@
     "confirmDelete": "Supprimer la vue « {name} » ?",
     "emptyHint": "Appliquez d'abord un filtre",
     "empty": "Aucun filtre à enregistrer."
+  },
+  "gmao": {
+    "title": "GMAO",
+    "bases": "Bases GMAO",
+    "openProject": "Fiche projet",
+    "open": "Ouvrir la GMAO",
+    "prevYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "basesHint": "Une base GMAO par projet : parc, sites, planning de maintenance, demandes et OT, budget et indicateurs.",
+    "orphans": "{n} équipement(s) sans base GMAO",
+    "noBases": "Aucun projet actif.",
+    "col": {
+      "project": "Projet",
+      "equipment": "Équipements",
+      "down": "En panne",
+      "open": "Demandes ouvertes",
+      "late": "Préventif en retard"
+    },
+    "tabs": {
+      "tableau": "Tableau de bord",
+      "parc": "Parc",
+      "sites": "Sites",
+      "planning": "Planning",
+      "demandes": "Demandes & OT",
+      "interventions": "Interventions",
+      "budget": "Budget"
+    },
+    "settings": {
+      "title": "Paramètres GMAO"
+    },
+    "kpi": {
+      "title": "Indicateurs",
+      "equipment": "Équipements",
+      "tracked": "{n} suivis (hors stock, hors service, réformés)",
+      "down": "En panne",
+      "availability": "Disponibilité",
+      "target": "Objectif {v}",
+      "openOrders": "Demandes ouvertes",
+      "late": "{n} hors délai",
+      "mttr": "MTTR",
+      "failures": "{n} panne(s) signalée(s)",
+      "mtbf": "MTBF",
+      "response": "Délai de prise en charge",
+      "withinTarget": "Résolues dans le délai : {v}",
+      "preventive": "Préventif réalisé",
+      "preventiveDetail": "{done} réalisé(s), {late} en retard",
+      "budget": "Budget consommé",
+      "definitions": "Définitions des indicateurs"
+    },
+    "def": {
+      "availability": "Disponibilité = 1 − heures d'arrêt / (équipements suivis × heures de la période). Les arrêts sont ceux des demandes cochées « équipement à l'arrêt », du signalement à la résolution.",
+      "mtbf": "MTBF = heures de fonctionnement / nombre de pannes signalées dans la période.",
+      "mttr": "MTTR = durée moyenne entre signalement et résolution des pannes résolues.",
+      "response": "Délai de prise en charge = durée moyenne entre signalement et prise en charge (planification ou début). Délais cibles par priorité dans les paramètres.",
+      "preventive": "Préventif réalisé = interventions préventives terminées ou validées / (réalisées + échéances dépassées non réalisées).",
+      "budget": "Réalisé = coûts saisis + main-d'œuvre (heures des interventions terminées ou validées × taux horaire)."
+    },
+    "parc": {
+      "empty": "Aucun équipement dans cette base.",
+      "detach": "Retirer de la base"
+    },
+    "sites": {
+      "add": "Rattacher le site",
+      "choose": "Choisir un site…",
+      "empty": "Aucun site : rattachez un site ou affectez un site aux équipements.",
+      "nEq": "{n} équipement(s)",
+      "nDown": "{n} en panne",
+      "notLinked": "Non rattaché au projet",
+      "noLocations": "Aucun emplacement (bâtiment, service, salle).",
+      "noSite": "{n} équipement(s) sans site."
+    },
+    "planning": {
+      "done": "Réalisé",
+      "late": "En retard",
+      "planned": "Prévu",
+      "empty": "Aucun plan de maintenance actif.",
+      "hint": "Ajoutez des plans de maintenance depuis la fiche de chaque équipement."
+    },
+    "wo": {
+      "new": "Nouvelle demande",
+      "empty": "Aucune demande.",
+      "by": "par {name}",
+      "down": "À l'arrêt",
+      "reported": "Signalée",
+      "assignee": "Affectée à",
+      "lateBadge": "Hors délai (> {h} h)",
+      "createItv": "Créer l'intervention",
+      "resolution": "Résolution (obligatoire)",
+      "rejectReason": "Motif du rejet (obligatoire)",
+      "cancel": "Annuler",
+      "to": {
+        "planifie": "Planifier",
+        "en_cours": "Démarrer",
+        "resolu": "Résoudre",
+        "cloture": "Clôturer",
+        "rejete": "Rejeter",
+        "demande": "Remettre en demande"
+      }
+    },
+    "budget": {
+      "title": "Budget {year}",
+      "newLine": "Ligne de budget",
+      "category": "Poste",
+      "planned": "Prévu",
+      "actual": "Réalisé",
+      "gap": "Écart",
+      "total": "Total réalisé / prévu",
+      "costs": "Coûts de maintenance",
+      "newCost": "Nouveau coût",
+      "noCosts": "Aucun coût saisi pour cette année.",
+      "labour": "Main-d'œuvre : {h} h d'intervention × {rate}",
+      "noRate": "Taux horaire non renseigné (Paramètres GMAO) : la main-d'œuvre n'est pas valorisée.",
+      "currency": "Montants en {currency} (devise du projet)."
+    },
+    "err": {
+      "transition": "Changement de statut non autorisé.",
+      "otherBase": "Équipement d'une autre base GMAO : transférez-le d'abord.",
+      "transferOpen": "Transfert impossible : une demande d'intervention est ouverte sur l'équipement.",
+      "dates": "La résolution ne peut pas précéder le signalement."
+    },
+    "equipment": {
+      "base": "Base GMAO",
+      "noBase": "Sans base",
+      "transfers": "Transferts de base",
+      "from": "de {from} vers {to}"
+    }
   }
 }

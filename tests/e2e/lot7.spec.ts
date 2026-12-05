@@ -53,7 +53,9 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     found.push(...(await axe(page, "/login")));
     await login(page, "admin@exemple.test");
     for (const url of ["/today", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
-      `/projects/${ids.project}?tab=documents`, "/business", "/finance", "/biomedical", "/inbox", "/resources", "/search?q=bloc", "/assistant",
+      `/projects/${ids.project}?tab=documents`, "/business", "/finance", "/biomedical", "/biomedical?view=parc",
+      `/biomedical/bases/${ids.project}`, `/biomedical/bases/${ids.project}?tab=planning`, `/biomedical/bases/${ids.project}?tab=demandes`,
+      `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, "/inbox", "/resources", "/search?q=bloc", "/assistant",
       "/field", "/settings", "/settings/members", "/settings/ai", "/settings/audit"]) {
       found.push(...(await axe(page, url)));
     }

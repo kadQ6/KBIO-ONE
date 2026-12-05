@@ -12,7 +12,7 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
 
     // 1. Chef de projet : import CSV d'un parc rattaché au projet
     await login(page, "cdp@exemple.test");
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=parc");
     await page.getByRole("button", { name: "Importer un parc (XLSX/CSV)" }).click();
     const csv = `Désignation;Fabricant;Modèle;N° de série;État\n[FICTIF] Défibrillateur ${id};[FICTIF] FabriDémo;DF-1;${serial};En service\n[FICTIF] Défibrillateur ${id};[FICTIF] FabriDémo;DF-1;${serial};En service\n`;
     await page.locator("dialog[open] input[type=file]").setInputFiles({ name: `parc-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv, "utf8") });
@@ -24,7 +24,7 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
     await page.locator("dialog[open] form button[type=submit]").click();
     await expect(page.getByRole("status").filter({ hasText: "1 équipement(s) créé(s), 1 doublon(s) ignoré(s)" })).toBeVisible();
 
-    await page.goto(`/biomedical?q=${serial}`);
+    await page.goto(`/biomedical?view=parc&q=${serial}`);
     const code = (await page.getByRole("link", { name: /^EQ-\d{6}$/ }).first().textContent())!.trim();
     expect(code).toMatch(/^EQ-\d{6}$/);
 
@@ -109,7 +109,7 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
     await expect(page.getByRole("heading", { name: `[FICTIF] Contrôle ${id}` })).toBeVisible();
     await expect(page.getByRole("button", { name: "Générer le PV (PDF)" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Décider de l'exploitation" })).toHaveCount(0);
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=parc");
     await expect(page.getByRole("button", { name: "Nouvel équipement" })).toHaveCount(0);
   });
 });

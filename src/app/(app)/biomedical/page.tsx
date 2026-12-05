@@ -11,13 +11,14 @@ import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_STATUSES, INTERVENTION_TYPES, planState } from "@/lib/domain/biomedical";
+import { loadBases, loadParc } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Biomédical" };
-type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string };
-const VIEWS = ["parc", "interventions", "maintenance", "stock"] as const;
+type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
+const VIEWS = ["bases", "parc", "interventions", "maintenance", "stock"] as const;
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
 
 export default async function BiomedicalPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -25,7 +26,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const view = pick(sp.view, VIEWS) ?? "parc";
+  const view = pick(sp.view, VIEWS) ?? (sp.new === "equipment" ? "parc" : "bases");
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const site = sp.site && /^[0-9a-f-]{36}$/.test(sp.site) ? sp.site : null;
@@ -37,19 +38,12 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
 
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["sites", "organizations", "locations", "projects", "parts"]);
+    if (view === "bases") return { options, rows: [] as Record<string, unknown>[], filters: {}, bases: await loadBases(tx) };
     if (view === "parc") {
       const status = pick(sp.status, EQUIPMENT_STATUSES), crit = pick(sp.crit, CRITICALITIES);
-      const rows = await tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end,
-          s.name AS site_name, l.name AS location_name,
-          (SELECT min(next_due_on) FROM maintenance_plans mp WHERE mp.equipment_id = e.id AND mp.active) AS next_due,
-          EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked
-        FROM equipment e LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id
-        WHERE e.archived_at IS NULL
-          AND ${tsq ? tx`e.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
-          AND ${status ? tx`e.status = ${status}` : tx`true`} AND ${crit ? tx`e.criticality = ${crit}` : tx`true`}
-          AND ${site ? tx`e.site_id = ${site}` : tx`true`}
-        ORDER BY e.code LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
-      return { options, rows, filters: { status, crit } };
+      const base = sp.base === "none" ? "none" : sp.base && /^[0-9a-f-]{36}$/.test(sp.base) ? sp.base : null;
+      const rows = await loadParc(tx, { base, q: tsq, status, crit, site, limit: PAGE_SIZE + 1, offset: off });
+      return { options, rows, filters: { status, crit, base } };
     }
     if (view === "interventions") {
       const status = pick(sp.status, INTERVENTION_STATUSES), type = pick(sp.type, INTERVENTION_TYPES);
@@ -103,9 +97,32 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
         ))}
       </nav>
 
+      {view === "bases" && (() => {
+        const b = (data as { bases?: Awaited<ReturnType<typeof loadBases>> }).bases!;
+        return (
+          <>
+            <p className="mb-3 text-sm text-muted">{t("gmao.basesHint")}</p>
+            {b.rows.length === 0 ? <EmptyState title={t("gmao.noBases")} /> : (
+              <DataTable rows={b.rows} rowKey={(r) => String(r.id)} columns={[
+                { key: "p", header: t("gmao.col.project"), render: (r) => <Link href={`/biomedical/bases/${r.id}`} className="font-medium hover:underline">
+                  <span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.title)}
+                  <span className="block text-xs font-normal text-muted">{[r.client_name, t(`enums.projectType.${r.project_type}`)].filter(Boolean).join(" · ")}</span></Link> },
+                { key: "e", header: t("gmao.col.equipment"), className: "text-right tabular-nums", render: (r) => Number(r.n_eq) },
+                { key: "d", header: t("gmao.col.down"), className: "text-right", render: (r) => Number(r.n_down) ? <Badge tone="danger">{Number(r.n_down)}</Badge> : "0" },
+                { key: "o", header: t("gmao.col.open"), className: "text-right", render: (r) => Number(r.n_open) ? <Badge tone="warn">{Number(r.n_open)}</Badge> : "0" },
+                { key: "l", header: t("gmao.col.late"), hideOnMobile: true, className: "text-right", render: (r) => Number(r.n_late) ? <Badge tone="warn">{Number(r.n_late)}</Badge> : "0" },
+              ]} />
+            )}
+            {b.orphans > 0 && <p className="mt-3 text-sm"><Link href="/biomedical?view=parc&base=none" className="text-accent hover:underline">{t("gmao.orphans", { n: b.orphans })}</Link></p>}
+          </>
+        );
+      })()}
+
       {view === "parc" && (
         <>
-          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-parc" selects={[
+          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-parc" hidden={{ view: "parc" }} selects={[
+            { name: "base", label: t("gmao.equipment.base"), value: (data.filters as { base?: string | null }).base ?? "",
+              options: [{ value: "none", label: t("gmao.equipment.noBase") }, ...(data.options.projects ?? [])] },
             siteSel,
             { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: EQUIPMENT_STATUSES.map((s) => ({ value: s, label: t(`enums.equipmentStatus.${s}`) })) },
             { name: "crit", label: t("fields.criticality"), value: (data.filters as { crit?: string }).crit ?? "", options: CRITICALITIES.map((s) => ({ value: s, label: t(`enums.criticality.${s}`) })) },
@@ -117,6 +134,8 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
                 <Link href={`/biomedical/equipment/${r.id}`} className="font-medium hover:underline">{String(r.designation)}
                   <span className="block text-xs font-normal text-muted">{[r.manufacturer, r.model, r.serial_number ? `SN ${r.serial_number}` : null].filter(Boolean).join(" · ")}</span>
                 </Link>) },
+              { key: "base", header: t("gmao.equipment.base"), hideOnMobile: true, render: (r) => r.project_id
+                ? <Link href={`/biomedical/bases/${r.project_id}`} className="font-mono text-xs text-accent hover:underline">{String(r.project_code)}</Link> : <span className="text-xs text-muted">{t("gmao.equipment.noBase")}</span> },
               { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => [r.site_name, r.location_name].filter(Boolean).join(" — ") || "—" },
               { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
                 {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
@@ -125,7 +144,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
                 ? <span className={String(r.next_due) < today ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },
             ]} />
           )}
-          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ q: sp.q, site: site ?? undefined, status: sp.status, crit: sp.crit }} />
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view: "parc", q: sp.q, site: site ?? undefined, status: sp.status, crit: sp.crit, base: sp.base }} />
         </>
       )}
 

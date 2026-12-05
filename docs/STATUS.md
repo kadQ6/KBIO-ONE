@@ -110,6 +110,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - `scripts/project-import.ts` : création d'un projet complet (entité, client, fournisseurs, jalons chaînés, actions, note) depuis un JSON sur l'entrée standard, sous l'identité d'un admin/direction (RLS, audit) ; données hors dépôt.
 - Tests : db paiements 1 + import 2 ; E2E recette 3 (paiement corrigé depuis la facture puis supprimé) ; lot1 rendu robuste à la pagination. `npm test` 186/186, E2E 22/22, lint, typecheck, build OK.
 
+## GMAO par projet — livré (2026-12-05, retour utilisateur)
+- Décisions utilisateur : **un équipement appartient à une seule base GMAO (projet)** — remplace l'association multiple prévue par la spec ; transfert possible et tracé ; **budget GMAO dédié**.
+- Migration `0011_gmao` (+ down testé, reprise des rattachements existants, `project_equipment` supprimée) : `equipment.project_id`, `equipment_transfers` (trigger ; transfert refusé si demande ouverte), `work_orders` (code `DI-AAAA-NNNNN`, priorités, transitions et horodatages en base, équipement de la base uniquement, panne → `en_panne` puis `en_service` à la résolution), `gmao_settings` (taux horaire, délais cibles, objectif de disponibilité), `gmao_budget_lines` (année × poste), `maintenance_costs`. Intervention : équipement d'une autre base refusé, sans base → rattaché. RLS : équipement visible/modifiable dans le périmètre de sa base.
+- Écrans : Biomédical › **Bases GMAO** (compteurs par projet, équipements sans base) ; `/biomedical/bases/[id]` : Tableau de bord (disponibilité, MTBF, MTTR, délai de prise en charge, respect des délais, préventif réalisé, budget consommé — définitions affichées, « — » si non calculable), Parc, Sites (rattachement, emplacements, compteurs), Planning annuel (réalisé / en retard / prévu), Demandes & OT (création d'intervention liée, résolution/rejet motivés, hors délai), Interventions, Budget (prévu/réalisé/écart, coûts, main-d'œuvre = heures × taux). Fiche équipement : base + historique des transferts. Parc global : colonne et filtre « base ».
+- Tests : unit GMAO 9 ; db GMAO 5 ; E2E GMAO 1 (+ axe sur 5 onglets). `npm test` 200/200, E2E 23/23, lint, typecheck, build OK.
+- Restes : stock par base (stock global conservé), coût des pièces non valorisé automatiquement (saisie des coûts), demandes d'intervention par le client (accès externe) non prévues.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

@@ -356,7 +356,22 @@
     "authorization_note": "Decision comment",
     "signer_name": "Signer name",
     "signer_role": "Capacity",
-    "url": "Address (https://…)"
+    "url": "Address (https://…)",
+    "incurred_on": "Date",
+    "reported_at": "Reported at",
+    "equipment_down": "Equipment down",
+    "requested_by": "Requester",
+    "assignee_id": "Assigned technician",
+    "planned_on": "Planned on",
+    "hourly_rate": "Labour hourly rate (project currency)",
+    "target_urgente_h": "Target urgent (h)",
+    "target_haute_h": "Target high (h)",
+    "target_normale_h": "Target normal (h)",
+    "target_basse_h": "Target low (h)",
+    "availability_target": "Availability target (%)",
+    "year": "Year",
+    "nature": "Nature",
+    "work_order_id": "Work order"
   },
   "enums": {
     "orgKind": {
@@ -668,6 +683,32 @@
       "asana": "Asana",
       "calendar": "Google Calendar",
       "autre": "Link"
+    },
+    "woStatus": {
+      "demande": "Request",
+      "planifie": "Scheduled",
+      "en_cours": "In progress",
+      "resolu": "Resolved",
+      "cloture": "Closed",
+      "rejete": "Rejected"
+    },
+    "woPriority": {
+      "urgente": "Urgent",
+      "haute": "High",
+      "normale": "Normal",
+      "basse": "Low"
+    },
+    "costCategory": {
+      "main_oeuvre": "Labour",
+      "pieces": "Parts",
+      "sous_traitance": "Subcontracting",
+      "contrats": "Contracts",
+      "autre": "Other"
+    },
+    "costNature": {
+      "preventif": "Preventive",
+      "correctif": "Corrective",
+      "autre": "Other"
     }
   },
   "resources": {
@@ -1107,16 +1148,19 @@
       "overReceipt": "Received quantity above ordered quantity.",
       "overAllocation": "Amount above open balance or available payment.",
       "currencyMismatch": "Payment and invoice must be in the same currency.",
-      "inconsistent": "Inconsistent documents (counterparty, direction, currency or project)."
+      "inconsistent": "Inconsistent documents (counterparty, direction, currency or project).",
+      "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
+      "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations."
     }
   },
   "bio": {
     "title": "Biomedical",
     "views": {
-      "parc": "Fleet",
+      "parc": "All equipment",
       "interventions": "Interventions",
       "maintenance": "Maintenance",
-      "stock": "Stock"
+      "stock": "Stock",
+      "bases": "CMMS bases"
     },
     "equipment": {
       "new": "New equipment",
@@ -1650,5 +1694,131 @@
     "confirmDelete": "Delete view “{name}”?",
     "emptyHint": "Apply a filter first",
     "empty": "No filter to save."
+  },
+  "gmao": {
+    "title": "CMMS",
+    "bases": "CMMS bases",
+    "openProject": "Project",
+    "open": "Open CMMS",
+    "prevYear": "Previous year",
+    "nextYear": "Next year",
+    "basesHint": "One CMMS base per project: equipment, sites, maintenance schedule, requests and work orders, budget and indicators.",
+    "orphans": "{n} equipment item(s) without a base",
+    "noBases": "No active project.",
+    "col": {
+      "project": "Project",
+      "equipment": "Equipment",
+      "down": "Down",
+      "open": "Open requests",
+      "late": "Overdue preventive"
+    },
+    "tabs": {
+      "tableau": "Dashboard",
+      "parc": "Equipment",
+      "sites": "Sites",
+      "planning": "Schedule",
+      "demandes": "Requests & WO",
+      "interventions": "Interventions",
+      "budget": "Budget"
+    },
+    "settings": {
+      "title": "CMMS settings"
+    },
+    "kpi": {
+      "title": "Indicators",
+      "equipment": "Equipment",
+      "tracked": "{n} tracked (excluding stock, out of service, retired)",
+      "down": "Down",
+      "availability": "Availability",
+      "target": "Target {v}",
+      "openOrders": "Open requests",
+      "late": "{n} overdue",
+      "mttr": "MTTR",
+      "failures": "{n} failure(s) reported",
+      "mtbf": "MTBF",
+      "response": "Response time",
+      "withinTarget": "Resolved on time: {v}",
+      "preventive": "Preventive completed",
+      "preventiveDetail": "{done} done, {late} overdue",
+      "budget": "Budget used",
+      "definitions": "Indicator definitions"
+    },
+    "def": {
+      "availability": "Availability = 1 − downtime hours / (tracked equipment × period hours). Downtime comes from requests flagged “equipment down”, from report to resolution.",
+      "mtbf": "MTBF = operating hours / failures reported in the period.",
+      "mttr": "MTTR = mean time between report and resolution of resolved failures.",
+      "response": "Response time = mean time between report and acknowledgement. Targets per priority in settings.",
+      "preventive": "Preventive completed = completed or validated preventive interventions / (completed + overdue due dates).",
+      "budget": "Actual = recorded costs + labour (hours of completed or validated interventions × hourly rate)."
+    },
+    "parc": {
+      "empty": "No equipment in this base.",
+      "detach": "Remove from base"
+    },
+    "sites": {
+      "add": "Link site",
+      "choose": "Choose a site…",
+      "empty": "No site: link a site or assign sites to equipment.",
+      "nEq": "{n} equipment item(s)",
+      "nDown": "{n} down",
+      "notLinked": "Not linked to the project",
+      "noLocations": "No location (building, department, room).",
+      "noSite": "{n} equipment item(s) without a site."
+    },
+    "planning": {
+      "done": "Done",
+      "late": "Overdue",
+      "planned": "Planned",
+      "empty": "No active maintenance plan.",
+      "hint": "Add maintenance plans from each equipment page."
+    },
+    "wo": {
+      "new": "New request",
+      "empty": "No request.",
+      "by": "by {name}",
+      "down": "Down",
+      "reported": "Reported",
+      "assignee": "Assigned to",
+      "lateBadge": "Overdue (> {h} h)",
+      "createItv": "Create intervention",
+      "resolution": "Resolution (required)",
+      "rejectReason": "Rejection reason (required)",
+      "cancel": "Cancel",
+      "to": {
+        "planifie": "Schedule",
+        "en_cours": "Start",
+        "resolu": "Resolve",
+        "cloture": "Close",
+        "rejete": "Reject",
+        "demande": "Back to request"
+      }
+    },
+    "budget": {
+      "title": "Budget {year}",
+      "newLine": "Budget line",
+      "category": "Item",
+      "planned": "Planned",
+      "actual": "Actual",
+      "gap": "Variance",
+      "total": "Total actual / planned",
+      "costs": "Maintenance costs",
+      "newCost": "New cost",
+      "noCosts": "No cost recorded this year.",
+      "labour": "Labour: {h} intervention hours × {rate}",
+      "noRate": "No hourly rate (CMMS settings): labour is not valued.",
+      "currency": "Amounts in {currency} (project currency)."
+    },
+    "err": {
+      "transition": "Status change not allowed.",
+      "otherBase": "Equipment belongs to another CMMS base: transfer it first.",
+      "transferOpen": "Transfer impossible: an open request exists on this equipment.",
+      "dates": "Resolution cannot precede the report."
+    },
+    "equipment": {
+      "base": "CMMS base",
+      "noBase": "No base",
+      "transfers": "Base transfers",
+      "from": "from {from} to {to}"
+    }
   }
 }

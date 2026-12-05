@@ -24,8 +24,8 @@ export async function loadSuggestRefs(tx: Tx): Promise<SuggestRefs> {
     tx`SELECT id, code, title, client_org_id, status IN ('preparation','actif','suspendu') AS active FROM projects WHERE archived_at IS NULL LIMIT 5000`,
     tx`SELECT id, name, website, email FROM organizations WHERE archived_at IS NULL LIMIT 5000`,
     tx`SELECT id, email, organization_id, concat_ws(' ', first_name, last_name) AS name FROM contacts WHERE archived_at IS NULL AND email IS NOT NULL LIMIT 10000`,
-    tx`SELECT e.id, e.code, e.serial_number, coalesce(array_agg(pe.project_id) FILTER (WHERE pe.project_id IS NOT NULL), '{}') AS project_ids
-       FROM equipment e LEFT JOIN project_equipment pe ON pe.equipment_id = e.id WHERE e.archived_at IS NULL GROUP BY e.id LIMIT 10000`,
+    tx`SELECT e.id, e.code, e.serial_number, CASE WHEN e.project_id IS NULL THEN '{}'::uuid[] ELSE ARRAY[e.project_id] END AS project_ids
+       FROM equipment e WHERE e.archived_at IS NULL LIMIT 10000`,
   ]);
   return {
     projects: projects.map((p) => ({ id: String(p.id), code: String(p.code), title: String(p.title), client_org_id: (p.client_org_id as string) ?? null, active: !!p.active })),

@@ -29,6 +29,8 @@ const TONES: Record<string, Record<string, Tone>> = {
   draftStatus: { brouillon: "neutral", envoi: "warn", envoye: "ok", echec: "danger" },
   confidence: { haute: "ok", moyenne: "info", faible: "warn", aucune: "neutral" },
   syncStatus: { en_cours: "info", reussi: "ok", echec: "danger" },
+  woStatus: { demande: "warn", planifie: "info", en_cours: "accent", resolu: "ok", cloture: "neutral", rejete: "neutral" },
+  woPriority: { urgente: "danger", haute: "warn", normale: "info", basse: "neutral" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

@@ -67,7 +67,7 @@ describe("intervention", () => {
       await tx`INSERT INTO intervention_equipment (tenant_id, intervention_id, equipment_id, result) VALUES (${f.tenantA}, ${itv}, ${eq}, 'conforme')`;
       await tx`INSERT INTO signatures (tenant_id, intervention_id, signer_name, signer_role, image_png, sha256) VALUES (${f.tenantA}, ${itv}, 'Tech', 'intervenant', ${PNG}, ${"a".repeat(64)})`;
     });
-    const [pe] = await A(cdp, (tx) => tx`SELECT count(*)::int AS n FROM project_equipment WHERE project_id = ${project} AND equipment_id = ${eq}`);
+    const [pe] = await A(cdp, (tx) => tx`SELECT count(*)::int AS n FROM equipment WHERE project_id = ${project} AND id = ${eq}`);
     expect(pe!.n).toBe(1);
   });
 

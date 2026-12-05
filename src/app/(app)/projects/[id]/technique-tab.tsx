@@ -12,8 +12,8 @@ export async function loadTechnique(tx: Tx, projectId: string) {
   const [equipment, interventions, options] = await Promise.all([
     tx`SELECT e.id, e.code, e.designation, e.manufacturer, e.model, e.serial_number, e.status, s.name AS site_name,
         EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked
-      FROM project_equipment pe JOIN equipment e ON e.id = pe.equipment_id LEFT JOIN sites s ON s.id = e.site_id
-      WHERE pe.project_id = ${projectId} ORDER BY e.code LIMIT 500`,
+      FROM equipment e LEFT JOIN sites s ON s.id = e.site_id
+      WHERE e.project_id = ${projectId} AND e.archived_at IS NULL ORDER BY e.code LIMIT 500`,
     tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status FROM interventions i
       WHERE i.project_id = ${projectId} AND i.status <> 'annulee' ORDER BY i.started_on DESC LIMIT 200`,
     loadOptions(tx, ["sites", "users", "organizations", "projects"], { projectId }),
@@ -27,6 +27,7 @@ export async function TechniqueTab({ projectId, data, canEdit }: { projectId: st
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   return (
     <div className="space-y-8">
+      <p><Link href={`/biomedical/bases/${projectId}`} className="inline-flex rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-2">{t("gmao.open")} →</Link></p>
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.views.interventions")}</h2>
@@ -59,7 +60,7 @@ export async function TechniqueTab({ projectId, data, canEdit }: { projectId: st
             { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => String(r.site_name ?? "—") },
             { key: "s", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
               {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
-            { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <BioDelete kind="projectEquipment" id={projectId} extra={String(r.id)} /> : null },
+            { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <BioDelete kind="projectEquipment" id={projectId} extra={String(r.id)} label={t("gmao.parc.detach")} /> : null },
           ]} />
         )}
       </section>

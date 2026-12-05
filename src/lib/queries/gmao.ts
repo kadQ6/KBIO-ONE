@@ -1,0 +1,134 @@
+import "server-only";
+import type { Tx } from "@/lib/db";
+import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
+import { D } from "@/lib/domain/money";
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Bases GMAO visibles (projets actifs) avec leurs compteurs ; équipements sans base. */
+export async function loadBases(tx: Tx) {
+  const rows = await tx`SELECT p.id, p.code, p.title, p.status, p.project_type, o.name AS client_name,
+      (SELECT count(*)::int FROM equipment e WHERE e.project_id = p.id AND e.archived_at IS NULL) AS n_eq,
+      (SELECT count(*)::int FROM equipment e WHERE e.project_id = p.id AND e.archived_at IS NULL AND e.status = 'en_panne') AS n_down,
+      (SELECT count(*)::int FROM work_orders w WHERE w.project_id = p.id AND w.status IN ('demande','planifie','en_cours')) AS n_open,
+      (SELECT count(*)::int FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
+        WHERE e.project_id = p.id AND mp.active AND e.archived_at IS NULL AND mp.next_due_on < current_date) AS n_late
+    FROM projects p LEFT JOIN organizations o ON o.id = p.client_org_id
+    WHERE p.archived_at IS NULL AND p.status NOT IN ('cloture_final','annule')
+    ORDER BY (SELECT count(*) FROM equipment e WHERE e.project_id = p.id) DESC, p.code LIMIT 500`;
+  const [orphans] = await tx`SELECT count(*)::int AS n FROM equipment WHERE project_id IS NULL AND archived_at IS NULL`;
+  return { rows, orphans: Number(orphans?.n ?? 0) };
+}
+
+export async function loadBaseHeader(tx: Tx, projectId: string) {
+  const [project] = await tx`SELECT p.id, p.code, p.title, p.currency, p.status, o.name AS client_name FROM projects p
+    LEFT JOIN organizations o ON o.id = p.client_org_id WHERE p.id = ${projectId}`;
+  if (!project) return null;
+  const [settings] = await tx`SELECT * FROM gmao_settings WHERE project_id = ${projectId}`;
+  const targets: GmaoTargets = settings
+    ? { urgente: Number(settings.target_urgente_h), haute: Number(settings.target_haute_h), normale: Number(settings.target_normale_h), basse: Number(settings.target_basse_h) }
+    : DEFAULT_TARGETS;
+  return { project, settings: settings ?? null, targets };
+}
+
+/** Indicateurs de l'année (voir computeKpis pour les définitions). */
+export async function loadKpis(tx: Tx, projectId: string, year: number, targets: GmaoTargets) {
+  const yStart = `${year}-01-01`, yEnd = `${year + 1}-01-01`;
+  const [equipment, orders, [prev], [late]] = await Promise.all([
+    tx`SELECT status FROM equipment WHERE project_id = ${projectId} AND archived_at IS NULL`,
+    tx`SELECT priority, status, equipment_down, equipment_id, reported_at, acknowledged_at, resolved_at FROM work_orders
+       WHERE project_id = ${projectId} AND (reported_at < ${yEnd}::date AND (resolved_at IS NULL OR resolved_at >= ${yStart}::date) OR status IN ('demande','planifie','en_cours'))`,
+    tx`SELECT count(*)::int AS n FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id JOIN equipment e ON e.id = ie.equipment_id
+       WHERE e.project_id = ${projectId} AND 'preventive' = ANY(i.types) AND i.status IN ('terminee','validee')
+         AND i.started_on >= ${yStart}::date AND i.started_on < ${yEnd}::date`,
+    tx`SELECT count(*)::int AS n FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
+       WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND mp.active
+         AND mp.next_due_on < least(current_date, ${yEnd}::date)
+         AND (${year} = extract(year FROM current_date)::int OR mp.next_due_on >= ${yStart}::date)`,
+  ]);
+  return computeKpis({
+    year, now: new Date(), targets, equipment: equipment as unknown as { status: string }[], orders: orders as unknown as WoLite[],
+    preventiveDone: Number(prev?.n ?? 0), preventiveLate: Number(late?.n ?? 0),
+  });
+}
+
+/** Parc (global ou d'une base) filtré et paginé. base = id projet, « none » = sans base. */
+export async function loadParc(tx: Tx, f: { base?: string | null; q?: string | null; status?: string | null; crit?: string | null; site?: string | null; limit: number; offset: number }) {
+  return tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end,
+      s.name AS site_name, l.name AS location_name, p.code AS project_code, e.project_id,
+      (SELECT min(next_due_on) FROM maintenance_plans mp WHERE mp.equipment_id = e.id AND mp.active) AS next_due,
+      EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked
+    FROM equipment e LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id LEFT JOIN projects p ON p.id = e.project_id
+    WHERE e.archived_at IS NULL
+      AND ${f.base === "none" ? tx`e.project_id IS NULL` : f.base ? tx`e.project_id = ${f.base}` : tx`true`}
+      AND ${f.q ? tx`e.search @@ to_tsquery('simple', ${f.q})` : tx`true`}
+      AND ${f.status ? tx`e.status = ${f.status}` : tx`true`} AND ${f.crit ? tx`e.criticality = ${f.crit}` : tx`true`}
+      AND ${f.site ? tx`e.site_id = ${f.site}` : tx`true`}
+    ORDER BY e.code LIMIT ${f.limit} OFFSET ${f.offset}`;
+}
+
+/** Sites de la base : sites rattachés au projet et sites portant des équipements de la base, avec emplacements et compteurs. */
+export async function loadBaseSites(tx: Tx, projectId: string) {
+  const sites = await tx`SELECT s.id, s.name, s.city, s.country, EXISTS (SELECT 1 FROM project_sites ps WHERE ps.project_id = ${projectId} AND ps.site_id = s.id) AS linked,
+      (SELECT count(*)::int FROM equipment e WHERE e.project_id = ${projectId} AND e.site_id = s.id AND e.archived_at IS NULL) AS n_eq,
+      (SELECT count(*)::int FROM equipment e WHERE e.project_id = ${projectId} AND e.site_id = s.id AND e.archived_at IS NULL AND e.status = 'en_panne') AS n_down
+    FROM sites s WHERE s.archived_at IS NULL AND (s.id IN (SELECT site_id FROM project_sites WHERE project_id = ${projectId})
+      OR s.id IN (SELECT site_id FROM equipment WHERE project_id = ${projectId} AND site_id IS NOT NULL)) ORDER BY s.name`;
+  const locations = sites.length ? await tx`SELECT l.id, l.site_id, l.name, l.kind,
+      (SELECT count(*)::int FROM equipment e WHERE e.project_id = ${projectId} AND e.location_id = l.id AND e.archived_at IS NULL) AS n_eq
+    FROM locations l WHERE l.archived_at IS NULL AND l.site_id IN ${tx(sites.map((s) => s.id as string))} ORDER BY l.name` : [];
+  const [noSite] = await tx`SELECT count(*)::int AS n FROM equipment WHERE project_id = ${projectId} AND site_id IS NULL AND archived_at IS NULL`;
+  return { sites, locations, noSite: Number(noSite?.n ?? 0) };
+}
+
+/** Planning annuel : une ligne par plan actif (échéances calculées, réalisations = interventions préventives terminées/validées). */
+export async function loadPlanning(tx: Tx, projectId: string, year: number) {
+  const plans = await tx`SELECT mp.id, mp.label, mp.periodicity_months, mp.next_due_on::text AS next_due_on, mp.last_done_on, e.id AS equipment_id, e.code, e.designation,
+      s.name AS site_name
+    FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id LEFT JOIN sites s ON s.id = e.site_id
+    WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND mp.active ORDER BY s.name NULLS LAST, e.code, mp.label LIMIT 2000`;
+  const done = await tx`SELECT ie.equipment_id, i.started_on::text AS d FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id
+    JOIN equipment e ON e.id = ie.equipment_id
+    WHERE e.project_id = ${projectId} AND 'preventive' = ANY(i.types) AND i.status IN ('terminee','validee')
+      AND i.started_on >= ${`${year}-01-01`}::date AND i.started_on < ${`${year + 1}-01-01`}::date`;
+  const byEq = new Map<string, string[]>();
+  for (const r of done) byEq.set(String(r.equipment_id), [...(byEq.get(String(r.equipment_id)) ?? []), String(r.d)]);
+  const t = today();
+  return plans.map((p) => Object.assign({} as Record<string, unknown>, p, {
+    cells: planningRow(planOccurrences(String(p.next_due_on), Number(p.periodicity_months), year), byEq.get(String(p.equipment_id)) ?? [], year, t),
+  }));
+}
+
+export async function loadWorkOrders(tx: Tx, projectId: string, f: { status?: string | null; priority?: string | null; q?: string | null }) {
+  return tx`SELECT w.*, e.code AS eq_code, e.designation AS eq_designation, u.full_name AS assignee_name, i.code AS itv_code
+    FROM work_orders w LEFT JOIN equipment e ON e.id = w.equipment_id LEFT JOIN users u ON u.id = w.assignee_id LEFT JOIN interventions i ON i.id = w.intervention_id
+    WHERE w.project_id = ${projectId}
+      AND ${f.status === "all" ? tx`true` : f.status ? tx`w.status = ${f.status}` : tx`w.status IN ('demande','planifie','en_cours','resolu')`}
+      AND ${f.priority ? tx`w.priority = ${f.priority}` : tx`true`}
+      AND ${f.q ? tx`w.search @@ to_tsquery('simple', ${f.q})` : tx`true`}
+    ORDER BY (w.status IN ('demande','planifie','en_cours')) DESC, array_position(ARRAY['urgente','haute','normale','basse'], w.priority), w.reported_at LIMIT 500`;
+}
+
+/** Budget de l'année : prévu par poste, réalisé (coûts saisis + main-d'œuvre = heures d'intervention × taux horaire). */
+export async function loadBudget(tx: Tx, projectId: string, year: number, hourlyRate: string | null) {
+  const yStart = `${year}-01-01`, yEnd = `${year + 1}-01-01`;
+  const [lines, costs, hours] = await Promise.all([
+    tx`SELECT * FROM gmao_budget_lines WHERE project_id = ${projectId} AND year = ${year} ORDER BY category`,
+    tx`SELECT c.*, e.code AS eq_code, w.code AS wo_code FROM maintenance_costs c LEFT JOIN equipment e ON e.id = c.equipment_id LEFT JOIN work_orders w ON w.id = c.work_order_id
+       WHERE c.project_id = ${projectId} AND c.incurred_on >= ${yStart}::date AND c.incurred_on < ${yEnd}::date ORDER BY c.incurred_on DESC LIMIT 1000`,
+    tx`SELECT types, coalesce(duration_hours, 0)::text AS h FROM interventions WHERE project_id = ${projectId} AND status IN ('terminee','validee')
+       AND started_on >= ${yStart}::date AND started_on < ${yEnd}::date`,
+  ]);
+  const totalHours = hours.reduce((a, r) => a.plus(D(r.h as string)), D(0));
+  const labour = hourlyRate ? totalHours.mul(D(hourlyRate)) : null;
+  const byCat = Object.fromEntries(COST_CATEGORIES.map((c) => [c, { planned: D(0), actual: D(0), line: null as Record<string, unknown> | null }]));
+  for (const l of lines) { const x = byCat[String(l.category)]!; x.planned = D(l.amount as string); x.line = l; }
+  for (const c of costs) byCat[String(c.category)]!.actual = byCat[String(c.category)]!.actual.plus(D(c.amount as string));
+  if (labour) byCat.main_oeuvre!.actual = byCat.main_oeuvre!.actual.plus(labour);
+  const byNature = { preventif: D(0), correctif: D(0), autre: D(0) };
+  for (const c of costs) byNature[c.nature as keyof typeof byNature] = byNature[c.nature as keyof typeof byNature].plus(D(c.amount as string));
+  if (hourlyRate) for (const r of hours) { const n = natureOf(r.types as string[]); byNature[n] = byNature[n].plus(D(r.h as string).mul(D(hourlyRate))); }
+  const planned = Object.values(byCat).reduce((a, x) => a.plus(x.planned), D(0));
+  const actual = Object.values(byCat).reduce((a, x) => a.plus(x.actual), D(0));
+  return { byCat, byNature, planned, actual, costs, totalHours, labour };
+}

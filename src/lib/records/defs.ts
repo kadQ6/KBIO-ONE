@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
 import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
+import { COST_CATEGORIES, COST_NATURES, WO_PRIORITIES } from "@/lib/domain/gmao";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
@@ -577,9 +578,10 @@ export const RECORD_DEFS = {
       code: z.string().trim().toUpperCase().regex(/^[A-Z0-9._/-]{1,40}$/).nullish().or(z.literal("")).transform((v) => v || ""),
       designation: req(300), family: txt(100), manufacturer: txt(200), model: txt(200), serial_number: txt(100),
       organization_id: id, site_id: id, location_id: id, status: z.enum(EQUIPMENT_STATUSES), criticality: z.enum(CRITICALITIES),
-      commissioned_on: date, warranty_end: date, notes: txt(5000),
+      commissioned_on: date, warranty_end: date, notes: txt(5000), project_id: id,
     }),
     fields: [
+      { name: "project_id", type: "select", source: "projects", full: true },
       { name: "designation", type: "text", required: true, full: true },
       { name: "code", type: "text" }, { name: "family", type: "text" },
       { name: "manufacturer", type: "text" }, { name: "model", type: "text" }, { name: "serial_number", type: "text" },
@@ -683,6 +685,72 @@ export const RECORD_DEFS = {
       { name: "intervention_id", type: "text", hidden: true, required: true },
       { name: "full_name", type: "text", required: true, full: true },
       { name: "job_title", type: "text" }, { name: "organization", type: "text" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  workOrder: {
+    table: "work_orders",
+    capability: "biomedical.edit",
+    schema: z.object({
+      project_id: reqId, equipment_id: id, title: req(300), description: txt(5000), requested_by: txt(200),
+      reported_at: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/), priority: z.enum(WO_PRIORITIES), equipment_down: z.boolean(),
+      assignee_id: id, planned_on: date,
+    }),
+    fields: [
+      projectId,
+      { name: "title", type: "text", required: true, full: true },
+      { name: "equipment_id", type: "select", source: "equipment", full: true },
+      { name: "priority", type: "select", options: WO_PRIORITIES, enumKey: "woPriority", required: true, defaultValue: "normale" },
+      { name: "reported_at", type: "datetime-local", required: true },
+      { name: "equipment_down", type: "checkbox" },
+      { name: "requested_by", type: "text" },
+      { name: "description", type: "textarea", full: true },
+      { name: "assignee_id", type: "select", source: "users" }, { name: "planned_on", type: "date" },
+    ],
+    revalidate: ["layout:/biomedical", "/projects/:project", "/today"],
+  },
+  gmaoSettings: {
+    table: "gmao_settings",
+    capability: "biomedical.validate",
+    schema: z.object({
+      project_id: reqId, hourly_rate: optDec(), target_urgente_h: intRange(1, 8760), target_haute_h: intRange(1, 8760),
+      target_normale_h: intRange(1, 8760), target_basse_h: intRange(1, 8760), availability_target: dec(0).refine((v) => Number(v) <= 100),
+    }),
+    fields: [
+      projectId,
+      { name: "hourly_rate", type: "text" }, { name: "availability_target", type: "text", required: true, defaultValue: "95" },
+      { name: "target_urgente_h", type: "number", required: true, min: 1, defaultValue: "4" },
+      { name: "target_haute_h", type: "number", required: true, min: 1, defaultValue: "24" },
+      { name: "target_normale_h", type: "number", required: true, min: 1, defaultValue: "72" },
+      { name: "target_basse_h", type: "number", required: true, min: 1, defaultValue: "168" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  gmaoBudgetLine: {
+    table: "gmao_budget_lines",
+    capability: "biomedical.validate",
+    schema: z.object({ project_id: reqId, year: intRange(2000, 2100), category: z.enum(COST_CATEGORIES), amount: dec(0), notes: txt(2000) }),
+    fields: [
+      projectId, { name: "year", type: "number", required: true, min: 2000, max: 2100 },
+      { name: "category", type: "select", options: COST_CATEGORIES, enumKey: "costCategory", required: true },
+      { name: "amount", type: "text", required: true }, { name: "notes", type: "text", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  maintenanceCost: {
+    table: "maintenance_costs",
+    capability: "biomedical.edit",
+    schema: z.object({
+      project_id: reqId, incurred_on: reqDate, category: z.enum(COST_CATEGORIES), nature: z.enum(COST_NATURES), label: req(300), amount: dec(0.01),
+      equipment_id: id, work_order_id: id,
+    }),
+    fields: [
+      projectId, { name: "work_order_id", type: "text", hidden: true },
+      { name: "label", type: "text", required: true, full: true },
+      { name: "incurred_on", type: "date", required: true }, { name: "amount", type: "text", required: true },
+      { name: "category", type: "select", options: COST_CATEGORIES, enumKey: "costCategory", required: true, defaultValue: "pieces" },
+      { name: "nature", type: "select", options: COST_NATURES, enumKey: "costNature", required: true, defaultValue: "correctif" },
+      { name: "equipment_id", type: "select", source: "equipment", full: true },
     ],
     revalidate: ["layout:/biomedical"],
   },
