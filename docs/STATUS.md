@@ -86,6 +86,11 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Tests : db amorçage 2 (création complète, jeton stocké haché, audit, mot de passe faible refusé, invitation acceptée puis inutilisable, connexion admin ; tous les refus). Exécution réelle sur une base vierge migrée : paramètres invalides (code 2), simulation sans écriture, adresse de démo refusée en mode production, création, relance refusée ; invitation acceptée dans le navigateur → Aujourd'hui, admin et entité visibles dans Paramètres, lien rejoué refusé.
 - Stabilité des recettes : la recette 6 attend la fin de l'enregistrement des paramètres IA avant de recharger ; les recettes 1 et 6 clôturent leurs risques de test en fin de parcours (ils évinçaient ceux des recettes suivantes dans Aujourd'hui). Total : `npm test` 183/183, E2E 22/22, lint, typecheck, build OK.
 
+## Essai Hostinger — outillé, non exécuté
+- `scripts/mail-check.ts` : essai réel avec le code de l'application (TLS + certificats vérifiés, connexion IMAP + dossier + authentification SMTP, lecture seule de 5 messages max, contenus non affichés, `--send-to-self` = un seul message vers sa propre adresse). Mot de passe demandé sans écho, jamais affiché ni stocké.
+- Validé contre Dovecot + SMTP locaux (succès, mauvais mot de passe → `auth`, sans TLS hors autorisation → refus, envoi à soi accepté).
+- **Non exécuté contre Hostinger** : l'environnement de développement ne résout pas `imap.hostinger.com` (pas d'accès réseau IMAP/SMTP) et aucun identifiant n'a été fourni ; à lancer par l'utilisateur sur son poste.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

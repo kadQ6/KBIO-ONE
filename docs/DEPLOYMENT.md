@@ -61,7 +61,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 ## 6. Intégrations
 | Intégration | État | Ce qu'il faut |
 |---|---|---|
-| Messagerie IMAP/SMTP (Hostinger) | ✅ réelle (testée contre Dovecot/SMTP locaux) | Identifiants de chaque boîte, saisis par l'utilisateur dans Inbox → Gérer la connexion |
+| Messagerie IMAP/SMTP (Hostinger) | ✅ réelle (testée contre Dovecot/SMTP locaux) ; essai Hostinger à faire avec `scripts/mail-check.ts` depuis un poste ayant accès à Internet | Identifiants de chaque boîte, saisis par l'utilisateur dans Inbox → Gérer la connexion |
 | Anthropic Claude | ✅ réelle via SDK officiel (testée contre un faux serveur local) | `ANTHROPIC_API_KEY` + autorisation admin dans l'application |
 | Google Drive / Asana / Google Agenda | 🔗 liens manuels par projet uniquement | Identifiants OAuth / jeton API pour une synchronisation |
 | Banque | 📄 import de relevés CSV/XLSX | Pas d'agrégateur bancaire connecté |

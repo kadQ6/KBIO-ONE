@@ -37,6 +37,7 @@ npm run dev          # http://localhost:3000
 | `scripts/backup.sh` / `scripts/restore.sh` | Sauvegarde (base + pièces + empreintes) / restauration vers une cible vide |
 | `node scripts/s3-test-server.mjs [port]` | Serveur S3 local de test (bucket `kbio-test`, identifiants `S3RVER`) |
 | `npx tsx --conditions=react-server scripts/storage-sync.ts to-s3\|from-s3 <dossier>` | Migration / rapatriement des pièces entre local et S3 |
+| `npx tsx --conditions=react-server scripts/mail-check.ts --email …` | Essai réel d'une boîte IMAP/SMTP (Hostinger par défaut), lecture seule, mot de passe demandé sans écho |
 | `npm run test:e2e` | Recettes Playwright (build + seed requis), dont accessibilité axe-core |
 | `scripts/mail-test-server.sh start` | IMAP local de test (Dovecot, 127.0.0.1:1143, comptes fictifs) pour les tests du connecteur messagerie ; ignorés s'il n'est pas lancé |
 
