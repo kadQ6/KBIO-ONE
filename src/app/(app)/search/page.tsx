@@ -38,6 +38,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     UNION ALL
     (SELECT 'intervention', i.id, i.code || ' — ' || i.title, p.code, '/biomedical/interventions/' || i.id, ts_rank(i.search, q.q)
        FROM interventions i JOIN projects p ON p.id = i.project_id, q WHERE i.search @@ q.q ORDER BY 6 DESC LIMIT 10)
+    UNION ALL
+    (SELECT 'inbox', i.id, coalesce(i.subject, '—'), i.sender, CASE WHEN i.owner_id = app.current_user_id() THEN '/inbox/' || i.id ELSE '/projects/' || i.project_id || '?tab=documents' END, ts_rank(i.search, q.q)
+       FROM inbox_items i, q WHERE i.search @@ q.q AND (i.owner_id = app.current_user_id() OR i.status = 'rattache') ORDER BY 6 DESC LIMIT 10)
     ORDER BY rank DESC`) : [];
 
   return (

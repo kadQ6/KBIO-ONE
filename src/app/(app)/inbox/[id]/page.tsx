@@ -1,0 +1,124 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { AttachForm, DraftButton, ItemButtons } from "@/components/inbox/inbox-client";
+import { StatusBadge } from "@/components/status-badges";
+import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { emailOf, replySubject, type Suggestion } from "@/lib/domain/inbox";
+import { loadOptions } from "@/lib/queries/options";
+
+export const metadata = { title: "Inbox" };
+export const dynamic = "force-dynamic";
+
+export default async function InboxItemPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePage("inbox.use");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const dt = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+  const data = await dbAsCurrentUser(async (tx, u) => {
+    const [it] = await tx`SELECT i.*, p.code AS project_code, p.title AS project_title, o.name AS org_name, e.code AS eq_code,
+        concat_ws(' ', c.first_name, c.last_name) AS contact_name, pu.full_name AS processed_name
+      FROM inbox_items i LEFT JOIN projects p ON p.id = i.project_id LEFT JOIN organizations o ON o.id = i.organization_id
+      LEFT JOIN contacts c ON c.id = i.contact_id LEFT JOIN equipment e ON e.id = i.equipment_id LEFT JOIN users pu ON pu.id = i.processed_by
+      WHERE i.id = ${id}`;
+    if (!it) return null;
+    const mine = it.owner_id === u.userId;
+    const atts = await tx`SELECT a.document_id, a.filename, a.is_original, d.mime_type, d.size_bytes, d.sha256 FROM inbox_attachments a
+      JOIN documents d ON d.id = a.document_id WHERE a.inbox_item_id = ${id} ORDER BY a.is_original DESC, a.filename`;
+    const s = it.suggestion as Suggestion & { ignored_attachments?: string[]; in_reply_to?: string; message_id?: string };
+    const sugIds = (s.projects ?? []).map((p) => p.id);
+    const sugProjects = sugIds.length ? await tx`SELECT id, code, title FROM projects WHERE id = ANY(${sugIds})` : [];
+    const options = mine ? {
+      projects: (await tx`SELECT id AS value, code || ' — ' || title AS label FROM projects
+        WHERE archived_at IS NULL AND status NOT IN ('cloture_final','annule') AND app.project_write_ok(tenant_id, id) ORDER BY code LIMIT 1000`).map((r) => ({ value: String(r.value), label: String(r.label) })),
+      ...(await loadOptions(tx, ["organizations", "contacts", "equipment"])),
+    } : null;
+    const drafts = mine ? await tx`SELECT id, subject, status, sent_at FROM email_drafts WHERE inbox_item_id = ${id} ORDER BY created_at DESC` : [];
+    return { it, mine, atts, s, sugProjects, options, drafts };
+  });
+  if (!data) notFound();
+  const { it, mine, atts, s, sugProjects, options } = data;
+  const top = s.projects?.[0]?.id;
+  const reasonText = (r: { kind: string; value: string }) => t(`inbox.reason.${r.kind}`, { value: r.value });
+
+  return (
+    <>
+      <PageHeader title={String(it.subject || t("inbox.item.noSubject"))}
+        description={<span className="inline-flex flex-wrap items-center gap-2"><Badge>{t(`enums.inboxSource.${it.source}`)}</Badge><StatusBadge kind="inboxStatus" value={String(it.status)} />
+          <span>{t("inbox.item.receivedOn", { date: dt(it.received_at) })}</span></span>}
+        actions={mine ? <ItemButtons id={id} status={String(it.status)} /> : undefined} />
+      <p className="mb-4 text-sm"><Link href="/inbox" className="text-accent hover:underline">← {t("inbox.title")}</Link></p>
+      <div className="grid gap-4 xl:grid-cols-5">
+        <div className="space-y-4 xl:col-span-3">
+          <Card className="space-y-2 text-sm">
+            <h2 className="font-semibold">{t("inbox.item.original")}</h2>
+            {it.sender && <p><span className="text-muted">{t("inbox.item.from")} :</span> {String(it.sender)}</p>}
+            {it.recipients && <p><span className="text-muted">{t("inbox.item.to")} :</span> {String(it.recipients)}</p>}
+            {it.external_id && <p className="break-all text-xs text-muted">Message-ID : {String(it.external_id)}</p>}
+            <p className="text-xs text-muted">SHA-256 : <span className="font-mono">{String(it.content_hash)}</span></p>
+            <Alert tone="info">{t("inbox.item.untrusted")}</Alert>
+            {it.body_text ? <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-surface-2 p-3 font-sans text-sm">{String(it.body_text)}</pre> : null}
+          </Card>
+          <Card className="space-y-2 text-sm">
+            <h2 className="font-semibold">{t("inbox.item.attachments")} ({atts.length})</h2>
+            <ul className="space-y-1">{atts.map((a) => (
+              <li key={String(a.document_id)} className="flex flex-wrap items-center gap-2">
+                <a href={`/documents/${a.document_id}`} className="text-accent hover:underline">{String(a.filename)}</a>
+                {a.is_original ? <Badge tone="accent">{t("inbox.item.originalBadge")}</Badge> : null}
+                <span className="text-xs text-muted">{fmt.number(Number(a.size_bytes) / 1024, { maximumFractionDigits: 0 })} Ko</span>
+              </li>))}</ul>
+            {(s.ignored_attachments?.length ?? 0) > 0 && <p className="text-xs text-warn">{t("inbox.item.ignoredAtt", { files: s.ignored_attachments!.join(", ") })}</p>}
+          </Card>
+        </div>
+        <div className="space-y-4 xl:col-span-2">
+          {it.status === "rattache" && (
+            <Card className="space-y-1 text-sm">
+              <h2 className="font-semibold">{t("inbox.item.attachedTitle")}</h2>
+              <p><Link href={`/projects/${it.project_id}?tab=documents`} className="text-accent hover:underline">{String(it.project_code)} — {String(it.project_title)}</Link></p>
+              {it.org_name && <p className="text-muted">{String(it.org_name)}</p>}
+              {it.contact_name && <p className="text-muted">{String(it.contact_name)}</p>}
+              {it.eq_code && <p><Link href={`/biomedical/equipment/${it.equipment_id}`} className="font-mono text-xs hover:underline">{String(it.eq_code)}</Link></p>}
+              {it.activity_id && <p><Link href={`/projects/${it.project_id}?tab=journal`} className="text-xs text-accent hover:underline">{t("inbox.item.journalEntry")}</Link></p>}
+              <p className="text-xs text-muted">{t("inbox.item.processedBy", { name: String(it.processed_name ?? "—"), date: dt(it.processed_at) })}</p>
+            </Card>
+          )}
+          <Card className="space-y-2 text-sm">
+            <h2 className="flex items-center gap-2 font-semibold">{t("inbox.item.suggestion")} <StatusBadge kind="confidence" value={s.confidence ?? "aucune"} /></h2>
+            {(s.projects ?? []).length === 0 ? <p className="text-muted">{t("inbox.item.noSuggestion")}</p> : (
+              <ul className="space-y-1">{s.projects.map((p) => {
+                const pr = sugProjects.find((x) => x.id === p.id);
+                return <li key={p.id}><span className="font-mono text-xs">{pr ? String(pr.code) : "?"}</span> {pr ? String(pr.title) : ""}
+                  <span className="block text-xs text-muted">{p.reasons.map(reasonText).join(" · ")}</span></li>;
+              })}</ul>
+            )}
+            <p className="text-xs text-muted">{t("inbox.item.suggestionHint")}</p>
+          </Card>
+          {mine && options && it.status !== "ignore" && (
+            <Card className="space-y-2 text-sm">
+              <h2 className="font-semibold">{it.status === "rattache" ? t("inbox.item.reassign") : t("inbox.item.attachTitle")}</h2>
+              <AttachForm itemId={id} reassign={it.status === "rattache"} options={{ projects: options.projects, organizations: options.organizations ?? [], contacts: options.contacts ?? [], equipment: options.equipment ?? [] }}
+                defaults={it.status === "rattache"
+                  ? { project_id: String(it.project_id), organization_id: it.organization_id as string, contact_id: it.contact_id as string, equipment_id: it.equipment_id as string }
+                  : { project_id: options.projects.some((p) => p.value === top) ? top : "", organization_id: s.organization_id, contact_id: s.contact_id, equipment_id: s.equipment_ids?.[0] ?? null }} />
+            </Card>
+          )}
+          {mine && it.source === "email" && (
+            <Card className="space-y-2 text-sm">
+              <h2 className="font-semibold">{t("inbox.draft.title")}</h2>
+              <DraftButton label={t("inbox.draft.reply")} projects={options?.projects ?? []}
+                init={{ to: emailOf(String(it.sender ?? "")) ?? "", subject: replySubject(String(it.subject ?? "")), project_id: (it.project_id as string) ?? (top ?? null),
+                  inbox_item_id: id, in_reply_to: s.message_id ?? null, body: "" }} />
+              <ul className="space-y-1">{data.drafts.map((d) => <li key={String(d.id)} className="flex items-center gap-2">
+                <Link href="/inbox?view=brouillons" className="hover:underline">{String(d.subject)}</Link><StatusBadge kind="draftStatus" value={String(d.status)} /></li>)}</ul>
+            </Card>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}

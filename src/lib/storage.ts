@@ -54,3 +54,19 @@ export function detectImage(buf: Buffer): { ext: "jpg" | "png" | "webp"; mime: s
   if (buf.subarray(0, 4).toString("latin1") === "RIFF" && buf.subarray(8, 12).toString("latin1") === "WEBP") return { ext: "webp", mime: "image/webp" };
   return null;
 }
+
+/** K'Inbox / pièces jointes : types acceptés, vérifiés par extension + signature. Les autres sont ignorés. */
+export function detectInboxKind(filename: string, buf: Buffer): { ext: string; mime: string } | null {
+  const ext = path.extname(filename).toLowerCase().slice(1);
+  const zip = buf.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
+  const text = !buf.subarray(0, 8192).includes(0);
+  if (ext === "pdf" && buf.subarray(0, 5).toString("latin1") === "%PDF-") return { ext, mime: "application/pdf" };
+  if (ext === "xlsx" && zip) return { ext, mime: ALLOWED_TYPES.xlsx![0]! };
+  if (ext === "docx" && zip) return { ext, mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+  if (ext === "csv" && text) return { ext, mime: "text/csv" };
+  if (ext === "txt" && text) return { ext, mime: "text/plain" };
+  if (ext === "eml" && text && /^[\x21-\x39\x3b-\x7e]+:/m.test(buf.subarray(0, 4096).toString("latin1"))) return { ext, mime: "message/rfc822" };
+  const img = detectImage(buf);
+  if (img && ["jpg", "jpeg", "png", "webp"].includes(ext)) return { ext: img.ext, mime: img.mime };
+  return null;
+}

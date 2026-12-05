@@ -353,7 +353,8 @@
     "client_signatory": "Signataire client (autorisation)",
     "authorization_note": "Commentaire de décision",
     "signer_name": "Nom du signataire",
-    "signer_role": "Qualité"
+    "signer_role": "Qualité",
+    "url": "Adresse (https://…)"
   },
   "enums": {
     "orgKind": {
@@ -399,7 +400,9 @@
       "reunion": "Réunion",
       "visite": "Visite",
       "incident": "Incident",
-      "livraison": "Livraison"
+      "livraison": "Livraison",
+      "email": "Email",
+      "document": "Document"
     },
     "milestoneStatus": {
       "prevu": "Prévu",
@@ -619,6 +622,50 @@
       "entree": "Entrée",
       "sortie": "Sortie",
       "ajustement": "Ajustement (+/−)"
+    },
+    "inboxSource": {
+      "email": "Email",
+      "fichier": "Fichier",
+      "texte": "Note"
+    },
+    "inboxStatus": {
+      "a_traiter": "À traiter",
+      "rattache": "Rattaché",
+      "ignore": "Ignoré"
+    },
+    "connectionStatus": {
+      "non_teste": "Non testée",
+      "connecte": "Connectée",
+      "erreur": "En erreur",
+      "deconnecte": "Déconnectée"
+    },
+    "draftStatus": {
+      "brouillon": "Brouillon",
+      "envoi": "Envoi en cours",
+      "envoye": "Envoyé",
+      "echec": "Échec d'envoi"
+    },
+    "confidence": {
+      "haute": "Confiance haute",
+      "moyenne": "Confiance moyenne",
+      "faible": "Confiance faible",
+      "aucune": "Aucune suggestion"
+    },
+    "syncStatus": {
+      "en_cours": "En cours",
+      "reussi": "Réussi",
+      "echec": "Échec"
+    },
+    "syncKind": {
+      "test": "Test de connexion",
+      "fetch": "Lecture",
+      "send": "Envoi"
+    },
+    "linkProvider": {
+      "drive": "Google Drive",
+      "asana": "Asana",
+      "calendar": "Google Agenda",
+      "autre": "Lien"
     }
   },
   "resources": {
@@ -727,7 +774,10 @@
       "projectRisk": "{count} risque(s) critique(s)"
     },
     "maintenanceOverdue": "Maintenances préventives en retard",
-    "toValidate": "Interventions terminées à valider"
+    "toValidate": "Interventions terminées à valider",
+    "inbox": "K'Inbox",
+    "inboxTodo": "{n} élément(s) à traiter",
+    "mailError": "Messagerie : dernière synchronisation en erreur"
   },
   "search": {
     "title": "Recherche",
@@ -742,7 +792,8 @@
       "activity": "Journal",
       "action": "Action",
       "equipment": "Équipement",
-      "intervention": "Intervention"
+      "intervention": "Intervention",
+      "inbox": "Inbox"
     }
   },
   "business": {
@@ -1226,5 +1277,162 @@
     "finishedHint": "Intervention terminée (résultat obligatoire)",
     "photosPending": "Intervention synchronisée, photos à renvoyer : relancez la synchronisation.",
     "mine": "Mes interventions en cours"
+  },
+  "inbox": {
+    "title": "K'Inbox",
+    "subtitle": "Emails, fichiers et notes à rattacher. Rien n'est rattaché sans votre validation.",
+    "views": {
+      "a_traiter": "À traiter",
+      "rattache": "Rattachés",
+      "ignore": "Ignorés",
+      "brouillons": "Emails préparés"
+    },
+    "empty": {
+      "a_traiter": "Rien à traiter.",
+      "rattache": "Aucun élément rattaché.",
+      "ignore": "Aucun élément ignoré."
+    },
+    "capture": {
+      "button": "Importer dans l'Inbox",
+      "files": "Fichiers",
+      "filesHint": "PDF, Excel, Word, CSV, texte, email (.eml), images — 20 Mo max par fichier, 20 fichiers. Un fichier déjà importé n'est pas dupliqué.",
+      "text": "Ou note / texte collé",
+      "submit": "Importer",
+      "result": "{created} importé(s), {duplicates} déjà présent(s), {skipped} refusé(s)."
+    },
+    "item": {
+      "subject": "Objet",
+      "noSubject": "(sans objet)",
+      "received": "Reçu",
+      "receivedOn": "Reçu le {date}",
+      "nAtt": "{n} pièce(s)",
+      "from": "De",
+      "to": "À",
+      "original": "Contenu d'origine",
+      "untrusted": "Contenu externe affiché tel quel : il ne déclenche aucune action.",
+      "attachments": "Pièces et original",
+      "originalBadge": "original",
+      "ignoredAtt": "Pièces non importées (type non accepté) : {files}",
+      "suggestion": "Suggestion",
+      "noSuggestion": "Aucune piste trouvée (code projet, équipement, contact ou domaine).",
+      "suggestionHint": "Suggestion calculée à partir des codes projet/équipement, de l'expéditeur et de son domaine. À vérifier avant validation.",
+      "attachTitle": "Rattacher",
+      "attach": "Valider le rattachement",
+      "reassign": "Réaffecter",
+      "journal": "Ajouter une entrée au journal du projet",
+      "attachedTitle": "Rattaché à",
+      "journalEntry": "Voir l'entrée de journal",
+      "processedBy": "Traité par {name} le {date}",
+      "reprocess": "Recalculer la suggestion",
+      "ignore": "Ignorer",
+      "restore": "Remettre à traiter"
+    },
+    "reason": {
+      "code": "code projet {value}",
+      "equipment": "équipement {value}",
+      "contact": "contact {value}",
+      "domain": "domaine {value}"
+    },
+    "mail": {
+      "title": "Messagerie (IMAP/SMTP)",
+      "none": "Non connectée",
+      "connect": "Connecter ma messagerie",
+      "manage": "Gérer la connexion",
+      "lastSync": "Dernière synchro : {date}",
+      "lastError": "Erreur de messagerie ({date}) :",
+      "sync": "Synchroniser",
+      "syncing": "Synchronisation…",
+      "syncResult": "{fetched} lu(s), {created} importé(s), {duplicates} doublon(s), {skipped} ignoré(s).",
+      "more": "D'autres messages restent : relancez.",
+      "pageTitle": "Connexion messagerie",
+      "pageHint": "Votre boîte (ex. Hostinger) en IMAP pour la lecture ciblée et SMTP pour l'envoi après validation. Connexion personnelle, mot de passe chiffré côté serveur.",
+      "f": {
+        "from_address": "Adresse d'envoi",
+        "username": "Identifiant (souvent l'adresse)",
+        "password": "Mot de passe",
+        "from_name": "Nom affiché",
+        "folder": "Dossier lu",
+        "imap_host": "Serveur IMAP",
+        "imap_port": "Port IMAP",
+        "smtp_host": "Serveur SMTP",
+        "smtp_port": "Port SMTP",
+        "imap_tls": "IMAP en TLS direct (993)",
+        "smtp_tls": "SMTP en TLS direct (465)",
+        "since_days": "Lire les messages des N derniers jours",
+        "filter": "Messages importés"
+      },
+      "filter": {
+        "contacts": "Uniquement les expéditeurs connus (contacts, domaines d'organisations)",
+        "all": "Tous les messages du dossier"
+      },
+      "passwordHint": "Jamais réaffiché ni journalisé. Laisser vide pour conserver le mot de passe enregistré.",
+      "passwordKept": "•••••• (enregistré)",
+      "tlsHint": "Valeurs Hostinger par défaut : imap.hostinger.com:993 et smtp.hostinger.com:465 (TLS). Sans TLS direct, STARTTLS est exigé ; certificat toujours vérifié.",
+      "save": "Tester et enregistrer",
+      "testing": "Test en cours…",
+      "tested": "Connexion vérifiée (IMAP et SMTP) : {n} message(s) dans le dossier.",
+      "disconnect": "Déconnecter",
+      "confirmDisconnect": "Déconnecter la messagerie ? Le mot de passe est supprimé ; les éléments déjà importés sont conservés.",
+      "disconnectedHint": "Messagerie déconnectée : ressaisissez le mot de passe pour reconnecter.",
+      "lastSuccess": "Dernier succès",
+      "lastSyncLabel": "Dernière synchronisation",
+      "lastErrorLabel": "Dernière erreur",
+      "jobs": "Journal de synchronisation",
+      "jobDate": "Date",
+      "jobKind": "Opération",
+      "scheduled": "planifiée",
+      "attempts": "{n} essais",
+      "jobStats": "{created} importé(s), {duplicates} doublon(s), {skipped} ignoré(s)"
+    },
+    "mailErr": {
+      "auth": "Authentification refusée : vérifiez l'identifiant et le mot de passe.",
+      "network": "Serveur injoignable (réseau). Nouvel essai au prochain passage.",
+      "tls": "Erreur TLS/certificat : vérifiez le serveur et le port.",
+      "folder": "Dossier introuvable sur le serveur.",
+      "config": "Configuration incomplète (mot de passe requis).",
+      "other": "Erreur du serveur de messagerie (voir le journal).",
+      "notConnected": "Messagerie non connectée.",
+      "notSendable": "Ce message a déjà été envoyé ou est en cours d'envoi."
+    },
+    "err": {
+      "noKey": "Chiffrement des secrets non configuré sur le serveur (CONNECTOR_SECRET_KEY) : connexion impossible.",
+      "empty": "Ajoutez un fichier ou un texte.",
+      "projectForbidden": "Vous ne pouvez pas rattacher à ce projet.",
+      "addresses": "Adresse(s) invalide(s)",
+      "draftLocked": "Email déjà envoyé : non modifiable."
+    },
+    "draft": {
+      "title": "Réponse",
+      "reply": "Préparer une réponse",
+      "to": "À",
+      "cc": "Cc",
+      "subject": "Objet",
+      "body": "Message",
+      "save": "Enregistrer le brouillon",
+      "notSentHint": "Le brouillon n'est pas envoyé : l'envoi se fait ensuite, après confirmation.",
+      "empty": "Aucun email préparé.",
+      "send": "Envoyer",
+      "sending": "Envoi…",
+      "confirmSend": "Envoyer maintenant cet email à {to} ?",
+      "confirmDelete": "Supprimer ce brouillon ?",
+      "needConnection": "Connectez votre messagerie pour envoyer."
+    },
+    "docs": {
+      "received": "Documents et emails rattachés",
+      "empty": "Aucun document rattaché : importez-le dans l'Inbox puis rattachez-le.",
+      "reports": "PV d'intervention",
+      "drafts": "Mes emails préparés"
+    },
+    "links": {
+      "title": "Liens externes (Drive, Asana, Agenda…)",
+      "new": "Ajouter un lien",
+      "hint": "Référence vers l'outil d'origine, sans copie ; l'accès reste géré par l'outil.",
+      "confirmDelete": "Retirer ce lien ?"
+    },
+    "integrations": {
+      "title": "Autres outils",
+      "linksOnly": "Liens manuels dans l'onglet Documents des projets ; pas de synchronisation automatique.",
+      "hint": "La synchronisation par API (Drive, Asana, Agenda) nécessite des identifiants OAuth / jeton fournis par l'administrateur. Non activée."
+    }
   }
 }

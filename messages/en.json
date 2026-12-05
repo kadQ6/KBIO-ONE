@@ -353,7 +353,8 @@
     "client_signatory": "Client signatory (authorisation)",
     "authorization_note": "Decision comment",
     "signer_name": "Signer name",
-    "signer_role": "Capacity"
+    "signer_role": "Capacity",
+    "url": "Address (https://…)"
   },
   "enums": {
     "orgKind": {
@@ -399,7 +400,9 @@
       "reunion": "Meeting",
       "visite": "Site visit",
       "incident": "Incident",
-      "livraison": "Delivery"
+      "livraison": "Delivery",
+      "email": "Email",
+      "document": "Document"
     },
     "milestoneStatus": {
       "prevu": "Planned",
@@ -619,6 +622,50 @@
       "entree": "In",
       "sortie": "Out",
       "ajustement": "Adjustment (+/−)"
+    },
+    "inboxSource": {
+      "email": "Email",
+      "fichier": "File",
+      "texte": "Note"
+    },
+    "inboxStatus": {
+      "a_traiter": "To process",
+      "rattache": "Filed",
+      "ignore": "Ignored"
+    },
+    "connectionStatus": {
+      "non_teste": "Not tested",
+      "connecte": "Connected",
+      "erreur": "Error",
+      "deconnecte": "Disconnected"
+    },
+    "draftStatus": {
+      "brouillon": "Draft",
+      "envoi": "Sending",
+      "envoye": "Sent",
+      "echec": "Send failed"
+    },
+    "confidence": {
+      "haute": "High confidence",
+      "moyenne": "Medium confidence",
+      "faible": "Low confidence",
+      "aucune": "No suggestion"
+    },
+    "syncStatus": {
+      "en_cours": "Running",
+      "reussi": "Succeeded",
+      "echec": "Failed"
+    },
+    "syncKind": {
+      "test": "Connection test",
+      "fetch": "Fetch",
+      "send": "Send"
+    },
+    "linkProvider": {
+      "drive": "Google Drive",
+      "asana": "Asana",
+      "calendar": "Google Calendar",
+      "autre": "Link"
     }
   },
   "resources": {
@@ -727,7 +774,10 @@
       "projectRisk": "{count} critical risk(s)"
     },
     "maintenanceOverdue": "Overdue preventive maintenance",
-    "toValidate": "Completed interventions to validate"
+    "toValidate": "Completed interventions to validate",
+    "inbox": "K'Inbox",
+    "inboxTodo": "{n} item(s) to process",
+    "mailError": "Mail: last sync failed"
   },
   "search": {
     "title": "Search",
@@ -742,7 +792,8 @@
       "activity": "Log",
       "action": "Action",
       "equipment": "Equipment",
-      "intervention": "Intervention"
+      "intervention": "Intervention",
+      "inbox": "Inbox"
     }
   },
   "business": {
@@ -1226,5 +1277,162 @@
     "finishedHint": "Intervention completed (result required)",
     "photosPending": "Intervention synced, photos still to send: sync again.",
     "mine": "My ongoing interventions"
+  },
+  "inbox": {
+    "title": "K'Inbox",
+    "subtitle": "Emails, files and notes to file. Nothing is filed without your validation.",
+    "views": {
+      "a_traiter": "To process",
+      "rattache": "Filed",
+      "ignore": "Ignored",
+      "brouillons": "Prepared emails"
+    },
+    "empty": {
+      "a_traiter": "Nothing to process.",
+      "rattache": "No filed items.",
+      "ignore": "No ignored items."
+    },
+    "capture": {
+      "button": "Import into Inbox",
+      "files": "Files",
+      "filesHint": "PDF, Excel, Word, CSV, text, email (.eml), images — 20 MB max per file, 20 files. A file already imported is not duplicated.",
+      "text": "Or a note / pasted text",
+      "submit": "Import",
+      "result": "{created} imported, {duplicates} already present, {skipped} rejected."
+    },
+    "item": {
+      "subject": "Subject",
+      "noSubject": "(no subject)",
+      "received": "Received",
+      "receivedOn": "Received {date}",
+      "nAtt": "{n} file(s)",
+      "from": "From",
+      "to": "To",
+      "original": "Original content",
+      "untrusted": "External content shown as-is: it never triggers any action.",
+      "attachments": "Files and original",
+      "originalBadge": "original",
+      "ignoredAtt": "Files not imported (type not accepted): {files}",
+      "suggestion": "Suggestion",
+      "noSuggestion": "No lead found (project code, equipment, contact or domain).",
+      "suggestionHint": "Suggestion computed from project/equipment codes, the sender and their domain. Check it before validating.",
+      "attachTitle": "File",
+      "attach": "Validate filing",
+      "reassign": "Reassign",
+      "journal": "Add an entry to the project log",
+      "attachedTitle": "Filed under",
+      "journalEntry": "View log entry",
+      "processedBy": "Processed by {name} on {date}",
+      "reprocess": "Recompute suggestion",
+      "ignore": "Ignore",
+      "restore": "Back to process"
+    },
+    "reason": {
+      "code": "project code {value}",
+      "equipment": "equipment {value}",
+      "contact": "contact {value}",
+      "domain": "domain {value}"
+    },
+    "mail": {
+      "title": "Mail (IMAP/SMTP)",
+      "none": "Not connected",
+      "connect": "Connect my mailbox",
+      "manage": "Manage connection",
+      "lastSync": "Last sync: {date}",
+      "lastError": "Mail error ({date}):",
+      "sync": "Sync",
+      "syncing": "Syncing…",
+      "syncResult": "{fetched} read, {created} imported, {duplicates} duplicate(s), {skipped} ignored.",
+      "more": "More messages remain: run again.",
+      "pageTitle": "Mail connection",
+      "pageHint": "Your mailbox (e.g. Hostinger) over IMAP for targeted reading and SMTP for sending after validation. Personal connection, password encrypted server-side.",
+      "f": {
+        "from_address": "Sender address",
+        "username": "Username (usually the address)",
+        "password": "Password",
+        "from_name": "Display name",
+        "folder": "Folder read",
+        "imap_host": "IMAP server",
+        "imap_port": "IMAP port",
+        "smtp_host": "SMTP server",
+        "smtp_port": "SMTP port",
+        "imap_tls": "IMAP over direct TLS (993)",
+        "smtp_tls": "SMTP over direct TLS (465)",
+        "since_days": "Read messages from the last N days",
+        "filter": "Messages imported"
+      },
+      "filter": {
+        "contacts": "Known senders only (contacts, organisation domains)",
+        "all": "All messages in the folder"
+      },
+      "passwordHint": "Never shown again nor logged. Leave empty to keep the saved password.",
+      "passwordKept": "•••••• (saved)",
+      "tlsHint": "Hostinger defaults: imap.hostinger.com:993 and smtp.hostinger.com:465 (TLS). Without direct TLS, STARTTLS is required; certificates are always verified.",
+      "save": "Test and save",
+      "testing": "Testing…",
+      "tested": "Connection verified (IMAP and SMTP): {n} message(s) in the folder.",
+      "disconnect": "Disconnect",
+      "confirmDisconnect": "Disconnect the mailbox? The password is deleted; items already imported are kept.",
+      "disconnectedHint": "Mailbox disconnected: enter the password again to reconnect.",
+      "lastSuccess": "Last success",
+      "lastSyncLabel": "Last sync",
+      "lastErrorLabel": "Last error",
+      "jobs": "Sync log",
+      "jobDate": "Date",
+      "jobKind": "Operation",
+      "scheduled": "scheduled",
+      "attempts": "{n} attempts",
+      "jobStats": "{created} imported, {duplicates} duplicate(s), {skipped} ignored"
+    },
+    "mailErr": {
+      "auth": "Authentication refused: check username and password.",
+      "network": "Server unreachable (network). Will retry on the next run.",
+      "tls": "TLS/certificate error: check server and port.",
+      "folder": "Folder not found on the server.",
+      "config": "Incomplete configuration (password required).",
+      "other": "Mail server error (see log).",
+      "notConnected": "Mailbox not connected.",
+      "notSendable": "This message was already sent or is being sent."
+    },
+    "err": {
+      "noKey": "Secret encryption not configured on the server (CONNECTOR_SECRET_KEY): cannot connect.",
+      "empty": "Add a file or some text.",
+      "projectForbidden": "You cannot file to this project.",
+      "addresses": "Invalid address(es)",
+      "draftLocked": "Email already sent: read-only."
+    },
+    "draft": {
+      "title": "Reply",
+      "reply": "Prepare a reply",
+      "to": "To",
+      "cc": "Cc",
+      "subject": "Subject",
+      "body": "Message",
+      "save": "Save draft",
+      "notSentHint": "The draft is not sent: sending happens afterwards, after confirmation.",
+      "empty": "No prepared email.",
+      "send": "Send",
+      "sending": "Sending…",
+      "confirmSend": "Send this email to {to} now?",
+      "confirmDelete": "Delete this draft?",
+      "needConnection": "Connect your mailbox to send."
+    },
+    "docs": {
+      "received": "Filed documents and emails",
+      "empty": "No filed document: import it into the Inbox, then file it.",
+      "reports": "Intervention reports",
+      "drafts": "My prepared emails"
+    },
+    "links": {
+      "title": "External links (Drive, Asana, Calendar…)",
+      "new": "Add link",
+      "hint": "Reference to the source tool, no copy; access stays managed by the tool.",
+      "confirmDelete": "Remove this link?"
+    },
+    "integrations": {
+      "title": "Other tools",
+      "linksOnly": "Manual links in the projects' Documents tab; no automatic sync.",
+      "hint": "API sync (Drive, Asana, Calendar) requires OAuth credentials / a token provided by the administrator. Not enabled."
+    }
   }
 }

@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { FinanceTab, loadProjectFinanceTab } from "./finance-tab";
 import { PurchasesTab, loadPurchases } from "./purchases-tab";
 import { TechniqueTab, loadTechnique } from "./technique-tab";
+import { DocumentsTab, loadDocuments } from "./documents-tab";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 
 const HIDEABLE = new Set<ProjectTab>(["technique", "achats", "finances", "documents", "reporting", "risques", "planning"]);
@@ -56,6 +57,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
     let finance: Awaited<ReturnType<typeof loadProjectFinanceTab>> | null = null;
     let technique: Awaited<ReturnType<typeof loadTechnique>> | null = null;
+    let documents: Awaited<ReturnType<typeof loadDocuments>> | null = null;
     if (tab === "synthese") {
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
@@ -75,6 +77,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         WHERE r.project_id = ${id} ORDER BY (r.status = 'levee'), r.is_blocking DESC, r.created_at DESC`;
     } else if (tab === "achats") {
       purchases = await loadPurchases(tx, id);
+    } else if (tab === "documents") {
+      documents = await loadDocuments(tx, id, user.userId);
     } else if (tab === "technique") {
       technique = await loadTechnique(tx, id);
     } else if (tab === "finances") {
@@ -82,10 +86,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     } else if (tab === "equipe") {
       q.members = await tx`SELECT pm.*, u.full_name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ${id} ORDER BY pm.project_role, u.full_name`;
     }
-    return { project, tab, hidden, denied, options, counts, q, purchases, finance, technique };
+    return { project, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents };
   });
   if (!data) notFound();
-  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance, technique } = data;
+  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
   const ctx = { project_id: id };
@@ -317,6 +321,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "technique" && technique && <TechniqueTab projectId={id} data={technique} canEdit={can(user.role, "biomedical.edit") && canWrite && p.status !== "cloture_final"} />}
 
+      {tab === "documents" && documents && <DocumentsTab projectId={id} data={documents} canEdit={canWrite} canInbox={can(user.role, "inbox.use")} />}
       {tab === "finances" && finance && <FinanceTab projectId={id} currency={String(p.currency)} data={finance} canEdit={can(user.role, "finance.edit")} />}
 
       {TAB_LOT[tab] !== undefined && (

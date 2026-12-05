@@ -2,6 +2,7 @@
  * Définitions déclaratives des enregistrements simples (schéma Zod + champs de formulaire).
  * Partagé client/serveur : aucun secret. Le serveur applique en plus capacité + RLS.
  */
+import { detectLinkProvider } from "@/lib/domain/inbox";
 import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
@@ -234,6 +235,20 @@ export const RECORD_DEFS = {
       { name: "lift_evidence", type: "textarea", full: true },
     ],
     revalidate: ["/projects/:project", "/today"],
+  },
+  externalLink: {
+    table: "external_links",
+    capability: "projects.view",
+    schema: z.object({
+      project_id: reqId, url: z.url({ protocol: /^https$/ }).max(2000), title: req(300), notes: txt(2000),
+    }).transform((d) => ({ ...d, provider: detectLinkProvider(d.url) })),
+    fields: [
+      projectId,
+      { name: "url", type: "text", required: true, full: true },
+      { name: "title", type: "text", required: true, full: true },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["/projects/:project"],
   },
   projectMember: {
     table: "project_members",

@@ -32,9 +32,12 @@ npm run dev          # http://localhost:3000
 | `npm run db:migrate` / `db:rollback` | Migrations (montée / annulation de la dernière) |
 | `npm run db:reset` | Recrée le schéma (refusé en production) |
 | `npm run db:seed` | Données fictives |
+| `scripts/mail-test-server.sh start` | IMAP local de test (Dovecot, 127.0.0.1:1143, comptes fictifs) pour les tests du connecteur messagerie ; ignorés s'il n'est pas lancé |
 
 ## Variables d'environnement
 Voir `.env.example`. Aucun secret dans le dépôt.
 
 ## Déploiement (cible)
 Vercel (région UE) + PostgreSQL managé UE. Exécuter `npm run db:migrate` contre la base cible avant de déployer. Aucun déploiement production sans validation.
+
+Messagerie : définir `CONNECTOR_SECRET_KEY` (sinon aucune connexion possible) et, pour la synchronisation planifiée, `CRON_SECRET` + une tâche planifiée appelant `GET /api/cron/mail` avec `Authorization: Bearer $CRON_SECRET` (ex. Vercel Cron, fréquence selon l'offre). Ne jamais définir `MAIL_ALLOW_INSECURE_LOCALHOST` en production.

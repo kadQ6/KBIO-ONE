@@ -10,8 +10,9 @@ _Dernière mise à jour : 2026-12-05_
 | 2 Business | ✅ terminé | Recette 1 couverte en E2E ; restes listés |
 | 3 Finances | ✅ terminé | Recette 3 couverte en E2E ; restes listés |
 | 4 Biomédical | ✅ terminé | Recette 4 couverte en E2E ; restes listés |
-| 5 Connecteurs | ⏳ prochain | Choix messagerie Hostinger requis |
-| 6–7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
+| 5 Connecteurs / Inbox | ✅ terminé (messagerie IMAP/SMTP) | Drive/Asana/Agenda : liens manuels ; API en attente d'identifiants |
+| 6 Assistant IA | ⏳ prochain | Choix fournisseur IA + autorisation données requis |
+| 7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
 
 ## Lot 0 — livré
 - Migration `0001_foundation` : tenants, users, memberships (+ restriction par entité), legal_entities, sessions, invitations, login_attempts, audit_events append-only, fonctions RLS (`app.tenant_ok`, `app.entity_ok`, `app.has_role`), triggers standards.
@@ -43,6 +44,24 @@ _Dernière mise à jour : 2026-12-05_
 - Écrans : Biomédical (parc filtré/paginé, import XLSX/CSV en 2 étapes, export Excel ; interventions ; échéancier de maintenance ; stock), fiche équipement (QR imprimable → `/b/CODE`, garantie, plans, historique, réserves), fiche intervention (équipements par code/scan, mesures, réserves, participants, pièces, photos, signatures, PV PDF filigrané « BROUILLON » tant que non validé), onglet projet Technique, Aujourd'hui (maintenances en retard, interventions à valider), recherche globale, « + Nouveau ».
 - Terrain `/field` : hors ligne (service worker + IndexedDB), brouillons par utilisateur, synchronisation explicite idempotente (aucun doublon ; conflit signalé, brouillon conservé, « créer comme nouvelle »), photos envoyées après synchro ; cache vidé à la connexion.
 - Seed : 2 équipements [FICTIF] + 1 plan de maintenance (idempotent).
+
+## Lot 5 — livré
+- Migration `0006_connectors` (+ down testé) : connections (une par utilisateur, aucune donnée secrète), connection_secrets (AES-256-GCM, aucune policy : inaccessible au rôle applicatif), sync_jobs (journal : test/lecture/envoi, essais, statistiques, erreur), inbox_items (privés jusqu'au rattachement, provenance immuable, idempotence par SHA-256 et Message-ID), inbox_attachments (original conservé), external_links, email_drafts (figés pendant/après envoi). Journal : types `email` et `document`. Audit sans contenu des messages.
+- Messagerie IMAP/SMTP (choix Hostinger) : test réel à l'enregistrement (connexion IMAP + dossier + authentification SMTP), TLS obligatoire avec certificat vérifié (STARTTLS exigé sans TLS direct), lecture ciblée (un dossier, N derniers jours, expéditeurs connus par défaut, 50 messages par passage, lecture seule, curseur UID/UIDVALIDITY), réessais ×3 sur erreur réseau seulement, erreur d'authentification → statut « En erreur » visible, déconnexion = secret supprimé. Envoi uniquement après confirmation, verrou anti double envoi, réponse liée (In-Reply-To). Synchronisation manuelle et route planifiée `/api/cron/mail` (secret).
+- K'Inbox : import de fichiers (PDF, Excel, Word, CSV, texte, .eml, images ; signature vérifiée) et notes ; suggestions déterministes (code projet, équipement, contact, domaine ; jamais de domaine grand public) avec niveau de confiance ; validation humaine → projet (+ organisation/contact/équipement), entrée de journal sourcée, pièces liées à l'équipement ; réaffectation, ignorer/restaurer, recalcul ; contenu externe affiché comme texte non fiable.
+- Projet : onglet Documents (pièces rattachées + originaux téléchargeables + traçabilité, PV, liens Drive/Asana/Agenda, emails préparés). Aujourd'hui : éléments à traiter et erreur de messagerie. Recherche globale et « + Nouveau ».
+
+## Tests exécutés (2026-12-05, lot 5)
+- `npm test` : 148/148 ✅ dont db Inbox 10 (idempotence fichier/note/.eml, type refusé, confidentialité avant rattachement, projet modifiable requis, provenance immuable, liens externes, brouillons figés, secrets inaccessibles), db messagerie 7 **contre de vrais serveurs locaux** Dovecot IMAP + smtp-server (mauvais mot de passe, test réel, synchro filtrée avec doublon de Message-ID, curseur, UIDVALIDITY changée sans doublon, panne réseau ×3 puis restauration, envoi unique, déconnexion/reconnexion), unit (chiffrement 3, suggestions 6, configuration/erreurs 3).
+- `npm run test:e2e` : 14/14 ✅ dont recette 5 (fichier → suggestion → validation → original retrouvé dans le projet → ré-import sans doublon ; messagerie : erreur d'authentification visible, connexion, synchro filtrée sans doublon, réponse envoyée après confirmation, déconnexion). Route planifiée vérifiée (401 sans/mauvais secret, exécution avec secret).
+- lint ✅ · typecheck ✅ · build ✅.
+- Non testé : serveur Hostinger réel (aucun identifiant fourni ; à faire par l'utilisateur depuis Inbox → Gérer la connexion).
+
+## Restes connus lot 5 (non bloquants)
+- Drive, Asana, Google Agenda : liens manuels par projet uniquement ; synchronisation API non activée (identifiants OAuth/jeton requis).
+- Messages envoyés non copiés dans le dossier « Envoyés » IMAP ; pièces jointes à l'envoi non gérées.
+- Extraction du contenu des PDF/Excel importés (OCR, lignes) : lot 6.
+- Passage planifié : à configurer au déploiement (`CRON_SECRET` + planificateur).
 
 ## Tests exécutés (2026-12-05, lot 4)
 - `npm test` : 119/119 ✅ (dont db biomédical 11 : code/doublon, RLS finance/autre tenant, plans, idempotence `client_uuid`, critère sans source refusé, résultat obligatoire, signatures immuables, validation par rôle + verrou + plan recalé, autorisation bloquée par réserve puis accordée, non conforme jamais autorisé, stock ; unit biomédical 7).
@@ -95,11 +114,11 @@ _Dernière mise à jour : 2026-12-05_
 ## Décisions / hypothèses
 - ADR 0001 : auth intégrée au lieu de Supabase Auth (Supabase local impossible dans l'environnement). Réversible.
 - Les pages interdites rendent le contenu 404 mais le statut HTTP peut être 200 à cause du streaming (`loading.tsx`) — aucun contenu n'est divulgué ; à revoir au lot 7.
-- Messagerie `kbio-conseil.com` hébergée chez Hostinger (pas Google Workspace) : le connecteur Gmail du §5 est à reconsidérer (IMAP/SMTP Hostinger ou comptes Gmail individuels) — à trancher avant le lot 5.
+- Messagerie `kbio-conseil.com` hébergée chez Hostinger : connecteur IMAP/SMTP standard (décision utilisateur 2026-12-05) à la place de Gmail OAuth.
 
 ## Blocages
 - Vercel / base PostgreSQL de staging : accès non fournis.
 - Stockage des originaux en production : adaptateur local seulement (Vercel = système de fichiers éphémère) ; choisir un stockage objet (S3, R2, Supabase Storage…) avant mise en ligne.
 
 ## Prochaine tâche
-Lot 5 : Connecteurs — nécessite le choix du connecteur messagerie (IMAP/SMTP Hostinger ou autre) ; aucun envoi externe sans confirmation.
+Lot 6 : Assistant IA, briefing, extraction documentaire, reporting. Décision requise : fournisseur/modèle IA et autorisation d'envoi de données (§4.8) ; clé API à fournir.

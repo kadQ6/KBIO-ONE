@@ -63,7 +63,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       WHERE mp.active AND mp.next_due_on < current_date AND e.archived_at IS NULL ORDER BY mp.next_due_on LIMIT 10` : [];
     const toValidate = can(user.role, "biomedical.validate") ? await tx`SELECT i.id, i.code, i.title FROM interventions i
       WHERE i.status = 'terminee' AND app.project_manage_ok(i.tenant_id, i.project_id) ORDER BY i.updated_at LIMIT 10` : [];
-    return { plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
+    const inbox = can(user.role, "inbox.use") ? (await tx`SELECT
+        (SELECT count(*)::int FROM inbox_items WHERE owner_id = ${user.userId} AND status = 'a_traiter') AS todo,
+        (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
+        (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
+           AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
+    return { inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -190,6 +195,12 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                     <span className="font-mono text-xs text-muted">{String(po.code)}</span> {String(po.reference)} · {String(po.supplier)}</Link></li>
                 ))}
               </ul>
+            </Section>
+          )}
+          {data.inbox && (Number(data.inbox.todo) > 0 || data.inbox.conn_error) && (
+            <Section title={t("today.inbox")} count={Number(data.inbox.todo)}>
+              <p className="text-sm"><Link href="/inbox" className="text-accent hover:underline">{t("today.inboxTodo", { n: Number(data.inbox.todo) })}</Link></p>
+              {data.inbox.conn_error ? <p className="mt-1 text-xs text-danger"><Link href="/inbox/connection" className="hover:underline">{t("today.mailError")}</Link></p> : null}
             </Section>
           )}
           {data.toValidate.length > 0 && (
