@@ -61,6 +61,9 @@ test.describe("parcours projet (lot 1)", () => {
     await page.goto("/today");
     await expect(page.getByText(`Confirmer électricien ${id}`)).toBeVisible();
     await expect(page.getByText(`Risque ${id}`)).toBeVisible();
+    // Nettoyage : l'action du jour serait en retard demain et évincerait celles des exécutions suivantes
+    await page.locator("li", { hasText: `Confirmer électricien ${id}` }).getByRole("button", { name: "Fait" }).click();
+    await expect(page.getByText(`Confirmer électricien ${id}`)).toHaveCount(0);
 
     // Recherche
     await page.goto(`/search?q=${encodeURIComponent("chu test " + id.toLowerCase())}`);

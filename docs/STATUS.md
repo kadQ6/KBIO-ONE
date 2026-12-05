@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-05_
+_Dernière mise à jour : 2026-12-05 (lot 6)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -11,7 +11,7 @@ _Dernière mise à jour : 2026-12-05_
 | 3 Finances | ✅ terminé | Recette 3 couverte en E2E ; restes listés |
 | 4 Biomédical | ✅ terminé | Recette 4 couverte en E2E ; restes listés |
 | 5 Connecteurs / Inbox | ✅ terminé (messagerie IMAP/SMTP) | Drive/Asana/Agenda : liens manuels ; API en attente d'identifiants |
-| 6 Assistant IA | ⏳ prochain | Choix fournisseur IA + autorisation données requis |
+| 6 Assistant IA / reporting | ✅ terminé (IA désactivée par défaut) | Fournisseur Anthropic Claude ; clé API non fournie : testé contre un faux serveur local uniquement |
 | 7 | ⬜ non commencé | Écrans « module prévu au lot N » sans données fictives |
 
 ## Lot 0 — livré
@@ -51,6 +51,26 @@ _Dernière mise à jour : 2026-12-05_
 - K'Inbox : import de fichiers (PDF, Excel, Word, CSV, texte, .eml, images ; signature vérifiée) et notes ; suggestions déterministes (code projet, équipement, contact, domaine ; jamais de domaine grand public) avec niveau de confiance ; validation humaine → projet (+ organisation/contact/équipement), entrée de journal sourcée, pièces liées à l'équipement ; réaffectation, ignorer/restaurer, recalcul ; contenu externe affiché comme texte non fiable.
 - Projet : onglet Documents (pièces rattachées + originaux téléchargeables + traçabilité, PV, liens Drive/Asana/Agenda, emails préparés). Aujourd'hui : éléments à traiter et erreur de messagerie. Recherche globale et « + Nouveau ».
 
+## Lot 6 — livré
+- Migration `0007_ai_reporting` (+ down testé) : `ai_settings` (désactivé par défaut ; activation impossible sans autorisation d'envoi de données donnée par un admin, horodatée ; retrait ⇒ désactivation), `ai_runs` (journal en ajout seul : usage, modèle, jetons, cache, coût estimé, outils, sources, erreur), `project_reports` (instantané sourcé, validé ⇒ figé), `risks.source_activity_id`, `inbox_items.ai_extraction`.
+- Rapport projet sourcé **sans IA** : chiffres recalculés (journal, décisions, actions ouvertes/en retard/terminées/créées, risques ouverts/critiques, réserves bloquantes, jalons en retard/à 30 j), sections citant chaque enregistrement (type, date, lien), liens action/risque ↔ entrée de journal, données manquantes signalées ; onglet Reporting, impression/PDF navigateur, validation.
+- Journal : « Créer un risque » depuis une entrée (comme l'action). Aujourd'hui : risques critiques les plus récents en premier ; lien « Briefing du jour » si IA disponible.
+- Assistant IA (`/assistant`, Anthropic Claude via SDK officiel) : outils typés en lecture seule sous RLS (recherche, synthèse projet, finances si habilité, mes priorités, proposition d'action), réponse citée [Sn] → lien vers la source, citations inventées neutralisées, action proposée avec diff et confirmation explicite. Briefing du jour. Synthèse IA d'un rapport (faits numérotés uniquement). Extraction de documents de l'Inbox (PDF/image/texte, sortie structurée) en proposition non validée, codes projet et montants contrôlés.
+- Garde-fous : coordonnées masquées avant envoi, documents/emails/saisies encadrés comme données non fiables, plafond mensuel de jetons par espace, refus du modèle et erreurs journalisés, aucune validation clinique par l'IA. Paramètres → Assistant IA : autorisation, activation, plafond, consommation, coût estimé, journal des appels.
+
+## Tests exécutés (2026-12-05, lot 6)
+- `npm test` : 166/166 ✅ dont unit rapport 3 (chiffres, citations datées, données manquantes), unit garde-fous 4 (masquage, balise non fiable, citations, coût), db IA 11 **contre un faux serveur local de l'API Messages via le SDK officiel** (désactivé par défaut, admin seul, autorisation obligatoire et retrait ; aucun appel sans clé/autorisation ; rapport sourcé + RLS ; synthèse : modèle simple, cache, coordonnées masquées, injection encadrée, citation inventée neutralisée, appel journalisé et immuable ; rapport validé figé ; assistant : outils sous RLS, finances refusées au technicien, outil inconnu en erreur, action seulement proposée ; refus et erreur fournisseur journalisés ; plafond ⇒ bloqué sans appel ; extraction PDF structurée non appliquée, privée).
+- `npm run test:e2e` : 16/16 ✅ dont recette 6 (journal → action et risque liés → Aujourd'hui → rapport sourcé → source ouverte → validation figée ; IA : indisponible par défaut, activation refusée sans autorisation, briefing cité, action proposée puis créée après confirmation, synthèse de rapport, journal des appels, désactivation). Nettoyage ajouté aux E2E lots 1 et 6 (actions closes en fin de parcours).
+- lint ✅ · typecheck ✅ · build ✅.
+- **Non testé : API Anthropic réelle** (aucune clé fournie ; aucun appel payant effectué).
+
+## Restes connus lot 6 (non bloquants)
+- Activation réelle : fournir `ANTHROPIC_API_KEY` côté serveur, puis Paramètres → Assistant IA (autorisation + activation). Premier essai réel à faire par l'utilisateur (coût).
+- Pas d'historique de conversation (une question = une exécution) ; pas de dictée vocale ; pas d'OCR hors IA.
+- Extraction : affichée en proposition ; pré-remplissage automatique des formulaires (facture, devis, équipement) non fait.
+- Rapport : export PDF via l'impression du navigateur ; pas d'envoi automatique ni de planification.
+- Coût affiché = estimation à partir des tarifs publics codés (`src/lib/ai/guard.ts`).
+
 ## Tests exécutés (2026-12-05, lot 5)
 - `npm test` : 148/148 ✅ dont db Inbox 10 (idempotence fichier/note/.eml, type refusé, confidentialité avant rattachement, projet modifiable requis, provenance immuable, liens externes, brouillons figés, secrets inaccessibles), db messagerie 7 **contre de vrais serveurs locaux** Dovecot IMAP + smtp-server (mauvais mot de passe, test réel, synchro filtrée avec doublon de Message-ID, curseur, UIDVALIDITY changée sans doublon, panne réseau ×3 puis restauration, envoi unique, déconnexion/reconnexion), unit (chiffrement 3, suggestions 6, configuration/erreurs 3).
 - `npm run test:e2e` : 14/14 ✅ dont recette 5 (fichier → suggestion → validation → original retrouvé dans le projet → ré-import sans doublon ; messagerie : erreur d'authentification visible, connexion, synchro filtrée sans doublon, réponse envoyée après confirmation, déconnexion). Route planifiée vérifiée (401 sans/mauvais secret, exécution avec secret).
@@ -60,7 +80,7 @@ _Dernière mise à jour : 2026-12-05_
 ## Restes connus lot 5 (non bloquants)
 - Drive, Asana, Google Agenda : liens manuels par projet uniquement ; synchronisation API non activée (identifiants OAuth/jeton requis).
 - Messages envoyés non copiés dans le dossier « Envoyés » IMAP ; pièces jointes à l'envoi non gérées.
-- Extraction du contenu des PDF/Excel importés (OCR, lignes) : lot 6.
+- Extraction du contenu des PDF importés : proposition IA au lot 6 (Excel : import en 2 étapes existant).
 - Passage planifié : à configurer au déploiement (`CRON_SECRET` + planificateur).
 
 ## Tests exécutés (2026-12-05, lot 4)
@@ -115,10 +135,12 @@ _Dernière mise à jour : 2026-12-05_
 - ADR 0001 : auth intégrée au lieu de Supabase Auth (Supabase local impossible dans l'environnement). Réversible.
 - Les pages interdites rendent le contenu 404 mais le statut HTTP peut être 200 à cause du streaming (`loading.tsx`) — aucun contenu n'est divulgué ; à revoir au lot 7.
 - Messagerie `kbio-conseil.com` hébergée chez Hostinger : connecteur IMAP/SMTP standard (décision utilisateur 2026-12-05) à la place de Gmail OAuth.
+- Assistant IA : Anthropic Claude (décision utilisateur 2026-12-05) ; désactivé par défaut, autorisation d'envoi de données par un admin par espace.
 
 ## Blocages
 - Vercel / base PostgreSQL de staging : accès non fournis.
 - Stockage des originaux en production : adaptateur local seulement (Vercel = système de fichiers éphémère) ; choisir un stockage objet (S3, R2, Supabase Storage…) avant mise en ligne.
+- Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Lot 6 : Assistant IA, briefing, extraction documentaire, reporting. Décision requise : fournisseur/modèle IA et autorisation d'envoi de données (§4.8) ; clé API à fournir.
+Lot 7 (finitions UX, favoris/vues, échéances business dans Aujourd'hui, statut HTTP 404). En parallèle : fournir `ANTHROPIC_API_KEY` pour un essai réel de l'IA.

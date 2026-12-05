@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { ExtractButton } from "@/components/ai/ai-client";
 import { AttachForm, DraftButton, ItemButtons } from "@/components/inbox/inbox-client";
 import { StatusBadge } from "@/components/status-badges";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { aiStatus } from "@/lib/ai/client";
+import type { Extraction } from "@/lib/ai/features";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { emailOf, replySubject, type Suggestion } from "@/lib/domain/inbox";
@@ -39,10 +42,11 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
       ...(await loadOptions(tx, ["organizations", "contacts", "equipment"])),
     } : null;
     const drafts = mine ? await tx`SELECT id, subject, status, sent_at FROM email_drafts WHERE inbox_item_id = ${id} ORDER BY created_at DESC` : [];
-    return { it, mine, atts, s, sugProjects, options, drafts };
+    return { it, mine, atts, s, sugProjects, options, drafts, ai: mine ? (await aiStatus(tx)).ok : false };
   });
   if (!data) notFound();
-  const { it, mine, atts, s, sugProjects, options } = data;
+  const { it, mine, atts, s, sugProjects, options, ai } = data;
+  const ex = it.ai_extraction as Extraction | null;
   const top = s.projects?.[0]?.id;
   const reasonText = (r: { kind: string; value: string }) => t(`inbox.reason.${r.kind}`, { value: r.value });
 
@@ -98,6 +102,31 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             )}
             <p className="text-xs text-muted">{t("inbox.item.suggestionHint")}</p>
           </Card>
+          {mine && (ai || ex) && (
+            <Card className="space-y-2 text-sm">
+              <h2 className="flex flex-wrap items-center gap-2 font-semibold">{t("inbox.ai.title")} {ex ? <Badge tone="info">{t("inbox.ai.unvalidated")}</Badge> : null}</h2>
+              {ex ? (
+                <>
+                  <dl className="grid grid-cols-3 gap-x-2 gap-y-1">
+                    <dt className="text-muted">{t("inbox.ai.type")}</dt><dd className="col-span-2">{t(`inbox.ai.docType.${ex.type_document}`)}</dd>
+                    <dt className="text-muted">{t("inbox.ai.date")}</dt><dd className="col-span-2">{ex.date_document ?? "—"}</dd>
+                    <dt className="text-muted">{t("inbox.ai.reference")}</dt><dd className="col-span-2">{ex.reference ?? "—"}</dd>
+                    <dt className="text-muted">{t("inbox.ai.issuer")}</dt><dd className="col-span-2">{ex.emetteur ?? "—"}</dd>
+                    <dt className="text-muted">{t("inbox.ai.codes")}</dt><dd className="col-span-2">{ex.codes_projet.length ? ex.codes_projet.map((c) => (
+                      <span key={c} className="mr-1 font-mono text-xs">{c}{ex.codes_connus.includes(c) ? <Badge tone="ok">{t("inbox.ai.known")}</Badge> : <Badge tone="warn">{t("inbox.ai.unknown")}</Badge>}</span>)) : "—"}</dd>
+                  </dl>
+                  {ex.montants.length > 0 && <table className="w-full text-xs"><tbody>{ex.montants.map((m, i) => (
+                    <tr key={i}><td className="py-0.5">{m.libelle}</td><td className="text-right font-mono">{m.montant} {m.devise ?? ""}</td></tr>))}</tbody></table>}
+                  {ex.montants_invalides > 0 && <p className="text-xs text-warn">{t("inbox.ai.badAmounts", { n: ex.montants_invalides })}</p>}
+                  {ex.equipements.length > 0 && <ul className="text-xs">{ex.equipements.map((e, i) => <li key={i}>{[e.fabricant, e.modele, e.numero_serie && `n° ${e.numero_serie}`].filter(Boolean).join(" · ")}</li>)}</ul>}
+                  <p className="text-xs">{ex.resume}</p>
+                  {ex.elements_incertains.length > 0 && <p className="text-xs text-warn">{t("inbox.ai.uncertain")} : {ex.elements_incertains.join(" ; ")}</p>}
+                  <p className="text-xs text-muted">{t("inbox.ai.hint", { file: ex.fichier })}</p>
+                </>
+              ) : <p className="text-xs text-muted">{t("inbox.ai.intro")}</p>}
+              {ai && <ExtractButton id={id} again={!!ex} />}
+            </Card>
+          )}
           {mine && options && it.status !== "ignore" && (
             <Card className="space-y-2 text-sm">
               <h2 className="font-semibold">{it.status === "rattache" ? t("inbox.item.reassign") : t("inbox.item.attachTitle")}</h2>

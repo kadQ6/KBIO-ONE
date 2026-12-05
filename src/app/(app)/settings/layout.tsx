@@ -13,6 +13,7 @@ export default async function SettingsLayout({ children }: { children: React.Rea
     { href: "/settings/entities", label: t("entities"), show: can(u.role, "entities.manage") },
     { href: "/settings/members", label: t("members"), show: can(u.role, "members.manage") },
     { href: "/settings/audit", label: t("audit"), show: can(u.role, "audit.view") },
+    { href: "/settings/ai", label: t("ai"), show: can(u.role, "settings.manage") },
   ].filter((x) => x.show);
   return (
     <>

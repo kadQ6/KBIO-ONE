@@ -41,3 +41,5 @@ Voir `.env.example`. Aucun secret dans le dépôt.
 Vercel (région UE) + PostgreSQL managé UE. Exécuter `npm run db:migrate` contre la base cible avant de déployer. Aucun déploiement production sans validation.
 
 Messagerie : définir `CONNECTOR_SECRET_KEY` (sinon aucune connexion possible) et, pour la synchronisation planifiée, `CRON_SECRET` + une tâche planifiée appelant `GET /api/cron/mail` avec `Authorization: Bearer $CRON_SECRET` (ex. Vercel Cron, fréquence selon l'offre). Ne jamais définir `MAIL_ALLOW_INSECURE_LOCALHOST` en production.
+
+Assistant IA (Anthropic Claude) : définir `ANTHROPIC_API_KEY` côté serveur (jamais dans le dépôt), puis, en tant qu'administrateur, Paramètres → Assistant IA : autoriser l'envoi de données, activer, fixer le plafond mensuel. Sans ces deux étapes, aucun appel n'est effectué. Ne jamais définir `ANTHROPIC_BASE_URL` en production (réservé au faux serveur de test).

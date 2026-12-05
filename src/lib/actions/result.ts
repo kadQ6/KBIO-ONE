@@ -34,6 +34,8 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Intervention validée : non modifiable|Signature immuable/, "bio.err.locked"],
   [/Transition d'intervention interdite/, "bio.err.transition"],
   [/Stock insuffisant/, "bio.err.stock"],
+  [/Rapport validé|Faits du rapport immuables/, "reports.err.locked"],
+  [/Autorisation d'envoi de données requise/, "ai.err.consentRequired"],
   [/Emplacement hors du site/, "bio.err.location"],
 ];
 

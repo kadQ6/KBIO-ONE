@@ -16,7 +16,8 @@
     "collapse": "Replier le menu",
     "expand": "Déplier le menu",
     "more": "Plus",
-    "mainNav": "Navigation principale"
+    "mainNav": "Navigation principale",
+    "assistant": "Assistant IA"
   },
   "shell": {
     "search": "Rechercher…",
@@ -164,7 +165,8 @@
       "operation": "Opération",
       "changes": "Modifications"
     },
-    "auditEmpty": "Aucun événement."
+    "auditEmpty": "Aucun événement.",
+    "ai": "Assistant IA"
   },
   "fields": {
     "name": "Nom",
@@ -742,7 +744,8 @@
     "noTransition": "Statut final : aucune transition possible.",
     "purchasesTab": {
       "readOnly": "Lecture seule."
-    }
+    },
+    "createRiskFrom": "Créer un risque"
   },
   "today": {
     "title": "Aujourd'hui",
@@ -1433,6 +1436,186 @@
       "title": "Autres outils",
       "linksOnly": "Liens manuels dans l'onglet Documents des projets ; pas de synchronisation automatique.",
       "hint": "La synchronisation par API (Drive, Asana, Agenda) nécessite des identifiants OAuth / jeton fournis par l'administrateur. Non activée."
+    },
+    "ai": {
+      "title": "Extraction IA",
+      "unvalidated": "Proposition non validée",
+      "intro": "Analyse le document (PDF, image ou texte) pour proposer type, date, référence, montants et équipements. Rien n'est appliqué automatiquement.",
+      "extract": "Extraire avec l'IA",
+      "again": "Relancer l'extraction",
+      "confirm": "Le document sera transmis à Anthropic pour analyse. Continuer ?",
+      "type": "Type",
+      "date": "Date",
+      "reference": "Référence",
+      "issuer": "Émetteur",
+      "codes": "Codes projet",
+      "known": "connu",
+      "unknown": "inconnu",
+      "badAmounts": "{n} montant(s) illisible(s) : à vérifier.",
+      "uncertain": "Incertain",
+      "hint": "Extrait de « {file} ». Vérifiez avant de rattacher ou de saisir quoi que ce soit.",
+      "docType": {
+        "devis": "Devis",
+        "facture": "Facture",
+        "bon_livraison": "Bon de livraison",
+        "bon_commande": "Bon de commande",
+        "rapport": "Rapport",
+        "courrier": "Courrier",
+        "fiche_technique": "Fiche technique",
+        "autre": "Autre"
+      }
+    }
+  },
+  "ai": {
+    "generated": "Généré par IA",
+    "verify": "À vérifier : l'IA peut se tromper ; les sources font foi.",
+    "noDate": "sans date",
+    "invalidCitations": "{n} citation(s) sans source valide ont été neutralisées.",
+    "sources": "Sources consultées ({n})",
+    "kind": {
+      "activity": "Journal",
+      "action": "Action",
+      "risk": "Risque",
+      "reservation": "Réserve",
+      "milestone": "Jalon"
+    },
+    "purpose": {
+      "assistant": "Assistant",
+      "briefing": "Briefing",
+      "report_summary": "Synthèse de rapport",
+      "extraction": "Extraction"
+    },
+    "runStatus": {
+      "ok": "Réussi",
+      "erreur": "Erreur",
+      "refus": "Refusé par le modèle",
+      "bloque": "Bloqué (plafond)"
+    },
+    "status": {
+      "ok": "IA disponible pour cet espace.",
+      "no_key": "IA indisponible : aucune clé API Anthropic n'est configurée sur le serveur (variable ANTHROPIC_API_KEY).",
+      "no_consent": "IA désactivée : un administrateur doit d'abord autoriser l'envoi de données à Anthropic.",
+      "disabled": "IA désactivée pour cet espace.",
+      "budget": "IA suspendue : plafond mensuel de jetons atteint.",
+      "configure": "Configurer l'IA"
+    },
+    "err": {
+      "no_key": "Aucune clé API configurée.",
+      "no_consent": "Envoi de données non autorisé par un administrateur.",
+      "disabled": "IA désactivée pour cet espace.",
+      "budget": "Plafond mensuel atteint.",
+      "refusal": "Le modèle a refusé de répondre à cette demande.",
+      "provider": "Le fournisseur IA est indisponible ou a renvoyé une erreur. Réessayez plus tard.",
+      "truncated": "Réponse incomplète (limite atteinte). Reformulez une question plus précise.",
+      "invalid": "Demande invalide ou élément non modifiable.",
+      "too_large": "Document trop volumineux pour l'extraction (15 Mo maximum).",
+      "consentRequired": "Cochez d'abord l'autorisation d'envoi de données."
+    },
+    "assistant": {
+      "title": "Assistant IA",
+      "hint": "Questions sur vos projets : réponses sourcées à partir des données auxquelles vous avez accès.",
+      "question": "Votre question",
+      "placeholder": "Ex. : Où en est le projet KFR-2026-001 ? Quelles actions sont en retard ?",
+      "ask": "Demander",
+      "briefing": "Briefing du jour",
+      "thinking": "Analyse en cours…",
+      "notice": "Lecture seule : l'assistant ne modifie rien. Coordonnées personnelles masquées avant envoi. Chaque appel est journalisé."
+    },
+    "proposals": {
+      "title": "Actions proposées (rien n'est créé sans votre confirmation)",
+      "diff": "Modification proposée : nouvelle action",
+      "reason": "Motif",
+      "apply": "Créer cette action",
+      "confirm": "Créer l'action « {title} » ?",
+      "created": "Action créée dans"
+    },
+    "settings": {
+      "title": "Assistant IA (Anthropic Claude)",
+      "provider": "Fournisseur",
+      "key": "Clé API serveur",
+      "keyMissing": "absente",
+      "keyPresent": "configurée",
+      "models": "Modèles (simple / avancé)",
+      "usage": "Jetons ce mois",
+      "cost": "Coût estimé ce mois",
+      "consentAt": "Autorisation donnée le",
+      "consent": "J'autorise l'envoi de données de cet espace à Anthropic",
+      "consentHint": "Extraits de journal, actions, risques, chiffres calculés et documents de l'Inbox soumis à l'extraction. Emails, téléphones et IBAN sont masqués dans les textes ; un document PDF ou une image est transmis tel quel.",
+      "enabled": "Activer l'IA pour cet espace",
+      "enabledHint": "Assistant, briefing, synthèse des rapports, extraction de documents. Requiert l'autorisation ci-dessus.",
+      "limit": "Plafond mensuel de jetons (espace)",
+      "runs": "Journal des appels IA",
+      "user": "Utilisateur",
+      "purpose": "Usage",
+      "model": "Modèle",
+      "tokens": "Jetons entrée / sortie",
+      "cached": "{n} en cache",
+      "guardrails": "Garde-fous : outils métier en lecture seule sous vos droits, chiffres recalculés par K'BIO ONE, citations vérifiées, documents et emails traités comme données non fiables, aucune création sans confirmation, aucune validation de sécurité clinique par l'IA."
+    }
+  },
+  "reports": {
+    "title": "Rapport {code}",
+    "hint": "Le rapport est calculé à partir des données du projet (journal, actions, risques, réserves, jalons) ; chaque élément cite sa source et sa date.",
+    "start": "Du",
+    "end": "Au",
+    "generate": "Générer le rapport",
+    "empty": "Aucun rapport pour ce projet.",
+    "period": "Période",
+    "generatedAt": "Généré le",
+    "aiSummaryShort": "Synthèse IA",
+    "aiSummary": "Synthèse IA",
+    "aiNone": "Aucune synthèse IA. Le rapport ci-dessous est complet sans IA.",
+    "aiMeta": "Modèle {model}, {date}.",
+    "print": "Imprimer / PDF",
+    "validate": "Valider le rapport",
+    "confirmValidate": "Valider ce rapport ? Il ne pourra plus être modifié ni supprimé.",
+    "confirmDelete": "Supprimer ce brouillon de rapport ?",
+    "confirmAi": "Envoyer les faits de ce rapport (coordonnées masquées) à Anthropic pour générer une synthèse ?",
+    "computedAt": "Faits calculés le {date}",
+    "validatedBy": "Validé par {name} le {date}",
+    "figures": "Chiffres clés",
+    "deterministic": "Valeurs calculées par K'BIO ONE à partir des enregistrements, sans IA.",
+    "missing": "Données manquantes",
+    "none": "Aucun élément.",
+    "linkedTo": "Lié à",
+    "criticity": "criticité {n}",
+    "sources": "Sources citées",
+    "status": {
+      "brouillon": "Brouillon",
+      "valide": "Validé"
+    },
+    "err": {
+      "locked": "Rapport validé : non modifiable."
+    },
+    "fig": {
+      "journal": "Entrées de journal",
+      "decisions": "Décisions",
+      "actionsOpen": "Actions ouvertes",
+      "actionsOverdue": "Actions en retard",
+      "actionsDone": "Actions terminées",
+      "actionsNew": "Actions créées",
+      "risksOpen": "Risques ouverts",
+      "risksCritical": "Risques critiques",
+      "reservationsBlocking": "Réserves bloquantes",
+      "milestonesLate": "Jalons en retard",
+      "milestonesNext": "Jalons à 30 jours"
+    },
+    "sec": {
+      "decisions": "Décisions de la période",
+      "journal": "Journal de la période",
+      "overdue": "Actions en retard",
+      "done": "Actions terminées sur la période",
+      "risks": "Risques ouverts",
+      "reservations": "Réserves bloquantes",
+      "milestones": "Jalons en retard et à venir"
+    },
+    "miss": {
+      "noJournal": "Aucune entrée de journal sur la période.",
+      "noMilestones": "Aucun jalon planifié.",
+      "noManager": "Aucun responsable de projet.",
+      "actionsNoOwner": "{n} action(s) ouverte(s) sans responsable.",
+      "actionsNoDate": "{n} action(s) ouverte(s) sans échéance.",
+      "risksNoMitigation": "{n} risque(s) ouvert(s) sans mesure de maîtrise."
     }
   }
 }

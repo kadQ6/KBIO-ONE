@@ -16,7 +16,8 @@
     "collapse": "Collapse menu",
     "expand": "Expand menu",
     "more": "More",
-    "mainNav": "Main navigation"
+    "mainNav": "Main navigation",
+    "assistant": "AI assistant"
   },
   "shell": {
     "search": "Search…",
@@ -164,7 +165,8 @@
       "operation": "Operation",
       "changes": "Changes"
     },
-    "auditEmpty": "No events."
+    "auditEmpty": "No events.",
+    "ai": "AI assistant"
   },
   "fields": {
     "name": "Name",
@@ -742,7 +744,8 @@
     "noTransition": "Final status: no transition available.",
     "purchasesTab": {
       "readOnly": "Read only."
-    }
+    },
+    "createRiskFrom": "Create a risk"
   },
   "today": {
     "title": "Today",
@@ -1433,6 +1436,186 @@
       "title": "Other tools",
       "linksOnly": "Manual links in the projects' Documents tab; no automatic sync.",
       "hint": "API sync (Drive, Asana, Calendar) requires OAuth credentials / a token provided by the administrator. Not enabled."
+    },
+    "ai": {
+      "title": "AI extraction",
+      "unvalidated": "Unvalidated proposal",
+      "intro": "Analyses the document (PDF, image or text) to propose type, date, reference, amounts and equipment. Nothing is applied automatically.",
+      "extract": "Extract with AI",
+      "again": "Run extraction again",
+      "confirm": "The document will be sent to Anthropic for analysis. Continue?",
+      "type": "Type",
+      "date": "Date",
+      "reference": "Reference",
+      "issuer": "Issuer",
+      "codes": "Project codes",
+      "known": "known",
+      "unknown": "unknown",
+      "badAmounts": "{n} unreadable amount(s): to check.",
+      "uncertain": "Uncertain",
+      "hint": "Extracted from \"{file}\". Check before attaching or entering anything.",
+      "docType": {
+        "devis": "Quote",
+        "facture": "Invoice",
+        "bon_livraison": "Delivery note",
+        "bon_commande": "Purchase order",
+        "rapport": "Report",
+        "courrier": "Letter",
+        "fiche_technique": "Data sheet",
+        "autre": "Other"
+      }
+    }
+  },
+  "ai": {
+    "generated": "AI-generated",
+    "verify": "Check it: AI can be wrong; the sources prevail.",
+    "noDate": "no date",
+    "invalidCitations": "{n} citation(s) without a valid source were neutralised.",
+    "sources": "Sources consulted ({n})",
+    "kind": {
+      "activity": "Log",
+      "action": "Action",
+      "risk": "Risk",
+      "reservation": "Punch item",
+      "milestone": "Milestone"
+    },
+    "purpose": {
+      "assistant": "Assistant",
+      "briefing": "Briefing",
+      "report_summary": "Report summary",
+      "extraction": "Extraction"
+    },
+    "runStatus": {
+      "ok": "Succeeded",
+      "erreur": "Error",
+      "refus": "Refused by the model",
+      "bloque": "Blocked (limit)"
+    },
+    "status": {
+      "ok": "AI available for this workspace.",
+      "no_key": "AI unavailable: no Anthropic API key is configured on the server (ANTHROPIC_API_KEY variable).",
+      "no_consent": "AI disabled: an administrator must first authorise sending data to Anthropic.",
+      "disabled": "AI disabled for this workspace.",
+      "budget": "AI suspended: monthly token limit reached.",
+      "configure": "Configure AI"
+    },
+    "err": {
+      "no_key": "No API key configured.",
+      "no_consent": "Data sending not authorised by an administrator.",
+      "disabled": "AI disabled for this workspace.",
+      "budget": "Monthly limit reached.",
+      "refusal": "The model declined to answer this request.",
+      "provider": "The AI provider is unavailable or returned an error. Try again later.",
+      "truncated": "Incomplete answer (limit reached). Ask a more specific question.",
+      "invalid": "Invalid request or item not editable.",
+      "too_large": "Document too large for extraction (15 MB max).",
+      "consentRequired": "Tick the data-sending authorisation first."
+    },
+    "assistant": {
+      "title": "AI assistant",
+      "hint": "Questions about your projects: sourced answers from the data you can access.",
+      "question": "Your question",
+      "placeholder": "E.g.: What is the status of project KFR-2026-001? Which actions are overdue?",
+      "ask": "Ask",
+      "briefing": "Daily briefing",
+      "thinking": "Analysing…",
+      "notice": "Read-only: the assistant changes nothing. Personal contact details are masked before sending. Every call is logged."
+    },
+    "proposals": {
+      "title": "Proposed actions (nothing is created without your confirmation)",
+      "diff": "Proposed change: new action",
+      "reason": "Reason",
+      "apply": "Create this action",
+      "confirm": "Create the action \"{title}\"?",
+      "created": "Action created in"
+    },
+    "settings": {
+      "title": "AI assistant (Anthropic Claude)",
+      "provider": "Provider",
+      "key": "Server API key",
+      "keyMissing": "missing",
+      "keyPresent": "configured",
+      "models": "Models (simple / advanced)",
+      "usage": "Tokens this month",
+      "cost": "Estimated cost this month",
+      "consentAt": "Authorised on",
+      "consent": "I authorise sending this workspace's data to Anthropic",
+      "consentHint": "Log excerpts, actions, risks, computed figures and Inbox documents submitted for extraction. Emails, phone numbers and IBANs are masked in texts; a PDF or image document is sent as is.",
+      "enabled": "Enable AI for this workspace",
+      "enabledHint": "Assistant, briefing, report summaries, document extraction. Requires the authorisation above.",
+      "limit": "Monthly token limit (workspace)",
+      "runs": "AI call log",
+      "user": "User",
+      "purpose": "Use",
+      "model": "Model",
+      "tokens": "Input / output tokens",
+      "cached": "{n} cached",
+      "guardrails": "Guardrails: read-only business tools under your permissions, figures recomputed by K'BIO ONE, citations checked, documents and emails treated as untrusted data, nothing created without confirmation, no clinical safety validation by AI."
+    }
+  },
+  "reports": {
+    "title": "Report {code}",
+    "hint": "The report is computed from project data (log, actions, risks, punch items, milestones); each item cites its source and date.",
+    "start": "From",
+    "end": "To",
+    "generate": "Generate report",
+    "empty": "No report for this project.",
+    "period": "Period",
+    "generatedAt": "Generated on",
+    "aiSummaryShort": "AI summary",
+    "aiSummary": "AI summary",
+    "aiNone": "No AI summary. The report below is complete without AI.",
+    "aiMeta": "Model {model}, {date}.",
+    "print": "Print / PDF",
+    "validate": "Validate report",
+    "confirmValidate": "Validate this report? It can no longer be edited or deleted.",
+    "confirmDelete": "Delete this draft report?",
+    "confirmAi": "Send this report's facts (contact details masked) to Anthropic to generate a summary?",
+    "computedAt": "Facts computed on {date}",
+    "validatedBy": "Validated by {name} on {date}",
+    "figures": "Key figures",
+    "deterministic": "Values computed by K'BIO ONE from records, without AI.",
+    "missing": "Missing data",
+    "none": "No items.",
+    "linkedTo": "Linked to",
+    "criticity": "criticality {n}",
+    "sources": "Cited sources",
+    "status": {
+      "brouillon": "Draft",
+      "valide": "Validated"
+    },
+    "err": {
+      "locked": "Validated report: cannot be edited."
+    },
+    "fig": {
+      "journal": "Log entries",
+      "decisions": "Decisions",
+      "actionsOpen": "Open actions",
+      "actionsOverdue": "Overdue actions",
+      "actionsDone": "Completed actions",
+      "actionsNew": "Actions created",
+      "risksOpen": "Open risks",
+      "risksCritical": "Critical risks",
+      "reservationsBlocking": "Blocking punch items",
+      "milestonesLate": "Late milestones",
+      "milestonesNext": "Milestones within 30 days"
+    },
+    "sec": {
+      "decisions": "Decisions in the period",
+      "journal": "Log for the period",
+      "overdue": "Overdue actions",
+      "done": "Actions completed in the period",
+      "risks": "Open risks",
+      "reservations": "Blocking punch items",
+      "milestones": "Late and upcoming milestones"
+    },
+    "miss": {
+      "noJournal": "No log entry in the period.",
+      "noMilestones": "No milestone planned.",
+      "noManager": "No project manager.",
+      "actionsNoOwner": "{n} open action(s) without an owner.",
+      "actionsNoDate": "{n} open action(s) without a due date.",
+      "risksNoMitigation": "{n} open risk(s) without mitigation."
     }
   }
 }

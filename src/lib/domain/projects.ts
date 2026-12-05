@@ -18,7 +18,7 @@ export const PROJECT_TABS = ["synthese", "journal", "planning", "actions", "risq
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
 /** Onglets non livrés : lot de livraison (affichage explicite, sans données fictives). */
-export const TAB_LOT: Partial<Record<ProjectTab, number>> = { reporting: 6 };
+export const TAB_LOT: Partial<Record<ProjectTab, number>> = {};
 
 /**
  * Modèles de projet paramétrables : onglets masqués par défaut selon le type.

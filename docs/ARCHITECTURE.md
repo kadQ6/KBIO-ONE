@@ -15,9 +15,12 @@ src/lib/auth/         crypto, sessions, permissions, gardes
 src/lib/actions/      Server Actions (validation Zod + capacité + RLS)
 src/lib/domain/       règles métier pures et testées (money, comparison, costing, quote-import, business, projects)
 src/lib/queries/      chargeurs partagés sous RLS (options, recherche, comparatif)
+src/lib/ai/            garde-fous purs (guard), accès fournisseur journalisé (client), assistant/synthèse/extraction (features)
+src/lib/reporting/     rapport projet déterministe et sourcé (report) + chargement sous RLS (load)
 src/lib/storage.ts    stockage privé des originaux (adaptateur local, clé tenant/sha256)
 src/lib/spreadsheet.ts lecture XLSX/CSV, génération XLSX
 tests/db/             tests d'intégration PostgreSQL (RLS, audit)
+tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, aucun appel réel)
 ```
 
 ## Contrats
@@ -50,6 +53,11 @@ tests/db/             tests d'intégration PostgreSQL (RLS, audit)
 26. **Connecteurs** : configuration non secrète dans `connections` (une par utilisateur), secret chiffré AES-256-GCM (`CONNECTOR_SECRET_KEY`) dans `connection_secrets`, lisible uniquement par le serveur (accès système) ; statut = résultat du dernier test/passage réel ; chaque opération journalisée dans `sync_jobs` ; seules les erreurs réseau sont réessayées. Passage planifié exécuté sous l'identité du propriétaire (RLS).
 27. **K'Inbox** : idempotence par `(propriétaire, SHA-256)` et `(connexion, Message-ID)` ; suggestions déterministes (`src/lib/domain/inbox.ts`), jamais appliquées sans validation ; élément privé jusqu'au rattachement puis visible dans le périmètre du projet (RLS) avec ses pièces ; contenu externe traité comme donnée non fiable (texte brut, jamais interprété).
 28. **Emails sortants** : brouillon → confirmation → verrou `envoi` (UPDATE conditionnel) → `envoye`/`echec` ; contenu figé dès l'envoi (trigger) ; pas de réessai automatique.
+29. **IA — portes d'accès** : aucun appel sans `ANTHROPIC_API_KEY` + `ai_settings.data_consent` (admin, horodaté, trigger) + `enabled` + plafond mensuel (`app.ai_month_tokens`). Retrait de l'autorisation ⇒ IA désactivée (trigger). Tout passe par `startAi()` ; chaque appel (ok/erreur/refus/bloqué) est inscrit dans `ai_runs` (ajout seul : modèle, jetons, cache, coût estimé, outils, sources).
+30. **IA — données** : outils métier typés en lecture seule exécutés sous `withUser` (RLS + capacité, ex. finances) ; chiffres issus des fonctions déterministes (`buildReport`, `projectFinance`) ; textes envoyés passés par `redact()` (emails, téléphones, IBAN) ; contenu externe encadré par `untrusted()` + règle système ; citations `[Sn]` contrôlées par `checkCitations()` (inconnues neutralisées).
+31. **IA — mutations** : l'assistant ne crée rien ; `proposer_action` renvoie une proposition (diff affiché) que l'utilisateur confirme (`applyProposalAction`, RLS + audit). L'extraction documentaire est stockée comme proposition (`inbox_items.ai_extraction`) avec contrôles déterministes (codes projet existants, montants numériques), jamais appliquée.
+32. **IA — modèles** : simple (`claude-haiku-5-5`, effort low) pour les synthèses ; avancé (`claude-opus-5-5`, effort medium, repli serveur en cas de refus) pour l'assistant et l'extraction (sortie structurée Zod). Cache de prompt (règles système stables, date dans le message), `max_tokens` bornés, 6 tours d'outils max, question ≤ 2000 caractères, document ≤ 15 Mo.
+33. **Rapports projet** : instantané JSON calculé sans IA (`project_reports.content`), chaque élément = source (type, id, date) ; données manquantes listées ; synthèse IA facultative séparée et étiquetée ; validation ⇒ figé (trigger). `/go/[kind]/[id]` ouvre la source sous RLS.
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).

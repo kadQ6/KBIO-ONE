@@ -15,5 +15,9 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] }, testIgnore: /mobile\.spec\.ts/ },
     { name: "mobile", use: { ...devices["Pixel 7"] }, testMatch: /mobile\.spec\.ts/ },
   ],
-  webServer: process.env.E2E_BASE_URL ? undefined : { command: "npx next start -p 3100", url: "http://localhost:3100/login", reuseExistingServer: true, timeout: 60_000 },
+  // IA : clé factice + faux serveur local (tests/fake-anthropic.ts) — aucun appel réel au fournisseur.
+  webServer: process.env.E2E_BASE_URL ? undefined : {
+    command: "npx next start -p 3100", url: "http://localhost:3100/login", reuseExistingServer: true, timeout: 60_000,
+    env: { ...(process.env as Record<string, string>), ANTHROPIC_API_KEY: "e2e-cle-factice", ANTHROPIC_BASE_URL: `http://127.0.0.1:${process.env.E2E_FAKE_ANTHROPIC_PORT ?? 4599}` },
+  },
 });

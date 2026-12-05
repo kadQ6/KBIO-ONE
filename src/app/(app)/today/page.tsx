@@ -6,6 +6,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize } from "@/lib/domain/today";
+import { aiStatus } from "@/lib/ai/client";
 import { loadOptions } from "@/lib/queries/options";
 import { TodayActionControls } from "./today-client";
 
@@ -41,7 +42,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
          WHERE m.status NOT IN ('atteint','annule') AND p.status IN ('preparation','actif','suspendu') AND m.due_date <= current_date + 14
          ORDER BY m.due_date LIMIT 20`,
       tx`SELECT r.id, r.title, r.criticity, r.mitigation, p.id AS project_id, p.code FROM risks r JOIN projects p ON p.id = r.project_id
-         WHERE r.status <> 'clos' AND r.criticity >= 15 AND p.status NOT IN ('cloture_final','annule') ORDER BY r.criticity DESC LIMIT 10`,
+         WHERE r.status <> 'clos' AND r.criticity >= 15 AND p.status NOT IN ('cloture_final','annule') ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`,
       tx`SELECT r.id, r.title, r.created_at, p.id AS project_id, p.code FROM reservations r JOIN projects p ON p.id = r.project_id
          WHERE r.status <> 'levee' AND r.is_blocking ORDER BY r.created_at LIMIT 10`,
       tx`SELECT p.id, p.code, p.title, p.status,
@@ -68,7 +69,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
         (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
-    return { inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
+    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -90,8 +91,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title={t("today.greeting", { name: user.fullName.split(" ")[0] ?? "" })}
         description={t("common.freshness", { date: fmt.dateTime(now, { dateStyle: "full", timeStyle: "short" }) })}
-        actions={<CreateRecordButton kind="action" title={t("projects.newAction")} label={t("projects.newAction")} options={data.options}
-          context={{ owner_id: user.userId }} defaultOpen={sp.newAction === "1"} />} />
+        actions={<div className="flex flex-wrap gap-2">
+          {data.ai && <Link href="/assistant" className="inline-flex h-9 items-center rounded-md border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-2">{t("ai.assistant.briefing")}</Link>}
+          <CreateRecordButton kind="action" title={t("projects.newAction")} label={t("projects.newAction")} options={data.options}
+          context={{ owner_id: user.userId }} defaultOpen={sp.newAction === "1"} /></div>} />
       <div className="grid gap-4 xl:grid-cols-3">
         <div className="space-y-4 xl:col-span-2">
           <Section title={t("today.priorities")} count={priorities.length}>

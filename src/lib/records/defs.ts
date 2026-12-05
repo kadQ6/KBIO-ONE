@@ -203,7 +203,7 @@ export const RECORD_DEFS = {
     capability: "projects.view",
     schema: z.object({
       project_id: reqId, title: req(300), description: txt(5000), probability: intRange(1, 5), impact: intRange(1, 5),
-      owner_id: id, mitigation: txt(5000), due_date: date, status: z.enum(RISK_STATUSES),
+      owner_id: id, mitigation: txt(5000), due_date: date, status: z.enum(RISK_STATUSES), source_activity_id: id,
     }),
     fields: [
       projectId,
@@ -213,6 +213,7 @@ export const RECORD_DEFS = {
       { name: "owner_id", type: "select", source: "users" }, { name: "due_date", type: "date" },
       { name: "status", type: "select", options: RISK_STATUSES, enumKey: "riskStatus", required: true, defaultValue: "ouvert" },
       { name: "description", type: "textarea", full: true }, { name: "mitigation", type: "textarea", full: true },
+      { name: "source_activity_id", type: "text", hidden: true },
     ],
     revalidate: ["/projects/:project", "/today"],
   },
