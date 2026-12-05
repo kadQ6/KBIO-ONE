@@ -1,6 +1,6 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
-import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
+import { COST_CATEGORIES, DEFAULT_TARGETS, computeKpis, labourOf, natureOf, planOccurrences, planningRow, type GmaoTargets, type WoLite } from "@/lib/domain/gmao";
 import { D } from "@/lib/domain/money";
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -116,19 +116,62 @@ export async function loadBudget(tx: Tx, projectId: string, year: number, hourly
     tx`SELECT * FROM gmao_budget_lines WHERE project_id = ${projectId} AND year = ${year} ORDER BY category`,
     tx`SELECT c.*, e.code AS eq_code, w.code AS wo_code FROM maintenance_costs c LEFT JOIN equipment e ON e.id = c.equipment_id LEFT JOIN work_orders w ON w.id = c.work_order_id
        WHERE c.project_id = ${projectId} AND c.incurred_on >= ${yStart}::date AND c.incurred_on < ${yEnd}::date ORDER BY c.incurred_on DESC LIMIT 1000`,
-    tx`SELECT types, coalesce(duration_hours, 0)::text AS h FROM interventions WHERE project_id = ${projectId} AND status IN ('terminee','validee')
-       AND started_on >= ${yStart}::date AND started_on < ${yEnd}::date`,
+    tx`SELECT i.types, i.duration_hours::float AS duration_hours,
+         coalesce((SELECT json_agg(json_build_object('hours', w.hours::float, 'rate', t.hourly_rate::float)) FROM intervention_workers w
+           JOIN gmao_technicians t ON t.id = w.technician_id WHERE w.intervention_id = i.id), '[]'::json) AS workers
+       FROM interventions i WHERE i.project_id = ${projectId} AND i.status IN ('terminee','validee')
+       AND i.started_on >= ${yStart}::date AND i.started_on < ${yEnd}::date`,
   ]);
-  const totalHours = hours.reduce((a, r) => a.plus(D(r.h as string)), D(0));
-  const labour = hourlyRate ? totalHours.mul(D(hourlyRate)) : null;
+  const rate = hourlyRate === null ? null : Number(hourlyRate);
+  const per = hours.map((r) => ({ types: r.types as string[], ...labourOf({ duration_hours: r.duration_hours as number | null, workers: r.workers as { hours: number; rate: number | null }[] }, rate) }));
+  const totalHours = per.reduce((a, r) => a.plus(D(r.hours)), D(0));
+  const unpricedHours = per.reduce((a, r) => a + r.unpricedHours, 0);
+  const labourSum = per.reduce((a, r) => a.plus(D(r.cost.toFixed(2))), D(0));
+  const labour = labourSum.gt(0) ? labourSum : null;
   const byCat = Object.fromEntries(COST_CATEGORIES.map((c) => [c, { planned: D(0), actual: D(0), line: null as Record<string, unknown> | null }]));
   for (const l of lines) { const x = byCat[String(l.category)]!; x.planned = D(l.amount as string); x.line = l; }
   for (const c of costs) byCat[String(c.category)]!.actual = byCat[String(c.category)]!.actual.plus(D(c.amount as string));
   if (labour) byCat.main_oeuvre!.actual = byCat.main_oeuvre!.actual.plus(labour);
   const byNature = { preventif: D(0), correctif: D(0), autre: D(0) };
   for (const c of costs) byNature[c.nature as keyof typeof byNature] = byNature[c.nature as keyof typeof byNature].plus(D(c.amount as string));
-  if (hourlyRate) for (const r of hours) { const n = natureOf(r.types as string[]); byNature[n] = byNature[n].plus(D(r.h as string).mul(D(hourlyRate))); }
+  for (const r of per) { const n = natureOf(r.types); byNature[n] = byNature[n].plus(D(r.cost.toFixed(2))); }
   const planned = Object.values(byCat).reduce((a, x) => a.plus(x.planned), D(0));
   const actual = Object.values(byCat).reduce((a, x) => a.plus(x.actual), D(0));
-  return { byCat, byNature, planned, actual, costs, totalHours, labour };
+  return { byCat, byNature, planned, actual, costs, totalHours, labour, unpricedHours };
+}
+
+/** Référentiels d'une base : techniciens, protocoles (nombre de points), ECME et outillage (base + communs). */
+export async function loadReferentials(tx: Tx, projectId: string) {
+  const [technicians, protocols, tools] = await Promise.all([
+    tx`SELECT t.*, u.full_name AS user_name,
+         (SELECT coalesce(sum(w.hours), 0)::float FROM intervention_workers w WHERE w.technician_id = t.id) AS total_hours
+       FROM gmao_technicians t LEFT JOIN users u ON u.id = t.user_id WHERE t.project_id = ${projectId} ORDER BY t.active DESC, t.full_name`,
+    tx`SELECT p.*, (SELECT count(*)::int FROM gmao_protocol_items i WHERE i.protocol_id = p.id) AS n_items
+       FROM gmao_protocols p WHERE p.project_id = ${projectId} ORDER BY p.active DESC, p.intervention_type, p.name`,
+    tx`SELECT t.*, t.calibration_due_on::text AS due, t.last_calibrated_on::text AS last FROM tools t
+       WHERE t.project_id = ${projectId} OR t.project_id IS NULL ORDER BY t.status = 'reforme', t.kind, t.code LIMIT 1000`,
+  ]);
+  return { technicians, protocols, tools };
+}
+
+export async function loadProtocol(tx: Tx, id: string) {
+  const [protocol] = await tx`SELECT p.*, pr.code AS project_code, app.project_manage_ok(p.tenant_id, p.project_id) AS manage
+    FROM gmao_protocols p JOIN projects pr ON pr.id = p.project_id WHERE p.id = ${id}`;
+  if (!protocol) return null;
+  const items = await tx`SELECT * FROM gmao_protocol_items WHERE protocol_id = ${id} ORDER BY position, created_at`;
+  return { protocol, items };
+}
+
+/** Instrument : étalonnages et interventions où il a été utilisé (traçabilité en cas d'étalonnage non conforme). */
+export async function loadTool(tx: Tx, id: string) {
+  const [tool] = await tx`SELECT t.*, t.calibration_due_on::text AS due, pr.code AS project_code,
+      (t.project_id IS NULL OR app.project_write_ok(t.tenant_id, t.project_id)) AS write
+    FROM tools t LEFT JOIN projects pr ON pr.id = t.project_id WHERE t.id = ${id}`;
+  if (!tool) return null;
+  const [calibrations, uses] = await Promise.all([
+    tx`SELECT c.*, u.full_name AS author FROM tool_calibrations c LEFT JOIN users u ON u.id = c.created_by WHERE c.tool_id = ${id} ORDER BY c.calibrated_on DESC, c.created_at DESC`,
+    tx`SELECT it.calibration_due_on, i.id, i.code, i.title, i.started_on, i.status, p.code AS project_code FROM intervention_tools it
+       JOIN interventions i ON i.id = it.intervention_id JOIN projects p ON p.id = i.project_id WHERE it.tool_id = ${id} ORDER BY i.started_on DESC LIMIT 500`,
+  ]);
+  return { tool, calibrations, uses };
 }

@@ -22,6 +22,23 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
                 WHERE e.project_id = ${ctx.projectId} AND e.archived_at IS NULL ORDER BY e.code LIMIT 2000`)
             : await map(tx`SELECT id AS value, code || ' — ' || designation AS label FROM equipment WHERE archived_at IS NULL ORDER BY code LIMIT 2000`);
         break;
+      case "technicians":
+        out.technicians = ctx.projectId
+          ? await map(tx`SELECT id AS value, full_name || coalesce(' — ' || company, '') AS label FROM gmao_technicians
+              WHERE project_id = ${ctx.projectId} AND active ORDER BY full_name`)
+          : [];
+        break;
+      case "protocols":
+        out.protocols = ctx.projectId
+          ? await map(tx`SELECT id AS value, name || coalesce(' (rév. ' || revision || ')', '') AS label FROM gmao_protocols
+              WHERE project_id = ${ctx.projectId} AND active ORDER BY name`)
+          : [];
+        break;
+      case "tools":
+        // Instruments disponibles de la base ou communs ; l'échéance d'étalonnage est affichée, la validité contrôlée en base
+        out.tools = await map(tx`SELECT id AS value, code || ' — ' || designation || coalesce(' (étal. → ' || to_char(calibration_due_on, 'DD/MM/YYYY') || ')', '') AS label
+          FROM tools WHERE status = 'disponible' AND (project_id IS NULL OR project_id = ${ctx.projectId ?? null}::uuid) ORDER BY code LIMIT 1000`);
+        break;
       case "parts":
         out.parts = await map(tx`SELECT id AS value, reference || ' — ' || designation AS label FROM parts WHERE archived_at IS NULL ORDER BY reference LIMIT 2000`);
         break;

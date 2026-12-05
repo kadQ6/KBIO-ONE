@@ -117,6 +117,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Tests : unit GMAO 9 ; db GMAO 5 ; E2E GMAO 1 (+ axe sur 5 onglets). `npm test` 200/200, E2E 23/23, lint, typecheck, build OK.
 - Restes : stock par base (stock global conservé), coût des pièces non valorisé automatiquement (saisie des coûts), demandes d'intervention par le client (accès externe) non prévues.
 
+## GMAO lot 1 — référentiels d'intervention — livré (2026-12-05)
+- Migration `0012_gmao_referentials` (+ down testé) : `gmao_technicians` (base, taux horaire, compétences, habilitations + échéance, actif) et `intervention_workers` (heures par technicien, même base, actif) ; `gmao_protocols` / `gmao_protocol_items` (type d'intervention, révision, constat ou mesure ; seuil ⇒ source du critère) ; `intervention_checklists` / `checklist_results` (copie figée du protocole, conformité des mesures calculée en base, « non conforme » commenté, **intervention non terminable si point obligatoire non renseigné**) ; `tools` (ECME / outillage, base ou commun), `tool_calibrations` (dernier étalonnage ⇒ validité ; non conforme ⇒ hors service), `intervention_tools` (**ECME refusé s'il n'est pas étalonné et valide à la date de l'intervention**, échéance figée). Tout est verrouillé après validation de l'intervention.
+- Écrans : onglet **Référentiels** de la base (techniciens avec heures cumulées, protocoles, ECME et outillage avec validité) ; pages Protocole (points de contrôle) et Instrument (étalonnages, interventions où il a servi, alerte si dernier étalonnage non conforme) ; fiche intervention : Intervenants et heures, Checklists (saisie point par point, avancement, non-conformités), ECME et outillage utilisés.
+- Budget : main-d'œuvre = heures des intervenants × taux du technicien (à défaut taux de la base) ; sans intervenant : durée × taux de la base ; heures sans taux signalées.
+- Tests : unit +2 ; db référentiels 3 ; E2E référentiels 1 (+ axe onglet Référentiels). `npm test` 205/205, E2E 24/24, lint, typecheck, build OK.
+- Suite prévue : lot 2 (stock par base, accessoires, atelier), lot 3 (documents techniques par modèle, indicateurs complémentaires).
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 

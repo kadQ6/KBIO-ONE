@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_TARGETS, addMonths, computeKpis, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
+import { DEFAULT_TARGETS, addMonths, checklistProgress, computeKpis, labourOf, toolUsable, toolValidity, downtimeHours, isLate, natureOf, periodOf, planOccurrences, planningRow, type WoLite } from "./gmao";
 
 const wo = (o: Partial<WoLite>): WoLite => ({ priority: "normale", status: "demande", equipment_down: false, equipment_id: "e", reported_at: new Date("2027-01-10T08:00:00Z"),
   acknowledged_at: null, resolved_at: null, ...o });
@@ -70,5 +70,27 @@ describe("indicateurs", () => {
     expect(natureOf(["preventive"])).toBe("preventif");
     expect(natureOf(["corrective", "controle"])).toBe("correctif");
     expect(natureOf(["formation"])).toBe("autre");
+  });
+});
+
+describe("référentiels", () => {
+  it("validité ECME / outil", () => {
+    const e = (due: string | null, status = "disponible") => toolValidity({ kind: "ecme", status, calibration_due_on: due }, "2026-12-05");
+    expect(e(null)).toBe("non_etalonne");
+    expect(e("2026-12-04")).toBe("expire");
+    expect(e("2026-12-05")).toBe("bientot");
+    expect(e("2027-01-04")).toBe("bientot");
+    expect(e("2027-01-05")).toBe("valide");
+    expect(e("2027-06-01", "hors_service")).toBe("indisponible");
+    expect(toolValidity({ kind: "outil", status: "disponible", calibration_due_on: null }, "2026-12-05")).toBe("sans_objet");
+    expect([e("2026-12-04"), e("2027-06-01"), e(null)].map(toolUsable)).toEqual([false, true, false]);
+  });
+
+  it("main-d'œuvre : intervenants au taux du technicien, à défaut de la base ; heures non valorisées", () => {
+    expect(labourOf({ duration_hours: 9, workers: [{ hours: 2, rate: 50 }, { hours: 1, rate: null }] }, 40)).toEqual({ hours: 3, cost: 140, unpricedHours: 0 });
+    expect(labourOf({ duration_hours: 3, workers: [] }, 40)).toEqual({ hours: 3, cost: 120, unpricedHours: 0 });
+    expect(labourOf({ duration_hours: 3, workers: [] }, null)).toEqual({ hours: 3, cost: 0, unpricedHours: 3 });
+    expect(checklistProgress([{ required: true, outcome: "ok" }, { required: true, outcome: null }, { required: false, outcome: "nok" }]))
+      .toEqual({ total: 3, done: 2, missing: 1, nok: 1 });
   });
 });

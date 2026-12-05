@@ -3,9 +3,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Select, Textarea } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/field";
 import type { Option } from "@/components/records/record-form";
-import { deleteGmaoRowAction, interventionFromWorkOrderAction, setProjectSiteAction, setWorkOrderStatusAction } from "@/lib/actions/gmao";
+import {
+  deleteGmaoRowAction, interventionFromWorkOrderAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
+  type GmaoDeletable,
+} from "@/lib/actions/gmao";
 import type { ActionState } from "@/lib/actions/result";
 import { WO_TRANSITIONS, type WoStatus } from "@/lib/domain/gmao";
 
@@ -62,7 +65,7 @@ export function WorkOrderActions({ id, status, hasIntervention }: { id: string; 
   );
 }
 
-export function GmaoDelete({ kind, id }: { kind: "budget" | "cost"; id: string }) {
+export function GmaoDelete({ kind, id }: { kind: GmaoDeletable; id: string }) {
   const t = useTranslations("common");
   const { pending, state, run } = useRun();
   return (
@@ -99,5 +102,53 @@ export function ProjectSiteUnlink({ projectId, siteId }: { projectId: string; si
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => setProjectSiteAction(projectId, siteId, false))}>{t("remove")}</Button>
       <Err state={state} />
     </span>
+  );
+}
+
+/** Démarre une checklist à partir d'un protocole de la base (équipement de l'intervention optionnel). */
+export function StartChecklist({ interventionId, protocols, equipment }: { interventionId: string; protocols: Option[]; equipment: Option[] }) {
+  const t = useTranslations("gmao.ref");
+  const { pending, state, run } = useRun();
+  const [protocol, setProtocol] = useState("");
+  const [eq, setEq] = useState("");
+  if (protocols.length === 0) return <span className="text-xs text-muted">{t("noProtocol")}</span>;
+  return (
+    <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (protocol) run(() => startChecklistAction(interventionId, protocol, eq || null), () => { setProtocol(""); setEq(""); }); }}>
+      <Select className="h-8 w-60" value={protocol} onChange={(e) => setProtocol(e.target.value)} aria-label={t("protocol")}>
+        <option value="">{t("chooseProtocol")}</option>
+        {protocols.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </Select>
+      {equipment.length > 0 && (
+        <Select className="h-8 w-52" value={eq} onChange={(e) => setEq(e.target.value)} aria-label={t("equipment")}>
+          <option value="">{t("allEquipment")}</option>
+          {equipment.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+      )}
+      <Button type="submit" size="sm" variant="outline" disabled={pending || !protocol}>{t("startChecklist")}</Button>
+      <Err state={state} />
+    </form>
+  );
+}
+
+type CheckItem = { id: string; kind: string; outcome: string | null; value: string | null; comment: string | null; hasCriterion: boolean };
+/** Saisie d'un point de checklist : constat (OK / NOK / N.A.) ou valeur mesurée (conformité calculée si critère), commentaire. */
+export function ChecklistItemForm({ item }: { item: CheckItem }) {
+  const t = useTranslations("gmao.ref");
+  const { pending, state, run } = useRun();
+  const [outcome, setOutcome] = useState(item.outcome ?? "");
+  const [value, setValue] = useState(item.value ?? "");
+  const [comment, setComment] = useState(item.comment ?? "");
+  const auto = item.kind === "mesure" && item.hasCriterion;
+  return (
+    <form className="flex flex-wrap items-center gap-1" onSubmit={(e) => { e.preventDefault(); run(() => setChecklistResultAction(item.id, { outcome: outcome || null, value: value || null, comment: comment || null })); }}>
+      {item.kind === "mesure" && <Input className="h-8 w-24" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} aria-label={t("value")} placeholder={t("value")} />}
+      <Select className="h-8 w-28" value={auto ? (outcome === "na" ? "na" : "") : outcome} onChange={(e) => setOutcome(e.target.value)} aria-label={t("outcome")}>
+        <option value="">{auto ? t("auto") : "—"}</option>
+        {(auto ? ["na"] : ["ok", "nok", "na"]).map((o) => <option key={o} value={o}>{t(`outcomes.${o}`)}</option>)}
+      </Select>
+      <Input className="h-8 w-44" value={comment} onChange={(e) => setComment(e.target.value)} aria-label={t("comment")} placeholder={t("comment")} />
+      <Button type="submit" size="sm" variant="ghost" disabled={pending}>{t("save")}</Button>
+      <Err state={state} />
+    </form>
   );
 }

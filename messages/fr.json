@@ -371,7 +371,25 @@
     "availability_target": "Objectif de disponibilité (%)",
     "year": "Année",
     "nature": "Nature",
-    "work_order_id": "Demande / OT"
+    "work_order_id": "Demande / OT",
+    "company": "Société",
+    "skills": "Compétences",
+    "habilitations": "Habilitations",
+    "habilitation_expires": "Habilitations valides jusqu'au",
+    "technician_id": "Technicien",
+    "hours": "Heures",
+    "intervention_type": "Type d'intervention",
+    "revision": "Révision",
+    "position": "Ordre",
+    "required": "Obligatoire",
+    "calibration_months": "Périodicité d'étalonnage (mois)",
+    "last_calibrated_on": "Dernier étalonnage",
+    "calibration_due_on": "Échéance d'étalonnage",
+    "calibrated_on": "Étalonné le",
+    "due_on": "Valide jusqu'au",
+    "provider": "Prestataire",
+    "certificate_ref": "N° de certificat",
+    "tool_id": "Instrument"
   },
   "enums": {
     "orgKind": {
@@ -709,6 +727,37 @@
       "preventif": "Préventif",
       "correctif": "Correctif",
       "autre": "Autre"
+    },
+    "toolKind": {
+      "ecme": "ECME (instrument de mesure)",
+      "outil": "Outillage"
+    },
+    "toolStatus": {
+      "disponible": "Disponible",
+      "en_etalonnage": "En étalonnage",
+      "hors_service": "Hors service",
+      "reforme": "Réformé"
+    },
+    "toolValidity": {
+      "valide": "Étalonnage valide",
+      "bientot": "Échéance < 30 j",
+      "expire": "Étalonnage expiré",
+      "non_etalonne": "Non étalonné",
+      "indisponible": "Indisponible",
+      "sans_objet": "Sans étalonnage"
+    },
+    "calibrationResult": {
+      "conforme": "Conforme",
+      "non_conforme": "Non conforme"
+    },
+    "checkOutcome": {
+      "ok": "Conforme",
+      "nok": "Non conforme",
+      "na": "Non applicable"
+    },
+    "protocolItemKind": {
+      "check": "Constat",
+      "mesure": "Mesure"
     }
   },
   "resources": {
@@ -1719,7 +1768,8 @@
       "planning": "Planning",
       "demandes": "Demandes & OT",
       "interventions": "Interventions",
-      "budget": "Budget"
+      "budget": "Budget",
+      "referentiels": "Référentiels"
     },
     "settings": {
       "title": "Paramètres GMAO"
@@ -1804,21 +1854,87 @@
       "costs": "Coûts de maintenance",
       "newCost": "Nouveau coût",
       "noCosts": "Aucun coût saisi pour cette année.",
-      "labour": "Main-d'œuvre : {h} h d'intervention × {rate}",
+      "labour": "Main-d'œuvre : {h} h valorisées {cost} (taux des techniciens, à défaut taux de la base : {rate})",
       "noRate": "Taux horaire non renseigné (Paramètres GMAO) : la main-d'œuvre n'est pas valorisée.",
-      "currency": "Montants en {currency} (devise du projet)."
+      "currency": "Montants en {currency} (devise du projet).",
+      "unpriced": "{h} h sans taux horaire (technicien ou Paramètres GMAO) : non valorisées."
     },
     "err": {
       "transition": "Changement de statut non autorisé.",
       "otherBase": "Équipement d'une autre base GMAO : transférez-le d'abord.",
       "transferOpen": "Transfert impossible : une demande d'intervention est ouverte sur l'équipement.",
-      "dates": "La résolution ne peut pas précéder le signalement."
+      "dates": "La résolution ne peut pas précéder le signalement.",
+      "technicianInactive": "Technicien inactif.",
+      "checklistIncomplete": "Checklist incomplète : renseignez les points obligatoires avant de terminer.",
+      "nokComment": "Un point non conforme doit être commenté.",
+      "valueRequired": "Valeur mesurée requise.",
+      "ecmeExpired": "ECME hors validité d'étalonnage à la date de l'intervention.",
+      "toolUnavailable": "Instrument indisponible (hors service, réformé ou en étalonnage).",
+      "inUse": "Élément déjà utilisé sur des interventions : désactivez-le plutôt."
     },
     "equipment": {
       "base": "Base GMAO",
       "noBase": "Sans base",
       "transfers": "Transferts de base",
       "from": "de {from} vers {to}"
+    },
+    "ref": {
+      "technicians": "Techniciens",
+      "newTechnician": "Nouveau technicien",
+      "techniciansHint": "Intervenants de la base : taux horaire (valorise les heures saisies sur les interventions), compétences, habilitations.",
+      "noTechnician": "Aucun technicien.",
+      "inactive": "Inactif",
+      "until": "jusqu'au {date}",
+      "hours": "Heures saisies",
+      "protocols": "Protocoles et checklists",
+      "newProtocol": "Nouveau protocole",
+      "protocolsHint": "Préventif, curatif, contrôle qualité, installation, mise en service : points de contrôle repris en checklist sur l'intervention.",
+      "noProtocol": "Aucun protocole.",
+      "items": "Points de contrôle",
+      "newItem": "Nouveau point",
+      "itemsHint": "Une mesure avec seuil exige la source du critère (notice fabricant, norme) : la conformité est alors calculée.",
+      "noItem": "Aucun point de contrôle.",
+      "optional": "facultatif",
+      "tools": "ECME et outillage",
+      "newTool": "Nouvel instrument",
+      "toolsHint": "Un ECME n'est utilisable sur une intervention que s'il est disponible et étalonné à la date de l'intervention.",
+      "noTool": "Aucun instrument.",
+      "shared": "commun",
+      "validity": "Validité",
+      "nokImpact": "Dernier étalonnage non conforme : vérifiez les {n} intervention(s) où l'instrument a servi.",
+      "months": "{n} mois",
+      "calibrations": "Étalonnages / vérifications",
+      "newCalibration": "Enregistrer un étalonnage",
+      "noCalibration": "Aucun étalonnage enregistré.",
+      "uses": "Interventions où l'instrument a servi",
+      "validAtUse": "Validité à l'usage",
+      "workers": "Intervenants et heures",
+      "addWorker": "Ajouter un intervenant",
+      "noWorker": "Aucun intervenant saisi (la durée de l'intervention est valorisée au taux de la base).",
+      "workersTotal": "Total : {h} h",
+      "checklists": "Checklists",
+      "noChecklist": "Aucune checklist.",
+      "progress": "{done}/{total} renseignés",
+      "nok": "{n} non conforme(s)",
+      "toolsUsed": "ECME et outillage utilisés",
+      "addTool": "Ajouter un instrument",
+      "noToolUsed": "Aucun instrument tracé.",
+      "validUntil": "étalonné jusqu'au {date}",
+      "protocol": "Protocole",
+      "chooseProtocol": "Choisir un protocole…",
+      "equipment": "Équipement",
+      "allEquipment": "Tous équipements",
+      "startChecklist": "Démarrer la checklist",
+      "value": "Valeur",
+      "outcome": "Constat",
+      "auto": "Calculé",
+      "comment": "Commentaire",
+      "save": "Enregistrer",
+      "outcomes": {
+        "ok": "Conforme",
+        "nok": "Non conforme",
+        "na": "N/A"
+      }
     }
   }
 }

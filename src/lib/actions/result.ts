@@ -43,6 +43,13 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/hors de la base GMAO|autre base GMAO/, "gmao.err.otherBase"],
   [/Transfert impossible/, "gmao.err.transferOpen"],
   [/Résolution antérieure/, "gmao.err.dates"],
+  [/Technicien inactif/, "gmao.err.technicianInactive"],
+  [/Checklist incomplète/, "gmao.err.checklistIncomplete"],
+  [/Commentaire requis pour un point non conforme/, "gmao.err.nokComment"],
+  [/Valeur mesurée requise/, "gmao.err.valueRequired"],
+  [/hors validité d'étalonnage/, "gmao.err.ecmeExpired"],
+  [/Instrument indisponible/, "gmao.err.toolUnavailable"],
+  [/on table "(intervention_workers|intervention_tools)"/, "gmao.err.inUse"],
 ];
 
 /** Traduit les erreurs techniques en clés i18n sans divulguer de détails internes. */

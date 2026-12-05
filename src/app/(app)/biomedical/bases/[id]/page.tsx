@@ -13,14 +13,14 @@ import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { CRITICALITIES, EQUIPMENT_STATUSES } from "@/lib/domain/biomedical";
-import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, type WoLite, type WoStatus } from "@/lib/domain/gmao";
-import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadWorkOrders } from "@/lib/queries/gmao";
+import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, toolValidity, type WoLite, type WoStatus } from "@/lib/domain/gmao";
+import { loadBaseHeader, loadBaseSites, loadBudget, loadKpis, loadParc, loadPlanning, loadReferentials, loadWorkOrders } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "GMAO" };
-const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "budget"] as const;
+const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "referentiels", "budget"] as const;
 type Tab = (typeof TABS)[number];
 type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string };
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
@@ -66,6 +66,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
     if (tab === "demandes") r.orders = await loadWorkOrders(tx, id, { status: sp.status === "all" ? "all" : pick(sp.status, WO_STATUSES), priority: pick(sp.priority, WO_PRIORITIES), q: sp.q ? toPrefixQuery(sp.q) : null });
     if (tab === "interventions") r.itv = await tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.duration_hours, w.code AS wo_code
         FROM interventions i LEFT JOIN work_orders w ON w.intervention_id = i.id WHERE i.project_id = ${id} AND i.status <> 'annulee' ORDER BY i.started_on DESC LIMIT 300`;
+    if (tab === "referentiels") r.ref = await loadReferentials(tx, id);
     return { ...head, options, x: r };
   });
   if (!data) notFound();
@@ -295,13 +296,82 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
         );
       })()}
 
+      {tab === "referentiels" && (() => {
+        const ref = data.x.ref as Awaited<ReturnType<typeof loadReferentials>>;
+        const today = now.toISOString().slice(0, 10);
+        return (
+          <div className="space-y-8">
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("gmao.ref.technicians")}</h2>
+                {canManage && <CreateRecordButton kind="gmaoTechnician" title={t("gmao.ref.newTechnician")} label={t("gmao.ref.newTechnician")} size="sm" variant="outline" context={ctx} options={data.options} />}
+              </div>
+              <p className="mb-2 text-xs text-muted">{t("gmao.ref.techniciansHint")}</p>
+              {ref.technicians.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noTechnician")}</p> : (
+                <DataTable rows={ref.technicians} rowKey={(r) => String(r.id)} columns={[
+                  { key: "n", header: t("fields.full_name"), render: (r) => <>{canManage
+                    ? <EditRecordTrigger kind="gmaoTechnician" title={String(r.full_name)} initial={r} context={ctx} options={data.options}>{String(r.full_name)}</EditRecordTrigger>
+                    : String(r.full_name)}{!r.active && <> <Badge tone="neutral">{t("gmao.ref.inactive")}</Badge></>}
+                    <span className="block text-xs text-muted">{[r.company, r.user_name].filter(Boolean).join(" · ")}</span></> },
+                  { key: "s", header: t("fields.skills"), hideOnMobile: true, render: (r) => (r.skills as string[]).join(", ") || "—" },
+                  { key: "h", header: t("fields.habilitations"), hideOnMobile: true, render: (r) => <>{String(r.habilitations ?? "—")}
+                    {r.habilitation_expires ? <span className={cn("block text-xs", String(r.habilitation_expires).slice(0, 10) < today ? "text-danger" : "text-muted")}>
+                      {t("gmao.ref.until", { date: d(r.habilitation_expires) })}</span> : null}</> },
+                  { key: "r", header: t("fields.hourly_rate"), className: "text-right whitespace-nowrap", render: (r) => (r.hourly_rate !== null ? money(r.hourly_rate) : "—") },
+                  { key: "t", header: t("gmao.ref.hours"), className: "text-right whitespace-nowrap", render: (r) => hrs(Number(r.total_hours)) },
+                  ...(canManage ? [{ key: "x", header: "", className: "text-right", render: (r: Record<string, unknown>) => <GmaoDelete kind="technician" id={String(r.id)} /> }] : []),
+                ]} />
+              )}
+            </section>
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("gmao.ref.protocols")}</h2>
+                {canManage && <CreateRecordButton kind="gmaoProtocol" title={t("gmao.ref.newProtocol")} label={t("gmao.ref.newProtocol")} size="sm" variant="outline" context={ctx} />}
+              </div>
+              <p className="mb-2 text-xs text-muted">{t("gmao.ref.protocolsHint")}</p>
+              {ref.protocols.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noProtocol")}</p> : (
+                <DataTable rows={ref.protocols} rowKey={(r) => String(r.id)} columns={[
+                  { key: "n", header: t("fields.name"), render: (r) => <><Link href={`/biomedical/protocols/${r.id}`} className="font-medium text-accent hover:underline">{String(r.name)}</Link>
+                    {!r.active && <> <Badge tone="neutral">{t("gmao.ref.inactive")}</Badge></>}
+                    <span className="block text-xs text-muted">{[r.family, r.reference].filter(Boolean).join(" · ")}</span></> },
+                  { key: "y", header: t("fields.intervention_type"), render: (r) => t(`enums.interventionType.${r.intervention_type}`) },
+                  { key: "v", header: t("fields.revision"), hideOnMobile: true, render: (r) => String(r.revision ?? "—") },
+                  { key: "i", header: t("gmao.ref.items"), className: "text-right", render: (r) => String(r.n_items) },
+                ]} />
+              )}
+            </section>
+            <section>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">{t("gmao.ref.tools")}</h2>
+                {canEdit && <CreateRecordButton kind="tool" title={t("gmao.ref.newTool")} label={t("gmao.ref.newTool")} size="sm" variant="outline" context={ctx} options={data.options} />}
+              </div>
+              <p className="mb-2 text-xs text-muted">{t("gmao.ref.toolsHint")}</p>
+              {ref.tools.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noTool")}</p> : (
+                <DataTable rows={ref.tools} rowKey={(r) => String(r.id)} columns={[
+                  { key: "c", header: t("fields.code"), className: "font-mono text-xs", render: (r) => <Link href={`/biomedical/tools/${r.id}`} className="text-accent hover:underline">{String(r.code)}</Link> },
+                  { key: "d", header: t("fields.designation"), render: (r) => <>{String(r.designation)}<span className="block text-xs text-muted">
+                    {[t(`enums.toolKind.${r.kind}`), r.manufacturer, r.model, r.serial_number, r.project_id ? null : t("gmao.ref.shared")].filter(Boolean).join(" · ")}</span></> },
+                  { key: "s", header: t("fields.status"), render: (r) => <StatusBadge kind="toolStatus" value={String(r.status)} /> },
+                  { key: "v", header: t("gmao.ref.validity"), render: (r) => {
+                    const v = toolValidity({ kind: String(r.kind), status: String(r.status), calibration_due_on: (r.due as string | null) ?? null }, today);
+                    return <span className="inline-flex flex-wrap items-center gap-1"><StatusBadge kind="toolValidity" value={v} />
+                      {r.due ? <span className="text-xs text-muted">{d(r.due)}</span> : null}</span>;
+                  } },
+                ]} />
+              )}
+            </section>
+          </div>
+        );
+      })()}
+
       {tab === "budget" && (() => {
         const b = data.x.budget as Awaited<ReturnType<typeof loadBudget>>;
         const rate = data.settings?.hourly_rate as string | undefined;
         return (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted">{rate ? t("gmao.budget.labour", { h: fmt.number(Number(b.totalHours)), rate: money(rate) }) : t("gmao.budget.noRate")}</p>
+              <p className="text-xs text-muted">{t("gmao.budget.labour", { h: fmt.number(Number(b.totalHours), { maximumFractionDigits: 1 }), cost: money(b.labour?.toString() ?? 0), rate: rate ? money(rate) : "—" })}
+                {b.unpricedHours > 0 && <span className="block text-danger">{t("gmao.budget.unpriced", { h: fmt.number(b.unpricedHours, { maximumFractionDigits: 1 }) })}</span>}</p>
               {yearNav}
             </div>
             <section>

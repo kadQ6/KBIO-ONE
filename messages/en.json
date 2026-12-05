@@ -371,7 +371,25 @@
     "availability_target": "Availability target (%)",
     "year": "Year",
     "nature": "Nature",
-    "work_order_id": "Work order"
+    "work_order_id": "Work order",
+    "company": "Company",
+    "skills": "Skills",
+    "habilitations": "Certifications",
+    "habilitation_expires": "Certifications valid until",
+    "technician_id": "Technician",
+    "hours": "Hours",
+    "intervention_type": "Intervention type",
+    "revision": "Revision",
+    "position": "Order",
+    "required": "Required",
+    "calibration_months": "Calibration interval (months)",
+    "last_calibrated_on": "Last calibration",
+    "calibration_due_on": "Calibration due",
+    "calibrated_on": "Calibrated on",
+    "due_on": "Valid until",
+    "provider": "Provider",
+    "certificate_ref": "Certificate no.",
+    "tool_id": "Instrument"
   },
   "enums": {
     "orgKind": {
@@ -709,6 +727,37 @@
       "preventif": "Preventive",
       "correctif": "Corrective",
       "autre": "Other"
+    },
+    "toolKind": {
+      "ecme": "Measuring instrument",
+      "outil": "Tool"
+    },
+    "toolStatus": {
+      "disponible": "Available",
+      "en_etalonnage": "Being calibrated",
+      "hors_service": "Out of service",
+      "reforme": "Retired"
+    },
+    "toolValidity": {
+      "valide": "Calibration valid",
+      "bientot": "Due < 30 days",
+      "expire": "Calibration expired",
+      "non_etalonne": "Not calibrated",
+      "indisponible": "Unavailable",
+      "sans_objet": "No calibration"
+    },
+    "calibrationResult": {
+      "conforme": "Compliant",
+      "non_conforme": "Non-compliant"
+    },
+    "checkOutcome": {
+      "ok": "Compliant",
+      "nok": "Non-compliant",
+      "na": "Not applicable"
+    },
+    "protocolItemKind": {
+      "check": "Check",
+      "mesure": "Measurement"
     }
   },
   "resources": {
@@ -1719,7 +1768,8 @@
       "planning": "Schedule",
       "demandes": "Requests & WO",
       "interventions": "Interventions",
-      "budget": "Budget"
+      "budget": "Budget",
+      "referentiels": "Reference data"
     },
     "settings": {
       "title": "CMMS settings"
@@ -1804,21 +1854,87 @@
       "costs": "Maintenance costs",
       "newCost": "New cost",
       "noCosts": "No cost recorded this year.",
-      "labour": "Labour: {h} intervention hours × {rate}",
+      "labour": "Labour: {h} h valued at {cost} (technician rates, else base rate: {rate})",
       "noRate": "No hourly rate (CMMS settings): labour is not valued.",
-      "currency": "Amounts in {currency} (project currency)."
+      "currency": "Amounts in {currency} (project currency).",
+      "unpriced": "{h} h without hourly rate (technician or CMMS settings): not valued."
     },
     "err": {
       "transition": "Status change not allowed.",
       "otherBase": "Equipment belongs to another CMMS base: transfer it first.",
       "transferOpen": "Transfer impossible: an open request exists on this equipment.",
-      "dates": "Resolution cannot precede the report."
+      "dates": "Resolution cannot precede the report.",
+      "technicianInactive": "Inactive technician.",
+      "checklistIncomplete": "Incomplete checklist: fill in the required items first.",
+      "nokComment": "A non-compliant item needs a comment.",
+      "valueRequired": "Measured value required.",
+      "ecmeExpired": "Instrument calibration not valid on the intervention date.",
+      "toolUnavailable": "Instrument unavailable (out of service, retired or being calibrated).",
+      "inUse": "Already used on interventions: deactivate it instead."
     },
     "equipment": {
       "base": "CMMS base",
       "noBase": "No base",
       "transfers": "Base transfers",
       "from": "from {from} to {to}"
+    },
+    "ref": {
+      "technicians": "Technicians",
+      "newTechnician": "New technician",
+      "techniciansHint": "Base technicians: hourly rate (values hours logged on interventions), skills, certifications.",
+      "noTechnician": "No technician.",
+      "inactive": "Inactive",
+      "until": "until {date}",
+      "hours": "Hours logged",
+      "protocols": "Procedures and checklists",
+      "newProtocol": "New procedure",
+      "protocolsHint": "Preventive, corrective, quality control, installation, commissioning: checkpoints instantiated as a checklist on interventions.",
+      "noProtocol": "No procedure.",
+      "items": "Checkpoints",
+      "newItem": "New checkpoint",
+      "itemsHint": "A measurement with a threshold requires its criterion source (manual, standard): compliance is then computed.",
+      "noItem": "No checkpoint.",
+      "optional": "optional",
+      "tools": "Instruments and tools",
+      "newTool": "New instrument",
+      "toolsHint": "An instrument can only be used if available and calibrated on the intervention date.",
+      "noTool": "No instrument.",
+      "shared": "shared",
+      "validity": "Validity",
+      "nokImpact": "Last calibration non-compliant: review the {n} intervention(s) where it was used.",
+      "months": "{n} months",
+      "calibrations": "Calibrations / checks",
+      "newCalibration": "Record a calibration",
+      "noCalibration": "No calibration recorded.",
+      "uses": "Interventions where used",
+      "validAtUse": "Valid at use",
+      "workers": "Technicians and hours",
+      "addWorker": "Add technician",
+      "noWorker": "No technician logged (intervention duration is valued at the base rate).",
+      "workersTotal": "Total: {h} h",
+      "checklists": "Checklists",
+      "noChecklist": "No checklist.",
+      "progress": "{done}/{total} done",
+      "nok": "{n} non-compliant",
+      "toolsUsed": "Instruments and tools used",
+      "addTool": "Add instrument",
+      "noToolUsed": "No instrument traced.",
+      "validUntil": "calibrated until {date}",
+      "protocol": "Procedure",
+      "chooseProtocol": "Choose a procedure…",
+      "equipment": "Equipment",
+      "allEquipment": "All equipment",
+      "startChecklist": "Start checklist",
+      "value": "Value",
+      "outcome": "Outcome",
+      "auto": "Computed",
+      "comment": "Comment",
+      "save": "Save",
+      "outcomes": {
+        "ok": "OK",
+        "nok": "Not OK",
+        "na": "N/A"
+      }
     }
   }
 }

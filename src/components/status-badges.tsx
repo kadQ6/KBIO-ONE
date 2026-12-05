@@ -31,6 +31,10 @@ const TONES: Record<string, Record<string, Tone>> = {
   syncStatus: { en_cours: "info", reussi: "ok", echec: "danger" },
   woStatus: { demande: "warn", planifie: "info", en_cours: "accent", resolu: "ok", cloture: "neutral", rejete: "neutral" },
   woPriority: { urgente: "danger", haute: "warn", normale: "info", basse: "neutral" },
+  toolStatus: { disponible: "ok", en_etalonnage: "info", hors_service: "danger", reforme: "neutral" },
+  toolValidity: { valide: "ok", bientot: "warn", expire: "danger", non_etalonne: "danger", indisponible: "neutral", sans_objet: "neutral" },
+  calibrationResult: { conforme: "ok", non_conforme: "danger" },
+  checkOutcome: { ok: "ok", nok: "danger", na: "neutral" },
 };
 
 export async function StatusBadge({ kind, value }: { kind: keyof typeof TONES; value: string }) {

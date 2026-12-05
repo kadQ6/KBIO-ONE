@@ -148,3 +148,54 @@ export function natureOf(types: string[]): (typeof COST_NATURES)[number] {
   if (types.includes("preventive") || types.includes("controle")) return "preventif";
   return "autre";
 }
+
+// ---------------------------------------------------------------------------
+// Référentiels : techniciens, protocoles / checklists, ECME et outillage
+// ---------------------------------------------------------------------------
+export const TOOL_KINDS = ["ecme", "outil"] as const;
+export const TOOL_STATUSES = ["disponible", "en_etalonnage", "hors_service", "reforme"] as const;
+export const CALIBRATION_RESULTS = ["conforme", "non_conforme"] as const;
+export const PROTOCOL_ITEM_KINDS = ["check", "mesure"] as const;
+export const CHECK_OUTCOMES = ["ok", "nok", "na"] as const;
+export type CheckOutcome = (typeof CHECK_OUTCOMES)[number];
+
+export type ToolValidity = "valide" | "bientot" | "expire" | "non_etalonne" | "indisponible" | "sans_objet";
+/**
+ * Validité d'un instrument à une date — miroir de app.intervention_tool_guard :
+ * indisponible (hors service, réformé, en étalonnage) ; outil : sans objet ; ECME : échéance absente, dépassée, < 30 jours ou valide.
+ */
+export function toolValidity(t: { kind: string; status: string; calibration_due_on: string | null }, day: string, warnDays = 30): ToolValidity {
+  if (t.status !== "disponible") return "indisponible";
+  if (t.kind !== "ecme") return "sans_objet";
+  if (!t.calibration_due_on) return "non_etalonne";
+  const due = t.calibration_due_on.slice(0, 10);
+  if (due < day) return "expire";
+  const warn = new Date(Date.parse(`${day}T00:00:00Z`) + warnDays * 86_400_000).toISOString().slice(0, 10);
+  return due <= warn ? "bientot" : "valide";
+}
+export const toolUsable = (v: ToolValidity) => v === "valide" || v === "bientot" || v === "sans_objet";
+
+/** Avancement d'une checklist : points renseignés, obligatoires manquants, non-conformités. */
+export function checklistProgress(items: { required: boolean; outcome: string | null }[]) {
+  return {
+    total: items.length,
+    done: items.filter((i) => i.outcome).length,
+    missing: items.filter((i) => i.required && !i.outcome).length,
+    nok: items.filter((i) => i.outcome === "nok").length,
+  };
+}
+
+/**
+ * Coût main-d'œuvre d'une intervention : heures des intervenants × taux du technicien (à défaut, taux de la base) ;
+ * sans intervenant saisi : durée de l'intervention × taux de la base. Heures sans taux : non valorisées.
+ */
+export function labourOf(
+  itv: { duration_hours: number | null; workers: { hours: number; rate: number | null }[] }, baseRate: number | null,
+): { hours: number; cost: number; unpricedHours: number } {
+  const lines = itv.workers.length ? itv.workers.map((w) => ({ h: w.hours, r: w.rate ?? baseRate })) : [{ h: itv.duration_hours ?? 0, r: baseRate }];
+  return lines.reduce((a, l) => ({
+    hours: a.hours + l.h,
+    cost: a.cost + (l.r === null ? 0 : l.h * l.r),
+    unpricedHours: a.unpricedHours + (l.r === null ? l.h : 0),
+  }), { hours: 0, cost: 0, unpricedHours: 0 });
+}

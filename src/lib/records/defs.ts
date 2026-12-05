@@ -7,7 +7,9 @@ import { z } from "zod";
 import type { Capability } from "@/lib/auth/permissions";
 import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_RESULTS, INTERVENTION_TYPES, STOCK_KINDS } from "@/lib/domain/biomedical";
 import { BUDGET_CATEGORIES, EXPENSE_CATEGORIES, PAYMENT_METHODS } from "@/lib/domain/finance";
-import { COST_CATEGORIES, COST_NATURES, WO_PRIORITIES } from "@/lib/domain/gmao";
+import {
+  CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
+} from "@/lib/domain/gmao";
 import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
@@ -35,7 +37,8 @@ const monthStart = z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).nullish().or(z.lit
 const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v || null);
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
-export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts";
+export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts"
+  | "technicians" | "protocols" | "tools";
 
 export interface FieldSpec {
   name: string;
@@ -751,6 +754,113 @@ export const RECORD_DEFS = {
       { name: "category", type: "select", options: COST_CATEGORIES, enumKey: "costCategory", required: true, defaultValue: "pieces" },
       { name: "nature", type: "select", options: COST_NATURES, enumKey: "costNature", required: true, defaultValue: "correctif" },
       { name: "equipment_id", type: "select", source: "equipment", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  gmaoTechnician: {
+    table: "gmao_technicians",
+    capability: "biomedical.validate",
+    schema: z.object({
+      project_id: reqId, full_name: req(200), company: txt(200), user_id: id, skills: tags, hourly_rate: optDec(),
+      habilitations: txt(2000), habilitation_expires: date, active: z.boolean(),
+    }),
+    fields: [
+      projectId, { name: "full_name", type: "text", required: true }, { name: "company", type: "text" },
+      { name: "user_id", type: "select", source: "users" }, { name: "hourly_rate", type: "text" },
+      { name: "skills", type: "tags", full: true },
+      { name: "habilitations", type: "textarea", full: true }, { name: "habilitation_expires", type: "date" },
+      { name: "active", type: "checkbox", defaultValue: "true" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  interventionWorker: {
+    table: "intervention_workers",
+    capability: "biomedical.edit",
+    schema: z.object({ intervention_id: reqId, technician_id: reqId, hours: dec(0.01).refine((v) => Number(v) <= 1000), notes: txt(1000) }),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true, required: true },
+      { name: "technician_id", type: "select", source: "technicians", required: true, full: true },
+      { name: "hours", type: "text", required: true }, { name: "notes", type: "text" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  gmaoProtocol: {
+    table: "gmao_protocols",
+    capability: "biomedical.validate",
+    schema: z.object({
+      project_id: reqId, name: req(300), intervention_type: z.enum(INTERVENTION_TYPES), family: txt(100), reference: txt(500), revision: txt(30), active: z.boolean(),
+    }),
+    fields: [
+      projectId, { name: "name", type: "text", required: true, full: true },
+      { name: "intervention_type", type: "select", options: INTERVENTION_TYPES, enumKey: "interventionType", required: true, defaultValue: "preventive" },
+      { name: "family", type: "text" }, { name: "reference", type: "text", full: true }, { name: "revision", type: "text" },
+      { name: "active", type: "checkbox", defaultValue: "true" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  gmaoProtocolItem: {
+    table: "gmao_protocol_items",
+    capability: "biomedical.validate",
+    schema: z.object({
+      protocol_id: reqId, position: intRange(0, 10000), label: req(300), kind: z.enum(PROTOCOL_ITEM_KINDS), unit: txt(30),
+      min_value: signedDec.nullish().or(z.literal("")).transform((v) => v || null), max_value: signedDec.nullish().or(z.literal("")).transform((v) => v || null),
+      criterion_source: txt(500), required: z.boolean(),
+    })
+      .refine((d) => d.kind === "mesure" || (d.min_value === null && d.max_value === null), { path: ["kind"], message: "kind" })
+      .refine((d) => (d.min_value === null && d.max_value === null) || !!d.criterion_source, { path: ["criterion_source"], message: "source" }),
+    fields: [
+      { name: "protocol_id", type: "text", hidden: true, required: true },
+      { name: "label", type: "text", required: true, full: true },
+      { name: "kind", type: "select", options: PROTOCOL_ITEM_KINDS, enumKey: "protocolItemKind", required: true, defaultValue: "check" },
+      { name: "position", type: "number", min: 0, required: true, defaultValue: "10" },
+      { name: "unit", type: "text" }, { name: "min_value", type: "text" }, { name: "max_value", type: "text" },
+      { name: "criterion_source", type: "text", full: true },
+      { name: "required", type: "checkbox", defaultValue: "true" },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  tool: {
+    table: "tools",
+    capability: "biomedical.edit",
+    schema: z.object({
+      project_id: id, code: z.string().trim().toUpperCase().regex(/^[A-Z0-9._/-]{1,40}$/), kind: z.enum(TOOL_KINDS), designation: req(300),
+      manufacturer: txt(200), model: txt(200), serial_number: txt(100), status: z.enum(TOOL_STATUSES),
+      calibration_months: optInt.refine((v) => v === null || (v >= 1 && v <= 120)), notes: txt(2000),
+    }),
+    fields: [
+      { name: "project_id", type: "select", source: "projects", full: true },
+      { name: "code", type: "text", required: true },
+      { name: "kind", type: "select", options: TOOL_KINDS, enumKey: "toolKind", required: true, defaultValue: "ecme" },
+      { name: "designation", type: "text", required: true, full: true },
+      { name: "manufacturer", type: "text" }, { name: "model", type: "text" }, { name: "serial_number", type: "text" },
+      { name: "status", type: "select", options: TOOL_STATUSES, enumKey: "toolStatus", required: true, defaultValue: "disponible" },
+      { name: "calibration_months", type: "number", min: 1, max: 120 },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  toolCalibration: {
+    table: "tool_calibrations",
+    capability: "biomedical.edit",
+    schema: z.object({
+      tool_id: reqId, calibrated_on: reqDate, due_on: reqDate, provider: txt(200), certificate_ref: req(200), result: z.enum(CALIBRATION_RESULTS), notes: txt(2000),
+    }).refine((d) => d.due_on > d.calibrated_on, { path: ["due_on"], message: "date" }),
+    fields: [
+      { name: "tool_id", type: "text", hidden: true, required: true },
+      { name: "calibrated_on", type: "date", required: true }, { name: "due_on", type: "date", required: true },
+      { name: "certificate_ref", type: "text", required: true }, { name: "provider", type: "text" },
+      { name: "result", type: "select", options: CALIBRATION_RESULTS, enumKey: "calibrationResult", required: true, defaultValue: "conforme" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/biomedical"],
+  },
+  interventionTool: {
+    table: "intervention_tools",
+    capability: "biomedical.edit",
+    schema: z.object({ intervention_id: reqId, tool_id: reqId }),
+    fields: [
+      { name: "intervention_id", type: "text", hidden: true, required: true },
+      { name: "tool_id", type: "select", source: "tools", required: true, full: true },
     ],
     revalidate: ["layout:/biomedical"],
   },

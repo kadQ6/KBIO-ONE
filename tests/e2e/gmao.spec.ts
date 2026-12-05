@@ -102,3 +102,107 @@ test.describe("GMAO par projet", () => {
     await expect(page.getByRole("button", { name: "Paramètres GMAO" })).toHaveCount(0);
   });
 });
+
+test.describe("GMAO — référentiels d'intervention", () => {
+  test("technicien, protocole + checklist, ECME étalonné → intervention tracée ; checklist incomplète bloquante", async ({ page }) => {
+    test.setTimeout(120_000);
+    const id = uniq();
+    const code = `ECME-${id}`;
+    page.on("dialog", (d) => void d.accept());
+    await login(page, "cdp@exemple.test");
+    await page.goto("/biomedical");
+    await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
+    await page.waitForURL(/\/biomedical\/bases\//);
+    const base = page.url().split("?")[0]!;
+    const submit = async () => { await page.locator("dialog[open] button[type=submit]").click(); await expect(page.locator("dialog[open]")).toHaveCount(0); };
+
+    // Référentiels : technicien, protocole (constat + mesure sourcée), ECME + étalonnage
+    await page.goto(`${base}?tab=referentiels`);
+    await page.getByRole("button", { name: "Nouveau technicien" }).click();
+    await page.fill("dialog[open] #f-gmaoTechnician-full_name", `[FICTIF] Tech ${id}`);
+    await page.fill("dialog[open] #f-gmaoTechnician-hourly_rate", "50");
+    await submit();
+    await expect(page.getByRole("row").filter({ hasText: `Tech ${id}` })).toBeVisible();
+
+    await page.getByRole("button", { name: "Nouveau protocole" }).click();
+    await page.fill("dialog[open] #f-gmaoProtocol-name", `[FICTIF] Préventif moniteur ${id}`);
+    await page.fill("dialog[open] #f-gmaoProtocol-revision", "A");
+    await submit();
+    await page.getByRole("link", { name: `[FICTIF] Préventif moniteur ${id}` }).click();
+    await page.getByRole("button", { name: "Nouveau point" }).click();
+    await page.fill("dialog[open] #f-gmaoProtocolItem-label", "[FICTIF] Inspection visuelle");
+    await submit();
+    await page.getByRole("button", { name: "Nouveau point" }).click();
+    await page.fill("dialog[open] #f-gmaoProtocolItem-label", "[FICTIF] Courant de fuite");
+    await page.selectOption("dialog[open] #f-gmaoProtocolItem-kind", "mesure");
+    await page.fill("dialog[open] #f-gmaoProtocolItem-unit", "µA");
+    await page.fill("dialog[open] #f-gmaoProtocolItem-max_value", "100");
+    await page.fill("dialog[open] #f-gmaoProtocolItem-criterion_source", "[FICTIF] Notice fabricant");
+    await submit();
+    await expect(page.getByText("≤ 100 µA")).toBeVisible();
+
+    await page.goto(`${base}?tab=referentiels`);
+    await page.getByRole("button", { name: "Nouvel instrument" }).click();
+    await page.fill("dialog[open] #f-tool-code", code);
+    await page.fill("dialog[open] #f-tool-designation", `[FICTIF] Analyseur de sécurité ${id}`);
+    await submit();
+    await expect(page.getByRole("row").filter({ hasText: code }).getByText("Non étalonné")).toBeVisible();
+    await page.getByRole("link", { name: code }).click();
+    await page.getByRole("button", { name: "Enregistrer un étalonnage" }).click();
+    await page.fill("dialog[open] #f-toolCalibration-calibrated_on", iso(-30));
+    await page.fill("dialog[open] #f-toolCalibration-due_on", iso(335));
+    await page.fill("dialog[open] #f-toolCalibration-certificate_ref", `[FICTIF] CERT-${id}`);
+    await submit();
+    await expect(page.getByText("Étalonnage valide")).toBeVisible();
+
+    // Intervention préventive : intervenant, ECME, checklist
+    await page.goto(`${base}?tab=interventions`);
+    await page.getByRole("button", { name: "Nouvelle intervention" }).click();
+    await page.fill("dialog[open] #f-intervention-title", `[FICTIF] Préventif ${id}`);
+    await page.locator("dialog[open]").getByLabel("Maintenance préventive").check();
+    await page.selectOption("dialog[open] #f-intervention-result", "conforme");
+    await submit();
+    await page.getByRole("link", { name: new RegExp(`Préventif ${id}`) }).click();
+    await page.waitForURL(/\/biomedical\/interventions\//);
+
+    await page.getByRole("button", { name: "Ajouter un intervenant" }).click();
+    const tech = await page.locator("dialog[open] #f-interventionWorker-technician_id option", { hasText: `Tech ${id}` }).getAttribute("value");
+    await page.selectOption("dialog[open] #f-interventionWorker-technician_id", tech!);
+    await page.fill("dialog[open] #f-interventionWorker-hours", "2,5");
+    await submit();
+    await expect(page.getByText("Total : 2,5 h")).toBeVisible();
+
+    await page.getByRole("button", { name: "Ajouter un instrument" }).click();
+    const tool = await page.locator("dialog[open] #f-interventionTool-tool_id option", { hasText: code }).getAttribute("value");
+    await page.selectOption("dialog[open] #f-interventionTool-tool_id", tool!);
+    await submit();
+    await expect(page.getByText(/étalonné jusqu'au/)).toBeVisible();
+
+    const proto = await page.locator("select[aria-label=Protocole] option", { hasText: `Préventif moniteur ${id}` }).getAttribute("value");
+    await page.selectOption("select[aria-label=Protocole]", proto!);
+    await page.getByRole("button", { name: "Démarrer la checklist" }).click();
+    await expect(page.getByText("0/2 renseignés")).toBeVisible();
+
+    // Terminer refusé tant que la checklist est incomplète
+    await page.getByRole("button", { name: "Terminer" }).click();
+    await expect(page.getByText(/Checklist incomplète/)).toBeVisible();
+
+    const visual = page.getByRole("listitem").filter({ hasText: "[FICTIF] Inspection visuelle" });
+    await visual.getByLabel("Constat").selectOption("ok");
+    await visual.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("1/2 renseignés")).toBeVisible();
+    const leak = page.getByRole("listitem").filter({ hasText: "[FICTIF] Courant de fuite" });
+    await leak.getByLabel("Valeur").fill("150");
+    await leak.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(page.getByText("2/2 renseignés")).toBeVisible();
+    await expect(page.getByText("1 non conforme(s)")).toBeVisible();
+    await page.getByRole("button", { name: "Terminer" }).click();
+    await expect(page.getByRole("button", { name: "Rouvrir" })).toBeVisible();
+
+    // Traçabilité : l'instrument liste l'intervention ; heures du technicien cumulées
+    await page.goto(`${base}?tab=referentiels`);
+    await expect(page.getByRole("row").filter({ hasText: `Tech ${id}` }).getByText("2,5 h")).toBeVisible();
+    await page.getByRole("link", { name: code }).click();
+    await expect(page.getByRole("link", { name: new RegExp(`Préventif ${id}`) })).toBeVisible();
+  });
+});

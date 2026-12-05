@@ -4,6 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import {
   AddEquipmentByCode, AddSignature, AuthorizePanel, BioDelete, GenerateReport, InterventionStatusButtons, PhotoUpload,
 } from "@/components/biomedical/bio-client";
+import { ChecklistItemForm, GmaoDelete, StartChecklist } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -11,6 +12,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
+import { checklistProgress, labourOf } from "@/lib/domain/gmao";
 import { loadIntervention } from "@/lib/queries/biomedical";
 import { loadOptions } from "@/lib/queries/options";
 
@@ -29,8 +31,9 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
     const det = await loadIntervention(tx, id);
     if (!det) return null;
     const [w] = await tx`SELECT app.project_write_ok(tenant_id, project_id) AS w, app.project_manage_ok(tenant_id, project_id) AS m FROM interventions WHERE id = ${id}`;
-    const options = await loadOptions(tx, ["sites", "users", "projects", "parts", "equipment"], { projectId: String(det.itv.project_id), interventionId: id });
-    return { ...det, write: !!w?.w, manage: !!w?.m, options };
+    const options = await loadOptions(tx, ["sites", "users", "projects", "parts", "equipment", "technicians", "protocols", "tools"], { projectId: String(det.itv.project_id), interventionId: id });
+    const [st] = await tx`SELECT hourly_rate FROM gmao_settings WHERE project_id = ${det.itv.project_id as string}`;
+    return { ...det, write: !!w?.w, manage: !!w?.m, options, baseRate: st?.hourly_rate === null || st?.hourly_rate === undefined ? null : Number(st.hourly_rate) };
   });
   if (!data) notFound();
   const { itv } = data;
@@ -99,6 +102,78 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
             { key: "d", header: t("fields.designation"), render: (r) => <>{String(r.designation)}<span className="block text-xs text-muted">{[r.manufacturer, r.model, r.serial_number].filter(Boolean).join(" · ")}</span></> },
             { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <BioDelete kind="interventionEquipment" id={String(r.id)} /> : null },
           ]} />
+        )}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("gmao.ref.workers")}</h2>
+          {canEdit && <CreateRecordButton kind="interventionWorker" title={t("gmao.ref.addWorker")} label={t("gmao.ref.addWorker")} size="sm" variant="outline" context={ictx} options={data.options} />}
+        </div>
+        {data.workers.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noWorker")}</p> : (() => {
+          const lab = labourOf({ duration_hours: null, workers: data.workers.map((w) => ({ hours: Number(w.hours), rate: w.hourly_rate === null ? null : Number(w.hourly_rate) })) }, data.baseRate);
+          return (
+            <>
+              <DataTable rows={data.workers} rowKey={(r) => String(r.id)} columns={[
+                { key: "n", header: t("fields.full_name"), render: (r) => <>{String(r.full_name)}<span className="block text-xs text-muted">{[r.company, r.notes].filter(Boolean).join(" · ")}</span></> },
+                { key: "h", header: t("fields.hours"), className: "text-right whitespace-nowrap", render: (r) => `${fmt.number(Number(r.hours))} h` },
+                { key: "x", header: "", className: "text-right", render: (r) => canEdit ? <GmaoDelete kind="worker" id={String(r.id)} /> : null },
+              ]} />
+              <p className="mt-1 text-xs text-muted">{t("gmao.ref.workersTotal", { h: fmt.number(lab.hours) })}{lab.unpricedHours > 0 ? ` · ${t("gmao.budget.unpriced", { h: fmt.number(lab.unpricedHours) })}` : ""}</p>
+            </>
+          );
+        })()}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("gmao.ref.checklists")}</h2>
+          {canEdit && <StartChecklist interventionId={id} protocols={data.options.protocols ?? []} equipment={data.options.equipment ?? []} />}
+        </div>
+        {data.checklists.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noChecklist")}</p> : data.checklists.map((c) => {
+          const items = data.checkItems.filter((i) => i.checklist_id === c.id);
+          const pr = checklistProgress(items.map((i) => ({ required: !!i.required, outcome: (i.outcome as string | null) ?? null })));
+          return (
+            <Card key={String(c.id)} className="mb-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">{String(c.protocol_name)}{c.protocol_revision ? ` (${t("fields.revision")} ${c.protocol_revision})` : ""}
+                  {c.equipment_code ? <span className="ml-1 font-mono text-xs text-muted">{String(c.equipment_code)}</span> : null}</p>
+                <span className="inline-flex flex-wrap items-center gap-2 text-xs">
+                  <Badge tone={pr.missing ? "warn" : "ok"}>{t("gmao.ref.progress", { done: pr.done, total: pr.total })}</Badge>
+                  {pr.nok > 0 && <Badge tone="danger">{t("gmao.ref.nok", { n: pr.nok })}</Badge>}
+                  {canEdit && <GmaoDelete kind="checklist" id={String(c.id)} />}
+                </span>
+              </div>
+              <ul className="divide-y divide-border text-sm">{items.map((i) => (
+                <li key={String(i.id)} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+                  <span>{String(i.label)}{i.required ? null : <span className="ml-1 text-xs text-muted">({t("gmao.ref.optional")})</span>}
+                    {i.kind === "mesure" && (i.min_value !== null || i.max_value !== null) ? <span className="block text-xs text-muted">
+                      {[i.min_value !== null ? `≥ ${fmt.number(Number(i.min_value))}` : null, i.max_value !== null ? `≤ ${fmt.number(Number(i.max_value))}` : null].filter(Boolean).join(" ")} {String(i.unit ?? "")} · {String(i.criterion_source)}</span>
+                      : i.unit ? <span className="block text-xs text-muted">{String(i.unit)}</span> : null}</span>
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {i.outcome ? <StatusBadge kind="checkOutcome" value={String(i.outcome)} /> : null}
+                    {canEdit ? <ChecklistItemForm item={{ id: String(i.id), kind: String(i.kind), outcome: (i.outcome as string | null) ?? null, value: i.value === null ? null : String(Number(i.value)),
+                      comment: (i.comment as string | null) ?? null, hasCriterion: i.min_value !== null || i.max_value !== null }} />
+                      : <span className="text-xs text-muted">{[i.value !== null ? `${fmt.number(Number(i.value))} ${i.unit ?? ""}` : null, i.comment].filter(Boolean).join(" · ")}</span>}
+                  </span>
+                </li>))}</ul>
+            </Card>
+          );
+        })}
+      </section>
+
+      <section className="mb-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("gmao.ref.toolsUsed")}</h2>
+          {canEdit && <CreateRecordButton kind="interventionTool" title={t("gmao.ref.addTool")} label={t("gmao.ref.addTool")} size="sm" variant="outline" context={ictx} options={data.options} />}
+        </div>
+        {data.tools.length === 0 ? <p className="text-sm text-muted">{t("gmao.ref.noToolUsed")}</p> : (
+          <ul className="space-y-1 text-sm">{data.tools.map((x) => (
+            <li key={String(x.id)} className="flex flex-wrap items-center gap-2">
+              <Link href={`/biomedical/tools/${x.tool_id}`} className="font-mono text-xs text-accent hover:underline">{String(x.code)}</Link> {String(x.designation)}
+              <span className="text-xs text-muted">{t(`enums.toolKind.${x.kind}`)}{x.calibration_due_on ? ` · ${t("gmao.ref.validUntil", { date: d(x.calibration_due_on) })}` : ""}</span>
+              {canEdit && <GmaoDelete kind="interventionTool" id={String(x.id)} />}
+            </li>))}</ul>
         )}
       </section>
 

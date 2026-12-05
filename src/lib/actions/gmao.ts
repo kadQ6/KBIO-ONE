@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
-import { WO_STATUSES } from "@/lib/domain/gmao";
+import { CHECK_OUTCOMES, WO_STATUSES } from "@/lib/domain/gmao";
 import { mapError, type ActionState } from "./result";
 
 const uuid = z.uuid();
@@ -57,13 +57,68 @@ export async function interventionFromWorkOrderAction(id: string): Promise<Actio
   }
 }
 
-/** Suppression d'une ligne de budget ou d'un coût (périmètre contrôlé par RLS). */
-export async function deleteGmaoRowAction(kind: "budget" | "cost", id: string): Promise<ActionState> {
+const DELETABLE = {
+  budget: { table: "gmao_budget_lines", cap: "biomedical.validate" },
+  cost: { table: "maintenance_costs", cap: "biomedical.edit" },
+  technician: { table: "gmao_technicians", cap: "biomedical.validate" },
+  protocol: { table: "gmao_protocols", cap: "biomedical.validate" },
+  protocolItem: { table: "gmao_protocol_items", cap: "biomedical.validate" },
+  worker: { table: "intervention_workers", cap: "biomedical.edit" },
+  checklist: { table: "intervention_checklists", cap: "biomedical.edit" },
+  interventionTool: { table: "intervention_tools", cap: "biomedical.edit" },
+  calibration: { table: "tool_calibrations", cap: "biomedical.edit" },
+} as const;
+export type GmaoDeletable = keyof typeof DELETABLE;
+
+/** Suppression d'une ligne GMAO (périmètre contrôlé par RLS ; éléments d'intervention verrouillés après validation). */
+export async function deleteGmaoRowAction(kind: GmaoDeletable, id: string): Promise<ActionState> {
   try {
-    await requireCapability(kind === "budget" ? "biomedical.validate" : "biomedical.edit");
-    const res = await dbAsCurrentUser((tx) => kind === "budget"
-      ? tx`DELETE FROM gmao_budget_lines WHERE id = ${uuid.parse(id)}`
-      : tx`DELETE FROM maintenance_costs WHERE id = ${uuid.parse(id)}`);
+    const def = DELETABLE[z.enum(Object.keys(DELETABLE) as [GmaoDeletable]).parse(kind)];
+    await requireCapability(def.cap);
+    const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(def.table)} WHERE id = ${uuid.parse(id)}`);
+    if (res.count === 0) return { error: "errors.forbidden" };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Instancie une checklist sur l'intervention : copie figée des points du protocole (libellés, critères, révision). */
+export async function startChecklistAction(interventionId: string, protocolId: string, equipmentId?: string | null): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const i = uuid.parse(interventionId), p = uuid.parse(protocolId), e = equipmentId ? uuid.parse(equipmentId) : null;
+    const ok = await dbAsCurrentUser(async (tx, u) => {
+      const [pr] = await tx`SELECT p.name, p.revision FROM gmao_protocols p JOIN interventions i ON i.project_id = p.project_id
+        WHERE p.id = ${p} AND i.id = ${i} AND p.active`;
+      if (!pr) return false;
+      if (e && !(await tx`SELECT 1 FROM intervention_equipment WHERE intervention_id = ${i} AND equipment_id = ${e}`).length) return false;
+      const c = randomUUID();
+      await tx`INSERT INTO intervention_checklists (id, tenant_id, intervention_id, protocol_id, protocol_name, protocol_revision, equipment_id)
+        VALUES (${c}, ${u.tenantId}, ${i}, ${p}, ${pr.name as string}, ${(pr.revision as string | null) ?? null}, ${e})`;
+      await tx`INSERT INTO checklist_results (tenant_id, checklist_id, intervention_id, position, label, kind, unit, min_value, max_value, criterion_source, required)
+        SELECT ${u.tenantId}, ${c}, ${i}, position, label, kind, unit, min_value, max_value, criterion_source, required
+        FROM gmao_protocol_items WHERE protocol_id = ${p} ORDER BY position`;
+      return true;
+    });
+    if (!ok) return { error: "errors.forbidden" };
+    refresh();
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Renseigne un point de checklist (conformité des mesures calculée en base à partir des critères figés). */
+export async function setChecklistResultAction(id: string, input: { outcome: string | null; value: string | null; comment: string | null }): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const outcome = input.outcome ? z.enum(CHECK_OUTCOMES).parse(input.outcome) : null;
+    const raw = (input.value ?? "").replace(/\s/g, "").replace(",", ".");
+    if (raw && !/^-?\d+(\.\d+)?$/.test(raw)) return { error: "errors.validation" };
+    const comment = z.string().trim().max(1000).nullish().parse(input.comment) || null;
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE checklist_results SET outcome = ${outcome}, value = ${raw || null}, comment = ${comment} WHERE id = ${uuid.parse(id)}`);
     if (res.count === 0) return { error: "errors.forbidden" };
     refresh();
     return { ok: true };

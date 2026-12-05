@@ -9,7 +9,7 @@ export async function loadIntervention(tx: Tx, id: string) {
     LEFT JOIN sites s ON s.id = i.site_id LEFT JOIN users lu ON lu.id = i.lead_id LEFT JOIN users vu ON vu.id = i.validated_by
     LEFT JOIN users au ON au.id = i.authorized_by WHERE i.id = ${id}`;
   if (!itv) return null;
-  const [equipment, measurements, attendees, reservations, signatures, photos, reports, parts] = await Promise.all([
+  const [equipment, measurements, attendees, reservations, signatures, photos, reports, parts, workers, checklists, checkItems, tools] = await Promise.all([
     tx`SELECT ie.id, ie.result, ie.notes, e.id AS equipment_id, e.code, e.designation, e.manufacturer, e.model, e.serial_number
        FROM intervention_equipment ie JOIN equipment e ON e.id = ie.equipment_id WHERE ie.intervention_id = ${id} ORDER BY e.code`,
     tx`SELECT m.*, e.code AS equipment_code FROM measurements m LEFT JOIN equipment e ON e.id = m.equipment_id WHERE m.intervention_id = ${id} ORDER BY m.measured_at, m.label`,
@@ -24,7 +24,14 @@ export async function loadIntervention(tx: Tx, id: string) {
        WHERE r.intervention_id = ${id} ORDER BY r.report_no DESC`,
     tx`SELECT sm.quantity, sm.moved_on, p.reference, p.designation, p.unit FROM stock_movements sm JOIN parts p ON p.id = sm.part_id
        WHERE sm.intervention_id = ${id} ORDER BY sm.created_at`,
+    tx`SELECT w.id, w.hours, w.notes, t.full_name, t.company, t.hourly_rate FROM intervention_workers w JOIN gmao_technicians t ON t.id = w.technician_id
+       WHERE w.intervention_id = ${id} ORDER BY t.full_name`,
+    tx`SELECT c.id, c.protocol_id, c.protocol_name, c.protocol_revision, e.code AS equipment_code FROM intervention_checklists c
+       LEFT JOIN equipment e ON e.id = c.equipment_id WHERE c.intervention_id = ${id} ORDER BY c.created_at`,
+    tx`SELECT * FROM checklist_results WHERE intervention_id = ${id} ORDER BY position, created_at`,
+    tx`SELECT it.id, it.calibration_due_on, t.id AS tool_id, t.code, t.kind, t.designation FROM intervention_tools it JOIN tools t ON t.id = it.tool_id
+       WHERE it.intervention_id = ${id} ORDER BY t.code`,
   ]);
-  return { itv, equipment, measurements, attendees, reservations, signatures, photos, reports, parts };
+  return { itv, equipment, measurements, attendees, reservations, signatures, photos, reports, parts, workers, checklists, checkItems, tools };
 }
 export type InterventionDetail = NonNullable<Awaited<ReturnType<typeof loadIntervention>>>;
