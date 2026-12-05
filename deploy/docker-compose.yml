@@ -1,4 +1,4 @@
-# K'BIO ONE sur un VPS (Docker). L'application n'écoute que sur 127.0.0.1:3010 : le nginx du serveur
+# K'BIO ONE sur un VPS (Docker). L'application n'écoute que sur 127.0.0.1:41380 : le nginx du serveur
 # assure le HTTPS pour one.kbio-conseil.com (voir deploy/nginx-one.kbio-conseil.com.conf).
 # Variables à fournir hors dépôt : POSTGRES_PASSWORD, CONNECTOR_SECRET_KEY, CRON_SECRET, BOOTSTRAP_* (premier démarrage).
 name: kbio-one
@@ -20,7 +20,7 @@ services:
     image: kbio-one:latest
     restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
-    ports: ["127.0.0.1:3010:3000"]
+    ports: ["127.0.0.1:41380:3000"]
     environment:
       DATABASE_URL: postgres://kbio_owner:${POSTGRES_PASSWORD}@db:5432/kbio
       APP_URL: https://one.kbio-conseil.com
