@@ -64,6 +64,7 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 36. **Limites** : verrouillage de connexion (lot 0), plafond mensuel IA par espace + limite de débit IA par utilisateur (`AI_RATE_LIMIT` appels / 10 min, défaut 20, erreur `rate` sans appel au fournisseur).
 37. **Sauvegarde / restauration** : `scripts/backup.sh` (pg_dump custom + archive des pièces + SHA-256), `scripts/restore.sh` (empreintes vérifiées, cible explicite et vide obligatoire). Restauration réelle vérifiée (comptages, politiques RLS, droits, triggers, connexion applicative).
 38. **Favoris / vues enregistrées** : préférences personnelles (`favorites`, `saved_views`, RLS auteur + espace). Lecture des favoris par jointure sous RLS (`loadFavorites`) : aucun accès élargi ; l'action vérifie que la cible est visible avant d'ajouter. Requête de vue normalisée (`normalizeViewQuery`). `FilterBar` porte les vues de chaque liste (clé = `persistKey`).
+39. **Stockage des pièces** (`src/lib/storage.ts`) : interface unique `putObject`/`getObject`, adressage par contenu (`espace/sha256`), pilote `local` ou `s3` (`@aws-sdk/client-s3`, endpoint configurable pour les compatibles, MD5 envoyé, SSE optionnel, 3 essais). Intégrité vérifiée à chaque lecture. Aucune URL présignée : tout téléchargement passe par l'application (RLS). `checkStorage()` alimente `/api/health`. `scripts/storage-sync.ts` migre/sauvegarde entre local et bucket.
 
 ## Tests
 - `tests/db` : intégration PostgreSQL (base de test réinitialisée).

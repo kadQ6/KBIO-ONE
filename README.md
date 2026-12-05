@@ -34,6 +34,8 @@ npm run dev          # http://localhost:3000
 | `npm run db:reset` | Recrée le schéma (refusé en production) |
 | `npm run db:seed` | Données fictives |
 | `scripts/backup.sh` / `scripts/restore.sh` | Sauvegarde (base + pièces + empreintes) / restauration vers une cible vide |
+| `node scripts/s3-test-server.mjs [port]` | Serveur S3 local de test (bucket `kbio-test`, identifiants `S3RVER`) |
+| `npx tsx --conditions=react-server scripts/storage-sync.ts to-s3\|from-s3 <dossier>` | Migration / rapatriement des pièces entre local et S3 |
 | `npm run test:e2e` | Recettes Playwright (build + seed requis), dont accessibilité axe-core |
 | `scripts/mail-test-server.sh start` | IMAP local de test (Dovecot, 127.0.0.1:1143, comptes fictifs) pour les tests du connecteur messagerie ; ignorés s'il n'est pas lancé |
 

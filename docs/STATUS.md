@@ -12,7 +12,7 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 | 4 Biomédical | ✅ terminé | Recette 4 couverte en E2E ; restes listés |
 | 5 Connecteurs / Inbox | ✅ terminé (messagerie IMAP/SMTP) | Drive/Asana/Agenda : liens manuels ; API en attente d'identifiants |
 | 6 Assistant IA / reporting | ✅ terminé (IA désactivée par défaut) | Fournisseur Anthropic Claude ; clé API non fournie : testé contre un faux serveur local uniquement |
-| 7 Durcissement / recette / déploiement | ✅ terminé (hors mise en ligne) | Mise en ligne bloquée : accès Vercel/PostgreSQL et stockage objet |
+| 7 Durcissement / recette / déploiement | ✅ terminé (hors mise en ligne) | Mise en ligne bloquée : accès Vercel/PostgreSQL et bucket S3 |
 
 ## Lot 0 — livré
 - Migration `0001_foundation` : tenants, users, memberships (+ restriction par entité), legal_entities, sessions, invitations, login_attempts, audit_events append-only, fonctions RLS (`app.tenant_ok`, `app.entity_ok`, `app.has_role`), triggers standards.
@@ -73,6 +73,13 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Vues enregistrées sur toutes les listes filtrables (projets, business, appels d'offres, parc, interventions, maintenance, stock, ressources, Inbox) : enregistrer la vue courante, rappeler, supprimer.
 - Correctif : la barre de filtres affiche désormais les filtres actifs après une navigation côté client (rappel de vue, restauration des filtres persistants).
 - Tests : db favoris/vues 3 (privés, inter-espace refusé, doublon, hors périmètre/archivé masqué, contraintes), unit normalisation 2, E2E 1 (étoile → Aujourd'hui → retrait ; vue enregistrée → rappelée → invisible pour un autre utilisateur → supprimée). Total : `npm test` 176/176, E2E 22/22, lint, typecheck, build OK.
+
+## Stockage objet S3 — livré (complément lot 7)
+- Pilote `STORAGE_DRIVER=s3` (AWS S3 ou compatible : R2, Scaleway, OVH, MinIO) via le SDK AWS officiel, même interface que le stockage local ; clé = espace/SHA-256 ; **intégrité vérifiée à chaque lecture** (local et S3) ; aucune URL publique ou présignée.
+- `/api/health` contrôle aussi le stockage (503 si bucket inaccessible).
+- `scripts/storage-sync.ts` (local ↔ S3, idempotent, intégrité vérifiée) ; `backup.sh` / `restore.sh` gèrent le bucket.
+- Tests : db stockage 5 contre un serveur S3 local (s3rver) : écriture/relecture, idempotence, préfixe, fichier altéré refusé, identifiant inconnu et bucket absent → santé en erreur, configuration incomplète refusée, clé invalide, pilote local. **Recette E2E complète 22/22 exécutée avec l'application sur S3** (aucun fichier écrit en local). Aller-retour 66 pièces local → S3 → local identique ; sauvegarde depuis S3 et restauration vers S3 exécutées. Santé 200 puis 503 à l'arrêt du S3.
+- Limite des tests : s3rver ne recalcule pas la signature SigV4 ; **non testé contre un vrai fournisseur S3** (aucun bucket fourni).
 
 ## Restes connus lot 7 (non bloquants)
 - Script d'amorçage du premier espace/administrateur en production : à écrire au moment du déploiement.
@@ -166,8 +173,8 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 
 ## Blocages
 - Vercel / base PostgreSQL de staging : accès non fournis.
-- Stockage des originaux en production : adaptateur local seulement (Vercel = système de fichiers éphémère) ; choisir un stockage objet (S3, R2, Supabase Storage…) avant mise en ligne.
+- Stockage objet : adaptateur S3 prêt ; bucket et identifiants non fournis.
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE et choisir le stockage objet (adaptateur à écrire). Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.
+Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.

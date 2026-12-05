@@ -8,13 +8,14 @@
 |---|---|---|
 | Hébergement | Vercel, région UE (`vercel.json` : `cdg1`) | ⛔ accès non fourni |
 | Base | PostgreSQL ≥ 15 managé UE (Neon, Supabase, Scaleway…) avec `citext`, `unaccent` | ⛔ non fournie |
-| Pièces / originaux | Stockage objet (S3, R2, Supabase Storage…) | ⛔ **bloquant** : seul l'adaptateur disque local existe ; le disque Vercel est éphémère |
+| Pièces / originaux | Stockage objet S3 ou compatible (`STORAGE_DRIVER=s3`) | ✅ adaptateur prêt (testé contre un serveur S3 local) ; ⛔ bucket et identifiants non fournis |
 | Messagerie | Hostinger IMAP/SMTP (par utilisateur, dans l'application) | ✅ prêt, non testé sur le serveur réel |
 | IA | Anthropic Claude (`ANTHROPIC_API_KEY`) | ✅ prêt, désactivé par défaut, non testé contre l'API réelle |
 
 ## 2. Variables (Vercel → Settings → Environment Variables)
 Obligatoires : `DATABASE_URL` (rôle propriétaire ; l'application bascule en `app_authenticated` sous RLS), `APP_URL`,
 `CONNECTOR_SECRET_KEY` (`openssl rand -base64 32`), `CRON_SECRET` (`openssl rand -hex 32`).
+Stockage : `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` ; pour un fournisseur compatible `S3_ENDPOINT` (+ `S3_FORCE_PATH_STYLE=1` si requis) ; optionnels `S3_PREFIX`, `S3_SSE=AES256`.
 Optionnelles : `SESSION_TTL_HOURS`, `ANTHROPIC_API_KEY`, `AI_MODEL_SIMPLE`, `AI_MODEL_COMPLEX`, `AI_RATE_LIMIT`, `RETENTION_*_DAYS`.
 **Interdites en production** : `MAIL_ALLOW_INSECURE_LOCALHOST`, `ANTHROPIC_BASE_URL`, `TEST_DATABASE_URL`.
 Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque utilisateur se reconnecte) ; la conserver dans un coffre.
@@ -28,9 +29,16 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 6. Tâches planifiées (`vercel.json`) : Vercel envoie `Authorization: Bearer $CRON_SECRET`.
    `maintenance` quotidienne ; `mail` toutes les 15 min (**offre Pro requise** ; en Hobby, une exécution par jour maximum : adapter la fréquence ou utiliser un planificateur externe).
 
+## 3 bis. Stockage objet
+- Bucket **privé** (accès public bloqué), région UE ; versionnage du bucket recommandé (protection contre l'écrasement/suppression).
+- Identifiants dédiés limités au bucket : `s3:GetObject`, `s3:PutObject`, `s3:ListBucket` (sauvegarde), `HeadBucket` (santé). Pas de suppression requise.
+- Les pièces ne sont jamais exposées par URL du bucket : téléchargement uniquement via l'application (session + RLS). Clé = `espace/sha256` ; intégrité recalculée à chaque lecture.
+- Migration des pièces existantes : `npx tsx --conditions=react-server scripts/storage-sync.ts to-s3 storage` (idempotent, relecture vérifiée) ; inverse : `from-s3 <dossier>`.
+- `GET /api/health` vérifie aussi le bucket (503 si inaccessible).
+
 ## 4. Sauvegarde et restauration
-- Sauvegarde : `scripts/backup.sh [dossier]` → `db.dump` (pg_dump custom), `storage.tar.gz`, `SHA256SUMS`. En complément des sauvegardes PITR du fournisseur.
-- Restauration : `scripts/restore.sh <sauvegarde> <url_base_cible_vide> <dossier_pièces_vide>` — empreintes vérifiées, refus si la cible n'est pas vide.
+- Sauvegarde : `scripts/backup.sh [dossier]` → `db.dump` (pg_dump custom), `storage.tar.gz` (dossier local, ou bucket rapatrié si `STORAGE_DRIVER=s3`), `SHA256SUMS`. En complément des sauvegardes PITR du fournisseur et du versionnage du bucket.
+- Restauration : `scripts/restore.sh <sauvegarde> <url_base_cible_vide> <dossier_pièces_vide | s3>` — empreintes vérifiées, refus si la base cible n'est pas vide ; `s3` renvoie les pièces dans le bucket configuré.
   Le rôle `app_authenticated` doit exister sur le serveur cible (créé par la migration 0001 ; sinon `CREATE ROLE app_authenticated NOLOGIN`).
 - Vérifié le 2026-12-05 en local : 74 tables (comptages identiques), 231 politiques RLS, droits, triggers et fonctions identiques, pièces identiques, application démarrée sur la base restaurée (santé + connexion E2E).
 - Exercice recommandé : restauration trimestrielle sur une base jetable.
@@ -48,10 +56,10 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 | Google Drive / Asana / Google Agenda | 🔗 liens manuels par projet uniquement | Identifiants OAuth / jeton API pour une synchronisation |
 | Banque | 📄 import de relevés CSV/XLSX | Pas d'agrégateur bancaire connecté |
 | Comptabilité | 📄 export Excel | Pas de connecteur logiciel comptable |
-| Stockage objet | ⛔ à brancher | Choix du fournisseur + identifiants |
+| Stockage objet S3 / compatible | ✅ adaptateur réel (SDK AWS officiel), testé contre un serveur S3 local | Bucket privé UE + identifiants dédiés |
 
 ## 7. Blocages avant production
-1. Stockage objet des pièces (adaptateur à écrire dès le fournisseur choisi).
+1. Bucket S3 (ou compatible) et identifiants : à créer ; puis migrer les pièces de staging avec `storage-sync.ts`.
 2. Accès Vercel et base PostgreSQL de staging.
 3. Script d'amorçage du premier espace / administrateur en production.
 4. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).
