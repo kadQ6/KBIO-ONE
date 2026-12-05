@@ -163,6 +163,12 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Correctif transverse : après une erreur serveur, React 19 réinitialisait les formulaires (saisies perdues, **listes revenues silencieusement au premier choix** — risque d'enregistrer une autre valeur que celle choisie). Tous les formulaires à action conservent désormais leurs valeurs (`src/lib/form.ts`).
 - Tests : db +1 ; E2E logistique étendu (réservation refusée au-delà du stock, puis acceptée avec la même pièce, consommation imputée, disponible affiché). `npm test` 228/228, E2E 27/27, lint, typecheck, build OK.
 
+## Identité visuelle K'BIO ONE — livré (2026-12-06)
+- Composant `src/components/brand/brand-logo.tsx` : wordmark « K’BIO ONE » + slogan « EXECUTIVE PLATFORM », rendu en texte (net à toutes tailles). Couleurs du logo en variables CSS : `--brand-bg` #1A2B3E, `--brand-accent` #7DC7C2, `--brand-tagline` #B3C3D0.
+- Placé sur : barre latérale (logo complet ; icône seule si repliée, lien vers Aujourd'hui), page de connexion (bandeau bleu nuit), barre du haut sur mobile (icône).
+- Barre latérale alignée sur le fond du logo (`--sidebar` #1A2B3E, actif #2B4058) ; icône / favicon / manifeste recolorés (fond #1A2B3E, point #7DC7C2). Mode sombre inchangé.
+- Vérifié : lint, typecheck, tests unitaires 105/105, captures desktop (connexion, Aujourd'hui) et mobile sur base locale fictive. Non redéployé sur le VPS (à faire après validation).
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
