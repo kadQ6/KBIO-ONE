@@ -2509,7 +2509,8 @@
       "late": "Overdue milestone",
       "done": "Achieved milestone",
       "today": "Today"
-    }
+    },
+    "truncated": "{shown} of {total} projects shown (by code): filter by legal entity to see the others."
   },
   "purchases": {
     "title": "Purchasing",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Gantt, buildGanttRows } from "@/components/planning/gantt";
 import { ProjectTabs } from "@/components/projects/project-tabs";
-import { EmptyState, PageHeader } from "@/components/ui/feedback";
+import { Alert, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { GANTT_ZOOMS, ganttWindow, type GanttZoom } from "@/lib/domain/gantt";
@@ -11,6 +11,8 @@ import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Planning" };
+/** Au-delà, la frise devient illisible : les projets suivants sont signalés (filtrer par entité), jamais masqués en silence. */
+const MAX_PROJECTS = 200;
 type SP = { zoom?: string; entity?: string };
 
 /** Planning des projets (vue chef de projet) : projets actifs, leurs jalons et retards sur une frise. */
@@ -31,11 +33,13 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         (SELECT count(*)::int FROM risks r WHERE r.project_id = p.id AND r.status <> 'clos' AND r.criticity >= 15) AS crit_risks
       FROM projects p WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu')
         AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
-      ORDER BY p.code LIMIT 100`;
+      ORDER BY p.code LIMIT ${MAX_PROJECTS}`;
+    const [{ total }] = await tx`SELECT count(*)::int AS total FROM projects p WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu')
+        AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}` as unknown as [{ total: number }];
     const ids = projects.map((p) => String(p.id));
     const milestones = ids.length ? await tx`SELECT m.id, m.project_id, m.title, m.due_date::text AS due_date, m.status, m.achieved_on::text AS achieved_on, dep.due_date::text AS depends_due
       FROM milestones m LEFT JOIN milestones dep ON dep.id = m.depends_on WHERE m.project_id = ANY(${ids}::uuid[]) ORDER BY m.due_date` : [];
-    return { options, projects, milestones };
+    return { options, projects, milestones, total };
   });
 
   const rows = buildGanttRows(
@@ -51,7 +55,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t("projects.title")} description={t("planning.summary", { projects: data.projects.length, late: lateCount })} />
+      <PageHeader title={t("projects.title")} description={t("planning.summary", { projects: data.total, late: lateCount })} />
       <ProjectTabs current="planning" />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex overflow-hidden rounded-md border border-border text-sm" role="group" aria-label={t("planning.zoom")}>
@@ -69,6 +73,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
           <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
         </form>
       </div>
+      {data.total > data.projects.length && <Alert tone="warn" className="mb-4">{t("planning.truncated", { shown: data.projects.length, total: data.total })}</Alert>}
       {rows.length === 0 ? <EmptyState title={t("planning.empty")} /> : <Gantt rows={rows} from={from} to={to} zoom={zoom} today={today} />}
     </>
   );

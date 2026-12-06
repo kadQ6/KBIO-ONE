@@ -2509,7 +2509,8 @@
       "late": "Jalon dépassé",
       "done": "Jalon atteint",
       "today": "Aujourd'hui"
-    }
+    },
+    "truncated": "{shown} projets affichés sur {total} (par code) : filtrez par entité juridique pour voir les autres."
   },
   "purchases": {
     "title": "Achats",

@@ -318,7 +318,7 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 
 ## Intégration du patch « audit dix pages » (2026-12-06)
 - Patch appliqué tel quel (commit 90b268e, migration 0021). Correctifs : `Card` transmet son `id` (les ancres d'Aujourd'hui, ex. tuile Alertes → `#alertes`, ne menaient nulle part) ; 5 E2E alignés sur la nouvelle organisation (libellé « Qualification / contrôle », alertes regroupées dans Aujourd'hui, factures fournisseurs dans Finances › Facturation, santé et marge dans Rentabilité, en-tête « Projets » du planning).
-- Reste : la frise Planning n'affiche que les 100 premiers projets actifs (tri par code), sans signaler les autres. L'E2E planning échoue sur une base de dev chargée (144 projets actifs) ; défaut antérieur au patch.
+- ~~La frise Planning n'affiche que les 100 premiers projets actifs, sans signaler les autres~~ : fait — 200 projets au plus, total réel affiché et avertissement « N affichés sur M, filtrez par entité » au-delà. L'E2E planning échoue sur une base de dev chargée (144 projets actifs) ; défaut antérieur au patch.
 - Tests : `npm test` 249/249 ; E2E 32/33 (planning, ci-dessus) ; lint, typecheck, build OK.
 
 ## Terrain ouvert à la direction (2026-12-06, décision utilisateur)
@@ -331,3 +331,4 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - Correctif : retirer toutes les réceptions d'une commande reçue la ramène à « envoyée » (transition auparavant refusée).
 - **Frise (planning)** : libellés dans leur colonne (2 lignes, texte complet au survol), mention « dépassé de N j » sous le libellé, graduations espacées (10 libellés au plus), zoom adapté à la durée (trimestres au-delà de 13 mois), marge autour des jalons extrêmes.
 - Tests : db paie +2, unit frise +2, E2E `payroll.spec.ts` (saisie erronée → requalification → paie soldée ; organisation hors annuaire ; technicien sans accès). `npm test` 254/254 ; E2E 33/34 (planning : limite de 100 projets, antérieure, voir plus haut) ; lint, typecheck, build OK.
+- Planning global : jusqu'à 200 projets, total réel dans l'en-tête, avertissement au-delà (plus aucun projet masqué en silence). E2E interfaces + lot 7 (dont accessibilité) : 8/8.
