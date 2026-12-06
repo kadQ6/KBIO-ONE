@@ -30,7 +30,7 @@ test.describe("interfaces métier", () => {
     }
     await expect(page.getByText(/dépassé de 5 j/).first()).toBeVisible();
     await page.goto("/projects/planning?zoom=semaine");
-    await expect(page.getByRole("heading", { name: "Planning des projets" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
     await expect(page.getByRole("link", { name: `[FICTIF] Planning ${id}` })).toBeVisible();
     await expect(page.getByRole("link", { name: `Jalon futur ${id}` })).toBeVisible();
   });
@@ -80,9 +80,10 @@ test.describe("interfaces métier", () => {
     const locked = page.getByRole("row").filter({ hasText: "Aspirateur de mucosités" });
     await expect(locked).toContainText(/600,00/);
     await expect(locked.getByRole("button", { name: /^Qté/ })).toHaveCount(0);
-    await page.getByRole("link", { name: "Factures fournisseurs" }).click();
+    // Audit 2026-12-06 : les factures fournisseurs ne sont plus dupliquées dans Achats ; lien vers Finances › Facturation
     await expect(page.getByText("Taux EUR/DJF du jour")).toBeVisible();
-    await expect(page.getByRole("columnheader", { name: "TVA récupérée" }).or(page.getByText("Aucune facture fournisseur."))).toBeVisible();
+    await page.getByRole("link", { name: "Factures fournisseurs et paiements (Finances)" }).click();
+    await expect(page).toHaveURL(/\/finance\?view=fournisseurs/);
     const exp = await page.request.get(`/purchases/export?q=PG-${id}`);
     expect(exp.status()).toBe(200);
     expect(exp.headers()["content-type"]).toContain("spreadsheetml");
@@ -121,8 +122,10 @@ test.describe("interfaces métier", () => {
     await page.goto("/finance?ccy=EUR");
     await expect(page.getByRole("region", { name: "Indicateurs direction" })).toBeVisible();
     await expect(page.getByText(/Facturé et encaissé par mois/)).toBeVisible();
+    await expect(page.getByText("Encaissements attendus")).toBeVisible();
+    // Audit 2026-12-06 : marge et santé des projets dans Finances › Rentabilité
+    await page.goto("/finance?view=synthese&ccy=EUR");
     await expect(page.getByRole("columnheader", { name: "Santé" })).toBeVisible();
     await expect(page.getByText("Marge brute")).toBeVisible();
-    await expect(page.getByText("Encaissements attendus")).toBeVisible();
   });
 });

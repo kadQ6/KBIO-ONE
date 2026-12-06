@@ -67,7 +67,7 @@ test.describe("décisions V1 (2026-12-06)", () => {
     await expect(vat).toContainText(/En retard depuis/);
 
     await page.goto("/today");
-    await expect(page.getByRole("heading", { name: "TVA à récupérer en retard" })).toBeVisible();
+    await expect(page.locator("#alertes").getByRole("link", { name: /TVA non récupérée depuis plus d'un mois/ })).toBeVisible();
 
     await page.goto("/finance?view=tva");
     await vat.getByRole("button", { name: "Mettre à jour" }).click();

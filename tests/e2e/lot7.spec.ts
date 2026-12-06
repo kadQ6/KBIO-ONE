@@ -85,7 +85,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     await page.locator("dialog[open] button[type=submit]").click();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
     await page.goto("/today");
-    const sec = page.getByRole("heading", { name: /Échéances commerciales/ }).locator("..");
+    const sec = page.getByRole("heading", { name: /^Alertes/ }).locator("..");
     const li = sec.locator("li", { has: page.getByRole("link", { name: `[FICTIF] Échéance ${id}` }) });
     await expect(li.getByText(/Remise d'offre · .* · dans 3 j/)).toBeVisible();
     await li.getByRole("link").click();

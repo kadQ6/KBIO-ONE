@@ -39,7 +39,7 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
     const opt = await page.locator("#fd-project option", { hasText: PROJECT }).getAttribute("value");
     await page.selectOption("#fd-project", opt!);
     await page.fill("#fd-title", `[FICTIF] Contrôle ${id}`);
-    await page.getByLabel("Contrôle / qualification").check();
+    await page.getByLabel("Qualification / contrôle").check();
     await page.fill("#fd-code", code);
     await page.keyboard.press("Enter");
     await page.fill("#fd-work", "[FICTIF] Contrôle de sécurité électrique.");

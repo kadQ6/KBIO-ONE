@@ -315,3 +315,8 @@ Détail des écarts, doublons et décisions : `docs/AUDIT-2026-12-06.md`.
 Fusionner `audit-dix-pages`, puis redéployer sur le VPS (`deploy/install-vps.sh` ; la migration 0021 s'applique au démarrage). Ensuite : numérotation légale des factures (après avis de l'expert-comptable).
 
 Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.
+
+## Intégration du patch « audit dix pages » (2026-12-06)
+- Patch appliqué tel quel (commit 90b268e, migration 0021). Correctifs : `Card` transmet son `id` (les ancres d'Aujourd'hui, ex. tuile Alertes → `#alertes`, ne menaient nulle part) ; 5 E2E alignés sur la nouvelle organisation (libellé « Qualification / contrôle », alertes regroupées dans Aujourd'hui, factures fournisseurs dans Finances › Facturation, santé et marge dans Rentabilité, en-tête « Projets » du planning).
+- Reste : la frise Planning n'affiche que les 100 premiers projets actifs (tri par code), sans signaler les autres. L'E2E planning échoue sur une base de dev chargée (144 projets actifs) ; défaut antérieur au patch.
+- Tests : `npm test` 249/249 ; E2E 32/33 (planning, ci-dessus) ; lint, typecheck, build OK.
