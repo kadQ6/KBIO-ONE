@@ -53,7 +53,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     found.push(...(await axe(page, "/login")));
     await login(page, "admin@exemple.test");
     for (const url of ["/today", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
-      `/projects/${ids.project}?tab=documents`, "/business", "/business?layout=kanban", "/finance", "/finance?view=tva", "/biomedical", "/biomedical?view=parc",
+      `/projects/${ids.project}?tab=documents`, "/business", "/business?layout=kanban", "/finance", "/finance?view=tva", "/purchases", "/projects/planning", "/biomedical", "/biomedical?view=parc",
       `/biomedical/bases/${ids.project}`, `/biomedical/bases/${ids.project}?tab=planning`, `/biomedical/bases/${ids.project}?tab=demandes`,
       `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, `/biomedical/bases/${ids.project}?tab=referentiels`, `/biomedical/bases/${ids.project}?tab=stock`, `/biomedical/bases/${ids.project}?tab=atelier`, `/biomedical/bases/${ids.project}?tab=documents`, "/inbox", "/resources", "/resources?tab=hr", "/search?q=bloc", "/assistant",
       "/field", "/settings", "/settings/members", "/settings/ai", "/settings/audit"]) {
