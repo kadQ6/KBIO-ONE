@@ -91,3 +91,4 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 
 ## Formulaires
 - Formulaires à action (`useActionState`) : soumission via `submitKeepingValues` (`src/lib/form.ts`) pour éviter la réinitialisation automatique de React 19 en cas d'erreur.
+- Paie (0022) : `payroll_runs`, `payroll_payments` (RLS `app.hr_admin` en lecture, admin/finance en écriture ; `app.payroll_payment_guard`, `app.payroll_run_guard`, `period_guard`), `bank_transactions.payroll_payment_id` (exclusif avec `payment_id`). Requalification : `app.invoice_to_payroll(uuid)` (SECURITY DEFINER, contrôle `fin_write` + entité), sans contournement des garde-fous : affectations et paiements supprimés, facture annulée, réceptions retirées puis commande annulée. Frise : `ganttLabelEvery`, `ganttZoomFor` (src/lib/domain/gantt.ts).

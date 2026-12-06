@@ -8,7 +8,7 @@ import { Input, Select, Textarea } from "@/components/ui/field";
 import { SidePanel } from "@/components/ui/side-panel";
 import type { Option } from "@/components/records/record-form";
 import {
-  allocatePaymentAction, closeMonthAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
+  allocatePaymentAction, closeMonthAction, invoiceToPayrollAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
   recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, validateBudgetAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
@@ -272,4 +272,12 @@ export function VatRecoveryEditor({ invoiceId, label, status, period, recoveredO
       </SidePanel>
     </>
   );
+}
+
+/** Facture fournisseur saisie à tort pour la paie → versement de paie (confirmation explicite). */
+export function InvoiceToPayroll({ invoiceId, number, after }: { invoiceId: string; number: string; after?: string }) {
+  const t = useTranslations("finance.payroll");
+  const router = useRouter();
+  return <ActionButtons items={[{ label: t("requalify"), variant: "outline", confirm: t("requalifyConfirm", { number }),
+    action: async () => { const r = await invoiceToPayrollAction(invoiceId); if (r?.ok && after) router.push(after); return r; } }]} />;
 }

@@ -13,6 +13,11 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 const KNOWN_DB_ERRORS: [RegExp, string][] = [
+  [/reste à payer de la paie|Montant inférieur au total déjà payé/, "finance.payroll.err.overPaid"],
+  [/Paie déjà payée/, "finance.payroll.err.paid"],
+  [/partagé avec d.autres factures/, "finance.payroll.err.sharedPayment"],
+  [/non annulée peut être requalifiée|créditée par un avoir/, "finance.payroll.err.notEligible"],
+  [/payroll_runs_tenant_id_legal_entity_id_reference_key/, "finance.payroll.err.duplicate"],
   [/Affectation totale supérieure/, "hr.err.overAllocated"],
   [/période d.emploi/, "hr.err.outsidePeriod"],
   [/"hr_people_employer"/, "hr.err.employer"],

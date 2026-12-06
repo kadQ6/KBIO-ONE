@@ -425,7 +425,9 @@
     "transport": "Transport (flights, vehicle…)",
     "lodging": "Accommodation",
     "needed_on": "Needed on",
-    "po_line_id": "Order line"
+    "po_line_id": "Order line",
+    "period": "Payroll month",
+    "run_id": "Payroll"
   },
   "enums": {
     "orgKind": {
@@ -1269,7 +1271,8 @@
       "banque": "Bank",
       "clotures": "Period close",
       "tva": "VAT to recover",
-      "tresorerie": "Overview"
+      "tresorerie": "Overview",
+      "paie": "Payroll"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1489,6 +1492,28 @@
       "rentabilite": "Profitability",
       "tresorerieHint": "Cash = money actually received and paid out. Margin is tracked separately, under Profitability.",
       "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates."
+    },
+    "payroll": {
+      "title": "Payroll",
+      "new": "New payroll run",
+      "empty": "No payroll run.",
+      "hint": "Net salaries and social charges to pay out, per entity and month. They are neither supplier invoices nor purchase orders: project costs come from HR allocations (Resources › Teams).",
+      "pay": "Record a payment",
+      "paid": "Paid",
+      "open": "Left to pay",
+      "payments": "Payments",
+      "totals": "Left to pay by currency",
+      "requalify": "Reclassify as payroll",
+      "requalifyConfirm": "Reclassify “{number}” as a payroll run?\n\nThe invoice and its purchase order will be cancelled (kept for the record), payments and bank matches moved to payroll, and the organisation archived if no longer used.",
+      "requalified": "Reclassified as payroll.",
+      "err": {
+        "overPaid": "Payment exceeds what is left to pay on this payroll run.",
+        "paid": "Payroll already paid: delete its payments first (entity and currency locked).",
+        "sharedPayment": "A payment of this invoice also settles other invoices: fix it first in Finance › Payments.",
+        "notEligible": "Only a non-cancelled supplier invoice without credit note can be reclassified as payroll.",
+        "duplicate": "A payroll run already uses this reference for this entity."
+      },
+      "bankLabel": "Payroll {ref}"
     }
   },
   "bio": {

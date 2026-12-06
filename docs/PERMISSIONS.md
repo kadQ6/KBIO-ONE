@@ -46,3 +46,4 @@ module ne voit donc que les lignes de son périmètre.
 - **IA** : désactivée par défaut ; activation et autorisation d'envoi de données réservées à l'administrateur (`settings.manage`).
   Les outils de l'assistant s'exécutent sous la RLS de l'utilisateur ; une action n'est jamais créée sans confirmation humaine.
 - **Messagerie** : chaque connexion IMAP/SMTP appartient à un utilisateur ; les mots de passe sont chiffrés et jamais relus par l'interface.
+- **Paie** (`payroll_runs`, `payroll_payments`) : lecture admin, direction, finance (`hr.costs`) ; saisie, paiement et requalification d'une facture en paie : admin et finance. Aucun accès pour chef de projet, technicien, lecture.

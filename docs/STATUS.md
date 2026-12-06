@@ -323,3 +323,11 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 
 ## Terrain ouvert à la direction (2026-12-06, décision utilisateur)
 - `field.use` : admin, **direction**, chef de projet, technicien (finance et lecture : non). Aucun changement en base (`app.bio_write` incluait déjà la direction). Vérifié : la direction voit Terrain dans le menu et ouvre la fiche ; la finance non. Test unitaire +1.
+
+## Paie et frise — corrections utilisateur (2026-12-06)
+- **Paie** (migration `0022_payroll`, + down testé) : un bulletin / versement de paie n'est plus une facture fournisseur, ni une ligne de commande, ni une organisation. `payroll_runs` (entité, mois, référence, montant à décaisser = nets + charges) et `payroll_payments` (date, montant, banque) ; reste à payer contrôlé ; rapprochement bancaire (`bank_transactions.payroll_payment_id`). Accès : admin, direction (lecture), finance ; écriture admin, finance. Coût des projets : inchangé, par les affectations RH (aucun double comptage).
+- Écran **Finances › Trésorerie › Paie** : versements par mois, paiements, reste à payer par devise, saisie et suppression contrôlées. Les paiements de paie sont proposés au rapprochement bancaire.
+- **Reprise des saisies erronées** : bouton **Requalifier en paie** (Finances › Fournisseurs et fiche facture ; admin, finance), avec confirmation. Crée la paie (mois de la facture, montant TTC, entité du projet), reprend paiements et rapprochements, annule la facture (conservée pour la trace) et la commande liée (réceptions retirées), archive l'organisation si elle ne sert plus. Mois clôturés respectés. Paiement partagé avec d'autres factures : refus explicite.
+- Correctif : retirer toutes les réceptions d'une commande reçue la ramène à « envoyée » (transition auparavant refusée).
+- **Frise (planning)** : libellés dans leur colonne (2 lignes, texte complet au survol), mention « dépassé de N j » sous le libellé, graduations espacées (10 libellés au plus), zoom adapté à la durée (trimestres au-delà de 13 mois), marge autour des jalons extrêmes.
+- Tests : db paie +2, unit frise +2, E2E `payroll.spec.ts` (saisie erronée → requalification → paie soldée ; organisation hors annuaire ; technicien sans accès). `npm test` 254/254 ; E2E 33/34 (planning : limite de 100 projets, antérieure, voir plus haut) ; lint, typecheck, build OK.

@@ -593,6 +593,37 @@ export const RECORD_DEFS = {
     ],
     revalidate: ["layout:/finance", "layout:/projects"],
   },
+  payrollRun: {
+    table: "payroll_runs",
+    capability: "finance.edit",
+    schema: z.object({
+      legal_entity_id: reqId, period: reqDate.transform((v) => `${v.slice(0, 7)}-01`), reference: req(100), label: txt(300), currency, amount: dec(0),
+      due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().or(z.literal("")).transform((v) => v || null), notes: txt(2000),
+    }),
+    fields: [
+      { name: "legal_entity_id", type: "select", source: "entities", required: true },
+      { name: "period", type: "date", required: true }, { name: "reference", type: "text", required: true },
+      { name: "label", type: "text" }, { name: "currency", type: "text", max: 3, required: true, defaultValue: "EUR" },
+      { name: "amount", type: "text", required: true }, { name: "due_date", type: "date" },
+      { name: "notes", type: "textarea", full: true },
+    ],
+    revalidate: ["layout:/finance"],
+  },
+  payrollPayment: {
+    table: "payroll_payments",
+    capability: "finance.edit",
+    schema: z.object({
+      run_id: reqId, legal_entity_id: reqId, paid_on: reqDate, amount: dec(0.01),
+      method: z.enum(PAYMENT_METHODS).nullish().or(z.literal("")).transform((v) => v || null), reference: txt(200), bank_account_id: id,
+    }),
+    fields: [
+      { name: "run_id", type: "text", hidden: true, required: true }, { name: "legal_entity_id", type: "text", hidden: true, required: true },
+      { name: "paid_on", type: "date", required: true }, { name: "amount", type: "text", required: true },
+      { name: "method", type: "select", options: PAYMENT_METHODS, enumKey: "paymentMethod", defaultValue: "virement" },
+      { name: "reference", type: "text" }, { name: "bank_account_id", type: "select", source: "bankAccounts" },
+    ],
+    revalidate: ["layout:/finance"],
+  },
   equipment: {
     table: "equipment",
     capability: "biomedical.edit",

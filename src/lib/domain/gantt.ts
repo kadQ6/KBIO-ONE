@@ -43,3 +43,14 @@ export function ganttTicks(from: string, to: string, zoom: GanttZoom): string[] 
   }
   return out;
 }
+
+/** Une graduation sur k reçoit un libellé, pour ne jamais dépasser `max` libellés (les traits restent tous affichés). */
+export function ganttLabelEvery(count: number, max = 10): number {
+  return Math.max(1, Math.ceil(count / Math.max(1, max)));
+}
+
+/** Zoom adapté à la durée affichée : semaines (≤ 4 mois), mois (≤ 13 mois), trimestres au-delà. */
+export function ganttZoomFor(from: string, to: string): GanttZoom {
+  const days = (toMs(to) - toMs(from)) / DAY;
+  return days > 400 ? "trimestre" : days > 120 ? "mois" : "semaine";
+}

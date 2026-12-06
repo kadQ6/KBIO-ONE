@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Badge } from "@/components/ui/feedback";
-import { ganttPos, ganttTicks, type GanttZoom } from "@/lib/domain/gantt";
+import { ganttLabelEvery, ganttPos, ganttTicks, type GanttZoom } from "@/lib/domain/gantt";
 import { cn } from "@/lib/utils";
 
 export interface GanttRow {
@@ -25,19 +25,21 @@ export async function Gantt({ rows, from, to, zoom, today }: { rows: GanttRow[];
   const t = await getTranslations();
   const fmt = await getFormatter();
   const ticks = ganttTicks(from, to, zoom);
-  const label = (iso: string) => fmt.dateTime(new Date(`${iso}T00:00:00Z`), zoom === "semaine" ? { day: "numeric", month: "short", timeZone: "UTC" } : { month: "short", year: "numeric", timeZone: "UTC" });
+  const label = (iso: string) => fmt.dateTime(new Date(`${iso}T00:00:00Z`), zoom === "semaine" ? { day: "numeric", month: "short", timeZone: "UTC" } : { month: "short", year: "2-digit", timeZone: "UTC" });
+  // Libellés espacés (un trait sur k) pour qu'ils ne se chevauchent jamais, quelle que soit la durée affichée
+  const every = ganttLabelEvery(ticks.length, 10);
   const short = (iso: string) => fmt.dateTime(new Date(`${iso}T00:00:00Z`), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
   const now = ganttPos(today, from, to);
   const todayLine = now.clipped ? null : <span aria-hidden className="pointer-events-none absolute inset-y-0 w-0.5 bg-info" style={{ left: `${now.pct}%` }} />;
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-surface" tabIndex={0} aria-label={t("planning.title")}>
-      <div className="grid min-w-[900px] grid-cols-[260px_1fr] text-sm">
+      <div className="grid min-w-[900px] grid-cols-[minmax(220px,340px)_1fr] text-sm">
         <div className="sticky left-0 z-10 border-b border-r border-border bg-surface-2 px-3 py-2 text-xs font-medium text-muted">{t("planning.rowHeader")}</div>
         <div className="relative h-9 border-b border-border bg-surface-2">
-          {ticks.map((d) => {
+          {ticks.map((d, i) => {
             const p = ganttPos(d, from, to).pct;
-            return <span key={d} className="absolute top-0 h-full border-l border-border pl-1.5 pt-2 text-xs text-muted" style={{ left: `${p}%` }}>{label(d)}</span>;
+            return <span key={d} className="absolute top-0 h-full whitespace-nowrap border-l border-border pl-1.5 pt-2 text-xs text-muted" style={{ left: `${p}%` }}>{i % every === 0 && p < 94 ? label(d) : null}</span>;
           })}
           {todayLine}
         </div>
@@ -46,15 +48,17 @@ export async function Gantt({ rows, from, to, zoom, today }: { rows: GanttRow[];
           const ms = r.milestone ? ganttPos(r.milestone, from, to) : null;
           const barTone = r.tone === "late" ? "border-danger bg-danger/15" : r.tone === "done" ? "border-ok bg-ok/15" : "border-info bg-info/15";
           const msTone = r.tone === "late" ? "bg-danger" : r.tone === "done" ? "bg-ok" : "bg-accent";
-          const title = r.href ? <Link href={r.href} className="truncate hover:underline">{r.label}</Link> : <span className="truncate">{r.label}</span>;
+          // Libellé dans sa colonne : deux lignes au plus (texte complet au survol), jamais par-dessus la frise
+          const title = r.href ? <Link href={r.href} title={r.label} className="line-clamp-2 break-words hover:underline">{r.label}</Link> : <span title={r.label} className="line-clamp-2 break-words">{r.label}</span>;
           return (
             <div key={r.key} className="contents">
-              <div className={cn("sticky left-0 z-10 flex min-h-10 items-center gap-2 border-b border-r border-border bg-surface px-3 py-1.5", r.level === 1 && "pl-8 text-[13px]")}>
+              <div className={cn("sticky left-0 z-10 flex min-h-12 min-w-0 items-center gap-2 overflow-hidden border-b border-r border-border bg-surface px-3 py-1.5", r.level === 1 && "pl-8 text-[13px]")}>
                 {r.code && <span className="shrink-0 font-mono text-xs text-muted">{r.code}</span>}
-                <span className={cn("min-w-0 flex-1", r.level === 0 && "font-medium")}>{title}</span>
+                <span className={cn("min-w-0 flex-1", r.level === 0 && "font-medium")}>{title}
+                  {r.note && <span className={cn("block text-xs", r.tone === "late" ? "text-danger" : "text-muted")}>{r.note}</span>}</span>
                 {r.badge && <span className="shrink-0"><Badge tone={r.badge.tone}>{r.badge.label}</Badge></span>}
               </div>
-              <div className="relative min-h-10 border-b border-border">
+              <div className="relative min-h-12 overflow-hidden border-b border-border">
                 {ticks.map((d) => <span key={d} aria-hidden className="absolute inset-y-0 border-l border-border/60" style={{ left: `${ganttPos(d, from, to).pct}%` }} />)}
                 {todayLine}
                 {bar && !(bar.a.clipped === "after" || bar.b.clipped === "before") && (
@@ -69,10 +73,6 @@ export async function Gantt({ rows, from, to, zoom, today }: { rows: GanttRow[];
                   <span className={cn("absolute top-1/2 -translate-y-1/2 text-xs", r.tone === "late" ? "text-danger" : "text-muted", ms.clipped === "before" ? "left-1" : "right-1")}>
                     {ms.clipped === "before" ? "◀ " : ""}{short(r.milestone!)}{ms.clipped === "after" ? " ▶" : ""}
                   </span>
-                )}
-                {r.note && ms && !ms.clipped && (
-                  <span className={cn("absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-xs", r.tone === "late" ? "text-danger" : "text-muted")}
-                    style={ms.pct > 70 ? { right: `${100 - ms.pct + 1.5}%` } : { left: `calc(${ms.pct}% + 12px)` }}>{r.note}</span>
                 )}
               </div>
             </div>

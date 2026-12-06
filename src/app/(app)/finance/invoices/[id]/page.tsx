@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { DeleteRow, InvoiceActions, LinesFromPo } from "@/components/finance/finance-client";
+import { DeleteRow, InvoiceActions, InvoiceToPayroll, LinesFromPo } from "@/components/finance/finance-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -58,7 +58,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         actions={can(user.role, "finance.edit") ? <span className="inline-flex flex-wrap gap-2">
           {edit && <EditRecordTrigger kind="invoice" title={String(inv.number)} initial={inv} context={{ project_id: String(inv.project_id), direction: String(inv.direction) }} options={data.options}
             className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>}
-          <InvoiceActions id={id} status={String(inv.status)} deletable={false} /></span> : null} />
+          <InvoiceActions id={id} status={String(inv.status)} deletable={false} />
+          {inv.direction === "fournisseur" && inv.kind === "facture" && inv.status !== "annulee" && can(user.role, "hr.costs")
+            && <InvoiceToPayroll invoiceId={id} number={String(inv.number)} after="/finance?view=paie" />}</span> : null} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-4">
         {([["fields.issue_date", fmt.dateTime(new Date(String(inv.issue_date)), { dateStyle: "medium" })], ["fields.amount_ht", money(inv.amount_ht)],

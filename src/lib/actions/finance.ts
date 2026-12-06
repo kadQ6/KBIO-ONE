@@ -98,6 +98,7 @@ const DELETABLE = {
   invoice: { table: "invoices", cap: "finance.edit" }, expense: { table: "expenses", cap: "finance.edit" },
   allocation: { table: "payment_allocations", cap: "finance.edit" }, payment: { table: "payments", cap: "finance.edit" },
   invoiceLine: { table: "invoice_lines", cap: "finance.edit" },
+  payrollRun: { table: "payroll_runs", cap: "finance.edit" }, payrollPayment: { table: "payroll_payments", cap: "finance.edit" },
 } as const;
 
 /** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations, paiements non rapprochés ; jamais une pièce validée). */
@@ -297,14 +298,29 @@ export async function importBankStatementAction(accountId: string, form: FormDat
   }
 }
 
+/** Rapprochement d'une ligne bancaire avec un paiement tiers, ou une paie (identifiant préfixé « paie: »). Sans paiement : annulation. */
 export async function reconcileAction(transactionId: string, paymentId: string | null): Promise<ActionState> {
   return run(async () => {
     await requireCapability("finance.edit");
-    const p = paymentId ? uuid.parse(paymentId) : null;
-    const res = await dbAsCurrentUser((tx) => p
-      ? tx`UPDATE bank_transactions SET payment_id = ${p} WHERE id = ${uuid.parse(transactionId)} AND payment_id IS NULL`
-      : tx`UPDATE bank_transactions SET payment_id = NULL, reconciled_by = NULL, reconciled_at = NULL WHERE id = ${uuid.parse(transactionId)}`);
+    const t = uuid.parse(transactionId);
+    const payroll = paymentId?.startsWith("paie:") ? uuid.parse(paymentId.slice(5)) : null;
+    const p = paymentId && !payroll ? uuid.parse(paymentId) : null;
+    const res = await dbAsCurrentUser((tx) => payroll
+      ? tx`UPDATE bank_transactions SET payroll_payment_id = ${payroll} WHERE id = ${t} AND payment_id IS NULL AND payroll_payment_id IS NULL`
+      : p
+        ? tx`UPDATE bank_transactions SET payment_id = ${p} WHERE id = ${t} AND payment_id IS NULL AND payroll_payment_id IS NULL`
+        : tx`UPDATE bank_transactions SET payment_id = NULL, payroll_payment_id = NULL, reconciled_by = NULL, reconciled_at = NULL WHERE id = ${t}`);
     if (res.count === 0) throw forbidden();
+  });
+}
+
+/** Facture fournisseur saisie à tort pour la paie → versement de paie (paiements et rapprochements repris ; facture et commande annulées). */
+export async function invoiceToPayrollAction(invoiceId: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    await requireCapability("hr.costs");
+    await dbAsCurrentUser((tx) => tx`SELECT app.invoice_to_payroll(${uuid.parse(invoiceId)})`);
+    revalidatePath("/resources");
   });
 }
 

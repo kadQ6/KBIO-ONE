@@ -425,7 +425,9 @@
     "transport": "Transport (vols, véhicule…)",
     "lodging": "Hébergement",
     "needed_on": "Besoin le",
-    "po_line_id": "Ligne de commande"
+    "po_line_id": "Ligne de commande",
+    "period": "Mois de paie",
+    "run_id": "Paie"
   },
   "enums": {
     "orgKind": {
@@ -1269,7 +1271,8 @@
       "banque": "Banque",
       "clotures": "Clôtures",
       "tva": "TVA à récupérer",
-      "tresorerie": "Vue d'ensemble"
+      "tresorerie": "Vue d'ensemble",
+      "paie": "Paie"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1489,6 +1492,28 @@
       "rentabilite": "Rentabilité",
       "tresorerieHint": "Trésorerie = argent réellement encaissé et décaissé. La marge est suivie à part, dans Rentabilité.",
       "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement."
+    },
+    "payroll": {
+      "title": "Paie",
+      "new": "Nouveau versement de paie",
+      "empty": "Aucun versement de paie.",
+      "hint": "Salaires nets et charges sociales à décaisser, par entité et par mois. Ce ne sont ni des factures fournisseurs, ni des commandes : le coût des projets vient des affectations RH (Ressources › Équipes).",
+      "pay": "Enregistrer un paiement",
+      "paid": "Payé",
+      "open": "Reste à payer",
+      "payments": "Paiements",
+      "totals": "Reste à payer par devise",
+      "requalify": "Requalifier en paie",
+      "requalifyConfirm": "Requalifier « {number} » en versement de paie ?\n\nLa facture et sa commande seront annulées (conservées pour la trace), les paiements et rapprochements bancaires repris dans la paie, et l'organisation archivée si elle ne sert plus.",
+      "requalified": "Requalifiée en paie.",
+      "err": {
+        "overPaid": "Paiement supérieur au reste à payer de la paie.",
+        "paid": "Paie déjà payée : supprimez d'abord ses paiements (entité et devise non modifiables).",
+        "sharedPayment": "Un paiement de cette facture règle aussi d'autres factures : corrigez-le d'abord dans Finances › Paiements.",
+        "notEligible": "Seule une facture fournisseur non annulée et sans avoir peut être requalifiée en paie.",
+        "duplicate": "Une paie porte déjà cette référence pour cette entité."
+      },
+      "bankLabel": "Paie {ref}"
     }
   },
   "bio": {

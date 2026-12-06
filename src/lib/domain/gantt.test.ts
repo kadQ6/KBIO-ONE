@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ganttPos, ganttTicks, ganttWindow } from "./gantt";
+import { ganttLabelEvery, ganttPos, ganttTicks, ganttWindow, ganttZoomFor } from "./gantt";
 
 describe("planning (échelle)", () => {
   it("fenêtre selon le zoom", () => {
@@ -14,5 +14,18 @@ describe("planning (échelle)", () => {
     expect(ganttTicks("2026-12-02", "2026-12-20", "semaine")).toEqual(["2026-12-07", "2026-12-14"]);
     expect(ganttTicks("2026-11-15", "2027-02-10", "mois")).toEqual(["2026-12-01", "2027-01-01", "2027-02-01"]);
     expect(ganttTicks("2026-11-15", "2027-08-10", "trimestre")).toEqual(["2027-01-01", "2027-04-01", "2027-07-01"]);
+  });
+});
+
+describe("lisibilité de la frise", () => {
+  it("libellés espacés : au plus 10, traits conservés", () => {
+    expect(ganttLabelEvery(8)).toBe(1);
+    expect(ganttLabelEvery(24)).toBe(3);
+    expect(ganttLabelEvery(0)).toBe(1);
+  });
+  it("zoom selon la durée affichée", () => {
+    expect(ganttZoomFor("2026-12-01", "2027-02-01")).toBe("semaine");
+    expect(ganttZoomFor("2026-01-01", "2026-10-01")).toBe("mois");
+    expect(ganttZoomFor("2025-01-01", "2027-03-01")).toBe("trimestre");
   });
 });

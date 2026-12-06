@@ -2,7 +2,7 @@ import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
 import { Gantt, buildGanttRows } from "@/components/planning/gantt";
-import { ganttWindow } from "@/lib/domain/gantt";
+import { ganttWindow, ganttZoomFor } from "@/lib/domain/gantt";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
@@ -255,13 +255,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           {(q.milestones ?? []).length > 0 && (() => {
             const w = ganttWindow(today, "mois");
             const dates = q.milestones!.map((m) => String(m.due_iso)).sort();
-            const from = dates[0]! < w.from ? dates[0]! : w.from;
-            const to = dates.at(-1)! > w.to ? dates.at(-1)! : w.to;
+            // Marge de 3 semaines autour des jalons extrêmes : aucun losange collé au bord
+            const pad = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+            const from = dates[0]! < w.from ? pad(dates[0]!, -21) : w.from;
+            const to = dates.at(-1)! > w.to ? pad(dates.at(-1)!, 21) : w.to;
             const rows = buildGanttRows([{ id, code: String(p.code), title: String(p.title), start_date: null, end_date: null }],
               q.milestones!.map((m) => ({ id: String(m.id), project_id: id, title: String(m.title), due_date: String(m.due_iso), status: String(m.status),
                 achieved_on: (m.achieved_iso as string) ?? null, depends_due: (m.depends_due as string) ?? null })),
               today, { late: (n) => t("planning.lateBy", { days: n }), health: (h) => t(`planning.health.${h}`), withProjects: false });
-            return <div className="mb-4"><Gantt rows={rows} from={from} to={to} zoom="mois" today={today} /></div>;
+            return <div className="mb-4"><Gantt rows={rows} from={from} to={to} zoom={ganttZoomFor(from, to)} today={today} /></div>;
           })()}
           {(q.milestones ?? []).length === 0 ? <EmptyState title={t("projects.milestonesEmpty")} /> : (
             <DataTable rows={q.milestones!} rowKey={(r) => String(r.id)}
