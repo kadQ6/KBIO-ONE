@@ -1186,7 +1186,21 @@
       "nextLate": "Action {days} d overdue",
       "nextIn": "Action in {days} d",
       "noNext": "No next action",
-      "probabilityHint": "Probability switches to the new stage's default unless it was entered manually."
+      "probabilityHint": "Probability switches to the new stage's default unless it was entered manually.",
+      "dropHere": "Drop here",
+      "wonHint": "This year · the card opens the created project",
+      "toConvert": "Project to create",
+      "kpi": {
+        "total": "Total pipeline",
+        "totalSub": "{count, plural, one {# open priced opportunity} other {# open priced opportunities}}",
+        "weighted": "Weighted pipeline",
+        "weightedSub": "amount × probability, by currency",
+        "won": "Won in {year}",
+        "rate": "win rate {rate}%",
+        "noRate": "no opportunity closed this year",
+        "late": "Overdue follow-ups",
+        "lateSub": "next action overdue"
+      }
     }
   },
   "finance": {
@@ -1395,7 +1409,16 @@
       "treasuryHint": "Project receipts − disbursements",
       "pipeline": "Weighted pipeline",
       "noPipeline": "No priced opportunity",
-      "health": "Health"
+      "health": "Health",
+      "margin": "Gross margin",
+      "marginSub": "{amount} on projects with a contract",
+      "marginNone": "no project with a contract",
+      "expected": "Expected receipts",
+      "expectedEmpty": "No client invoice to issue or collect.",
+      "toIssue": "Invoice to issue (draft)",
+      "dueOn": "Due on {date}",
+      "lateSince": "Overdue since {date}",
+      "noDue": "No due date"
     },
     "chart": {
       "title": "Invoiced and collected per month — {currency} (last 6 months, incl. VAT)",
@@ -1584,7 +1607,23 @@
     "codesHint": "Codes are checked on sync (existing equipment only).",
     "finishedHint": "Intervention completed (result required)",
     "photosPending": "Intervention synced, photos still to send: sync again.",
-    "mine": "My ongoing interventions"
+    "mine": "My ongoing interventions",
+    "offlineBanner": "Offline · {n, plural, =0 {nothing pending} one {# item pending} other {# items pending}}",
+    "stepOf": "Step {n} of {total}",
+    "steps": {
+      "identification": "Intervention",
+      "equipment": "Equipment",
+      "work": "Work and measurements",
+      "findings": "Findings and photos",
+      "result": "Result and signature"
+    },
+    "next": "Next: {step}",
+    "previous": "Back",
+    "resultShort": {
+      "conforme": "Compliant",
+      "conforme_reserves": "Reservation",
+      "non_conforme": "Non-compl."
+    }
   },
   "inbox": {
     "title": "K'Inbox",
@@ -2404,6 +2443,24 @@
         "currency": "Currency"
       },
       "pasteErrors": "{failed} of {total} cell(s) rejected (invalid value or locked line)."
-    }
+    },
+    "views": {
+      "lignes": "Order lines",
+      "factures": "Supplier invoices"
+    },
+    "kpi": {
+      "vatLink": "See VAT to recover",
+      "toPay": "Supplier invoices to pay",
+      "toPayLate": "{n, plural, =0 {none overdue} one {# overdue} other {# overdue}}",
+      "fx": "Today's EUR/DJF rate",
+      "fxSub": "entered on {date}, used for conversions",
+      "fxMissing": "No rate entered: enter today's rate"
+    },
+    "invoicesEmpty": "No supplier invoice.",
+    "payment": "Payment",
+    "paid": "Paid",
+    "toPay": "To pay",
+    "vatRecovered": "VAT recovered",
+    "vatLate": "Overdue"
   }
 }
