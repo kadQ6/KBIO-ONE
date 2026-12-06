@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
+import { BillingChart } from "@/components/finance/billing-chart";
+import { projectHealth } from "@/lib/domain/today";
 import { BankImport, CloseMonth, CopyText, DeleteRow, Reconcile, VatRecoveryEditor } from "@/components/finance/finance-client";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
@@ -16,7 +18,7 @@ import { cn, isoDay } from "@/lib/utils";
 export const metadata = { title: "Finances" };
 const VIEWS = ["synthese", "creances", "fournisseurs", "tva", "paiements", "banque", "clotures"] as const;
 type View = (typeof VIEWS)[number];
-type SP = { view?: string; entity?: string; account?: string; all?: string };
+type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("finance.view");
@@ -39,6 +41,25 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       r.projects = await tx`SELECT p.id, p.code, p.title, p.currency, p.status, le.code AS entity_code FROM projects p JOIN legal_entities le ON le.id = p.legal_entity_id
         WHERE p.archived_at IS NULL AND p.status <> 'annule' AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.code LIMIT 300`;
       fin = await loadFinance(tx, r.projects.map((p) => String(p.id)));
+      // Vue direction : facturé / encaissé des 6 derniers mois, pipeline pondéré, TVA à récupérer, santé des projets
+      r.months = await tx`WITH m AS (SELECT to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', current_date) - interval '5 months', date_trunc('month', current_date), interval '1 month') d)
+        SELECT m.month, c.currency,
+          coalesce((SELECT sum(i.amount_ttc) FROM invoices i JOIN projects p ON p.id = i.project_id WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee'
+             AND i.currency = c.currency AND to_char(i.issue_date, 'YYYY-MM') = m.month AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}), 0)::float8 AS invoiced,
+          coalesce((SELECT sum(a.amount) FROM payment_allocations a JOIN payments py ON py.id = a.payment_id JOIN invoices i ON i.id = a.invoice_id JOIN projects p ON p.id = i.project_id
+             WHERE i.direction = 'client' AND i.currency = c.currency AND to_char(py.paid_on, 'YYYY-MM') = m.month AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}), 0)::float8 AS collected
+        FROM m CROSS JOIN (SELECT DISTINCT i.currency FROM invoices i WHERE i.direction = 'client' AND i.status = 'validee') c ORDER BY c.currency, m.month`;
+      r.pipeline = can(user.role, "business.view") ? await tx`SELECT currency, sum(estimated_amount * coalesce(probability, 0) / 100)::float8 AS weighted, count(*)::int AS n
+        FROM opportunities WHERE archived_at IS NULL AND stage IN ('detecte','qualifie','go_nogo','consultation','chiffrage','offre_envoyee','negociation') AND estimated_amount IS NOT NULL
+          AND ${entity ? tx`legal_entity_id = ${entity}` : tx`true`} GROUP BY currency` : [];
+      r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM invoices i JOIN projects p ON p.id = i.project_id LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
+        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0 AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
+          AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} GROUP BY i.currency`;
+      r.health = await tx`SELECT p.id, p.status,
+          (SELECT count(*)::int FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule') AND m.due_date < current_date) AS late_ms,
+          (SELECT count(*)::int FROM reservations x WHERE x.project_id = p.id AND x.status <> 'levee' AND x.is_blocking) AS blocking,
+          (SELECT count(*)::int FROM risks k WHERE k.project_id = p.id AND k.status <> 'clos' AND k.criticity >= 15) AS crit_risks
+        FROM projects p WHERE p.id = ANY(${r.projects.map((p) => String(p.id))}::uuid[])`;
     } else if (view === "creances" || view === "fournisseurs") {
       r.invoices = await tx`SELECT i.*, o.name AS org_name, p.code AS project_code, p.id AS pid,
           (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE invoice_id = i.id) AS allocated,
@@ -125,9 +146,41 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           for (const k of Object.keys(c)) c[k] = c[k]!.plus((f as unknown as Record<string, Decimal>)[k]!);
           byCcy.set(String(p.currency), c);
         }
+        const ccys = [...byCcy.keys()];
+        const ccy = sp.ccy && byCcy.has(sp.ccy) ? sp.ccy : ([...byCcy.entries()].sort((a, b) => b[1].invoiced!.cmp(a[1].invoiced!))[0]?.[0] ?? null);
+        const k = ccy ? byCcy.get(ccy)! : null;
+        const months = ccy ? (r.months ?? []).filter((m) => m.currency === ccy).map((m) => ({ month: String(m.month), invoiced: Number(m.invoiced), collected: Number(m.collected) })) : [];
+        const pipe = (r.pipeline ?? []).find((x) => x.currency === ccy);
+        const vat = (r.vatOpen ?? []).find((x) => x.currency === ccy);
+        const health = new Map((r.health ?? []).map((h) => [String(h.id), projectHealth({ status: String(h.status), blocking: Number(h.blocking), late_ms: Number(h.late_ms), crit_risks: Number(h.crit_risks) })]));
+        const collectedPct = k && !k.invoiced!.isZero() ? Math.min(100, k.collected!.div(k.invoiced!).mul(100).toNumber()) : null;
+        const tile = (label: string, val: string, sub?: React.ReactNode, tone?: string) => (
+          <Card><p className="text-xs text-muted">{label}</p><p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone)}>{val}</p>{sub ? <div className="mt-1 text-xs text-muted">{sub}</div> : null}</Card>
+        );
         return (
           <>
             {entityFilter}
+            {k && ccy && (
+              <section className="mb-4 space-y-4" aria-label={t("finance.direction.title")}>
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span className="text-xs text-muted">{t("finance.direction.currency")}</span>
+                  {ccys.map((c) => <Link key={c} href={`/finance?view=synthese&ccy=${c}${entity ? `&entity=${entity}` : ""}`} aria-current={c === ccy ? "page" : undefined}
+                    className={cn("rounded-full border px-2.5 py-0.5 text-xs", c === ccy ? "border-accent bg-accent/10 font-medium" : "border-border hover:bg-surface-2")}>{c}</Link>)}
+                </div>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+                  {tile(t("finance.kpi.invoiced"), money(k.invoiced!.toString(), ccy))}
+                  {tile(t("finance.kpi.collected"), money(k.collected!.toString(), ccy), collectedPct !== null
+                    ? <><div className="h-1.5 overflow-hidden rounded bg-surface-2"><div className="h-full bg-accent" style={{ width: `${collectedPct}%` }} /></div><span>{t("finance.direction.collectedPct", { pct: fmt.number(collectedPct, { maximumFractionDigits: 0 }) })}</span></> : undefined)}
+                  {tile(t("finance.kpi.receivableDue"), money(k.receivableDue!.toString(), ccy), undefined, k.receivableDue!.gt(0) ? "text-danger" : undefined)}
+                  {tile(t("finance.kpi.treasury"), money(k.treasury!.toString(), ccy), t("finance.direction.treasuryHint"), k.treasury!.isNegative() ? "text-danger" : undefined)}
+                  {tile(t("finance.direction.pipeline"), pipe ? money(String(pipe.weighted), ccy) : "—", pipe ? t("business.openCount", { count: Number(pipe.n) }) : t("finance.direction.noPipeline"))}
+                  {tile(t("finance.vat.title"), vat ? money(String(vat.amount), ccy) : money("0", ccy), <Link href="/finance?view=tva" className="text-accent hover:underline">{t("finance.views.tva")}</Link>, vat ? "text-warn" : undefined)}
+                </div>
+                {months.length > 0 && (
+                  <Card><p className="mb-2 text-sm font-medium">{t("finance.chart.title", { currency: ccy })}</p><BillingChart months={months} currency={ccy} /></Card>
+                )}
+              </section>
+            )}
             {byCcy.size > 0 && (
               <Card className="mb-4">
                 <p className="mb-2 text-xs text-muted">{t("finance.byCurrency")}</p>
@@ -152,6 +205,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 { key: "t", header: t("finance.kpi.treasury"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.treasury.isNegative() ? "text-danger" : undefined}>{money(f.treasury.toString(), String(p.currency))}</span> },
                 { key: "r", header: t("finance.kpi.receivableDue"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.receivableDue.gt(0) ? "text-danger" : undefined}>{money(f.receivableDue.toString(), String(p.currency))}</span> },
                 { key: "m", header: t("finance.kpi.margin"), className: "text-right whitespace-nowrap", render: ({ p, f }) => f.margin ? <>{money(f.margin.toString(), String(p.currency))}<span className="block text-xs text-muted">{fmt.number(f.marginRate!.mul(100).toNumber(), { maximumFractionDigits: 1 })} %</span></> : "—" },
+                { key: "h", header: t("finance.direction.health"), render: ({ p }) => { const h = health.get(String(p.id)) ?? "ok";
+                  return <Badge tone={h === "critique" ? "danger" : h === "vigilance" ? "warn" : "ok"}>{t(`planning.health.${h}`)}</Badge>; } },
               ]} />
             )}
           </>
