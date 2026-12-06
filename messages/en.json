@@ -422,7 +422,8 @@
     "purpose": "Mission purpose",
     "transport": "Transport (flights, vehicle…)",
     "lodging": "Accommodation",
-    "needed_on": "Needed on"
+    "needed_on": "Needed on",
+    "po_line_id": "Order line"
   },
   "enums": {
     "orgKind": {
@@ -1243,7 +1244,23 @@
       "allocate": "Allocate a payment",
       "priceAlert": "Invoiced > ordered",
       "dunning": "Reminder draft",
-      "original": "Original"
+      "original": "Original",
+      "lines": {
+        "title": "Lines",
+        "new": "Add a line",
+        "fromPo": "Copy received lines from the order",
+        "nothingToBill": "No received quantity left to bill on this order.",
+        "hint": "Invoice net amount and tax = sum of lines (recalculated automatically).",
+        "headerOnly": "Invoice entered at header level (net / tax). Add lines to detail it: the header will then be computed from the lines.",
+        "poLine": "Order, line {n}",
+        "check": "Order check",
+        "priceGap": "Price ≠ order ({price})",
+        "overReceived": "Billed {billed} > received {received}",
+        "matched": "Matched",
+        "issues": "{n} line(s) differ from the order (price or received quantity): check before validating.",
+        "detail": "Detail ({n})",
+        "detailEmpty": "Detail"
+      }
     },
     "expenses": {
       "title": "Expense claims",

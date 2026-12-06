@@ -113,6 +113,28 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await page.fill("dialog[open] #f-invoice-issue_date", iso());
     await page.fill("dialog[open] #f-invoice-amount_ht", "600");
     await submit(page);
+    // Factures détaillées : la facture client est ventilée en lignes (l'en-tête est recalculé : 3 000 + 600 TVA),
+    // la facture fournisseur reprend les quantités reçues de la commande (6 × 100 USD = 600)
+    await page.getByRole("row").filter({ hasText: `FC-${id}` }).getByRole("link", { name: /Détail/ }).click();
+    await expect(page.getByText(/Facture saisie en en-tête/)).toBeVisible();
+    for (const [desc, q, pu] of [["Prestation installation", "2", "1250"], ["Formation", "1", "500"]] as const) {
+      await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+      await page.fill("dialog[open] #f-invoiceLine-description", desc);
+      await page.fill("dialog[open] #f-invoiceLine-quantity", q);
+      await page.fill("dialog[open] #f-invoiceLine-unit_price", pu);
+      await page.fill("dialog[open] #f-invoiceLine-tax_pct", "20");
+      await submit(page);
+    }
+    await expect(page.getByRole("row").filter({ hasText: "Prestation installation" })).toContainText(/2[\s ]500,00/);
+    await expect(page.locator("dd", { hasText: /^3[\s ]600,00/ })).toBeVisible();
+    await page.goto(`${projectUrl}?tab=finances`);
+    await expect(page.getByRole("row").filter({ hasText: `FC-${id}` }).getByRole("link", { name: "Détail (2)" })).toBeVisible();
+    await page.getByRole("row").filter({ hasText: `FF-${id}` }).getByRole("link", { name: /Détail/ }).click();
+    await clickAndSettle(page, "Reprendre les lignes reçues de la commande");
+    await expect(page.getByRole("row").filter({ hasText: "Moniteur multiparamétrique" })).toContainText(/600,00/);
+    await expect(page.getByText(/Commande, ligne 1/).first()).toBeVisible();
+    await page.goto(`${projectUrl}?tab=finances`);
+
     for (const num of [`FC-${id}`, `FF-${id}`]) {
       const row = page.getByRole("row").filter({ hasText: num });
       await row.getByRole("button", { name: "Valider", exact: true }).click();

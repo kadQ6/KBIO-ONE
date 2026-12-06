@@ -113,3 +113,16 @@ describe("banque", () => {
     expect(s).toEqual([{ transactionId: "t1", paymentId: "p1", score: expect.any(Number) }]);
   });
 });
+
+describe("factures en lignes", () => {
+  it("montants de ligne (remise puis TVA, arrondis au centime) et rapprochement commande", async () => {
+    const { invoiceLineAmounts, poLineMatch } = await import("./finance");
+    const a = invoiceLineAmounts({ quantity: "6", unit_price: "250", discount_pct: "10", tax_pct: "20" });
+    expect([a.ht.toString(), a.tax.toString(), a.ttc.toString()]).toEqual(["1350", "270", "1620"]);
+    expect(invoiceLineAmounts({ quantity: "1", unit_price: "80.555", discount_pct: "0", tax_pct: "20" }).tax.toString()).toBe("16.11");
+    const po = { unit_price: "250", quantity: "10", received_qty: "6", billed_other: "4" };
+    expect(poLineMatch({ quantity: "2", unit_price: "250", discount_pct: "0" }, po)).toMatchObject({ priceGap: false, overReceived: false });
+    expect(poLineMatch({ quantity: "3", unit_price: "260", discount_pct: "0" }, po)).toMatchObject({ priceGap: true, overReceived: true, overOrdered: false });
+    expect(poLineMatch({ quantity: "2", unit_price: "250", discount_pct: "10" }, po).priceGap).toBe(true);
+  });
+});

@@ -47,6 +47,7 @@ const DELETABLE = {
   receipt: { table: "receipts", cap: "purchases.edit" }, budgetLine: { table: "budget_lines", cap: "finance.edit" },
   invoice: { table: "invoices", cap: "finance.edit" }, expense: { table: "expenses", cap: "finance.edit" },
   allocation: { table: "payment_allocations", cap: "finance.edit" }, payment: { table: "payments", cap: "finance.edit" },
+  invoiceLine: { table: "invoice_lines", cap: "finance.edit" },
 } as const;
 
 /** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations, paiements non rapprochés ; jamais une pièce validée). */
@@ -56,6 +57,34 @@ export async function deleteFinanceRowAction(kind: keyof typeof DELETABLE, id: s
     await requireCapability(d.cap);
     const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(d.table)} WHERE id = ${uuid.parse(id)}`);
     if (res.count === 0) throw forbidden();
+  });
+}
+
+/* ---------------------------------------------------------------- Lignes de facture */
+
+/** Facture fournisseur brouillon sans ligne : reprend les lignes reçues et non encore facturées de sa commande. */
+export async function invoiceLinesFromPoAction(invoiceId: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const n = await dbAsCurrentUser(async (tx, u) => {
+      const [inv] = await tx`SELECT id, po_id, status, direction FROM invoices WHERE id = ${uuid.parse(invoiceId)}`;
+      if (!inv || !inv.po_id || inv.status !== "brouillon" || inv.direction !== "fournisseur") throw forbidden();
+      const [has] = await tx`SELECT count(*)::int AS n FROM invoice_lines WHERE invoice_id = ${inv.id}`;
+      if (has!.n > 0) return 0;
+      const lines = await tx`SELECT l.id, l.line_no, l.designation, l.unit, l.unit_price, l.tax_pct,
+          l.received_qty - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+            WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0) AS todo
+        FROM po_lines l WHERE l.po_id = ${inv.po_id} ORDER BY l.line_no`;
+      let k = 0;
+      for (const l of lines) {
+        if (Number(l.todo) <= 0) continue;
+        await tx`INSERT INTO invoice_lines ${tx({ tenant_id: u.tenantId, invoice_id: inv.id, position: Number(l.line_no) * 10, description: l.designation, quantity: l.todo,
+          unit: l.unit, unit_price: l.unit_price, tax_pct: l.tax_pct, po_line_id: l.id })}`;
+        k++;
+      }
+      return k;
+    });
+    if (n === 0) return { error: "finance.invoices.lines.nothingToBill" };
   });
 }
 

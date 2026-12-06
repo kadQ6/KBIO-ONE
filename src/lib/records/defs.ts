@@ -39,7 +39,7 @@ const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v 
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
 export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts"
-  | "technicians" | "protocols" | "tools" | "hrPeople";
+  | "technicians" | "protocols" | "tools" | "hrPeople" | "poLines";
 
 export interface FieldSpec {
   name: string;
@@ -509,7 +509,7 @@ export const RECORD_DEFS = {
     capability: "finance.edit",
     schema: z.object({
       project_id: reqId, direction: z.enum(["client", "fournisseur"]), kind: z.enum(["facture", "avoir"]), credited_invoice_id: id,
-      org_id: reqId, po_id: id, number: req(100), issue_date: reqDate, due_date: date, currency, amount_ht: dec(0), tax_amount: optDec().transform((v) => v ?? "0"),
+      org_id: reqId, po_id: id, number: req(100), issue_date: reqDate, due_date: date, currency, amount_ht: optDec().transform((v) => v ?? "0"), tax_amount: optDec().transform((v) => v ?? "0"),
       notes: txt(5000),
     }),
     fields: [
@@ -521,10 +521,27 @@ export const RECORD_DEFS = {
       { name: "po_id", type: "select", source: "pos", full: true },
       { name: "number", type: "text", required: true }, { name: "currency", type: "text", max: 3, required: true },
       { name: "issue_date", type: "date", required: true }, { name: "due_date", type: "date" },
-      { name: "amount_ht", type: "text", required: true }, { name: "tax_amount", type: "text", defaultValue: "0" },
+      { name: "amount_ht", type: "text", defaultValue: "0" }, { name: "tax_amount", type: "text", defaultValue: "0" },
       { name: "notes", type: "textarea", full: true },
     ],
     revalidate: ["/projects/:project", "layout:/finance"],
+  },
+  invoiceLine: {
+    table: "invoice_lines",
+    capability: "finance.edit",
+    schema: z.object({
+      invoice_id: reqId, position: intRange(0, 100000).default(0), description: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0),
+      discount_pct: pct, tax_pct: pct, po_line_id: id,
+    }),
+    fields: [
+      { name: "invoice_id", type: "text", hidden: true, required: true },
+      { name: "description", type: "text", required: true, full: true },
+      { name: "quantity", type: "text", required: true }, { name: "unit", type: "text" },
+      { name: "unit_price", type: "text", required: true }, { name: "discount_pct", type: "text", defaultValue: "0" },
+      { name: "tax_pct", type: "text", defaultValue: "0" }, { name: "position", type: "number" },
+      { name: "po_line_id", type: "select", source: "poLines", full: true },
+    ],
+    revalidate: ["layout:/projects", "layout:/finance"],
   },
   expense: {
     table: "expenses",

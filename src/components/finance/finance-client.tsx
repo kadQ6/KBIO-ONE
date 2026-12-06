@@ -8,7 +8,7 @@ import { Input, Select, Textarea } from "@/components/ui/field";
 import { SidePanel } from "@/components/ui/side-panel";
 import type { Option } from "@/components/records/record-form";
 import {
-  allocatePaymentAction, closeMonthAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
+  allocatePaymentAction, closeMonthAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
   recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, validateBudgetAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
@@ -78,6 +78,12 @@ export function InvoiceActions({ id, status, deletable }: { id: string; status: 
   if (status === "validee") items.push({ label: t("cancel"), action: () => setInvoiceStatusAction(id, "annulee"), confirm: tc("confirmDelete") });
   if (deletable && status === "brouillon") items.push({ label: tc("delete"), action: () => deleteFinanceRowAction("invoice", id), confirm: tc("confirmDelete") });
   return <ActionButtons items={items} />;
+}
+
+/** Facture fournisseur liée à une commande : reprise des lignes reçues non facturées. */
+export function LinesFromPo({ invoiceId }: { invoiceId: string }) {
+  const t = useTranslations("finance.invoices.lines");
+  return <ActionButtons items={[{ label: t("fromPo"), action: () => invoiceLinesFromPoAction(invoiceId), variant: "outline" }]} />;
 }
 
 export function ExpenseActions({ id, status }: { id: string; status: string }) {

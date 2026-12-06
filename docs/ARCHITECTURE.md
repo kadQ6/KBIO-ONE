@@ -87,6 +87,7 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 ## Autorisation d'exploitation
 - `app.intervention_guard` (réécrit en 0017) : autoriser / refuser = décision humaine habilitée ; « suspendue » posée uniquement par `app.reservation_suspend` (trigger AFTER sur `reservations`, SECURITY DEFINER, drapeau de transaction `app.auto_suspend`) ; ré-autorisation contrôlée par `app.blocking_reservations`.
 - Réservations de pièces (0018) : `app.part_reservation_guard` (disponible du magasin), `app.reserved_qty`, `app.stock_guard` (réécrit : protège les réservations des autres), `app.stock_consume_reservation` (imputation), `app.intervention_release_reservations` (libération à la validation / annulation).
+- Lignes de facture (0019) : `invoice_lines` (montants générés), `app.invoice_line_guard` (brouillon seulement, ligne de commande de la même commande), `app.invoice_line_totals` + `app.invoice_totals` (en-tête = somme des lignes dès qu'il y en a) ; RLS `fin_read` / `fin_write` via `app.invoice_project`. Rapprochement ligne ↔ commande : `poLineMatch` (src/lib/domain/finance.ts).
 
 ## Formulaires
 - Formulaires à action (`useActionState`) : soumission via `submitKeepingValues` (`src/lib/form.ts`) pour éviter la réinitialisation automatique de React 19 en cas d'erreur.

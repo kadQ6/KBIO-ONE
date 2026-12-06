@@ -20,6 +20,7 @@ export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?
   const budget = budgets.find((b) => b.id === budgetId) ?? budgets[0];
   const budgetLines = budget ? await tx`SELECT * FROM budget_lines WHERE budget_id = ${budget.id as string} ORDER BY category, month NULLS FIRST, label` : [];
   const invoices = await tx`SELECT i.*, o.name AS org_name, po.reference AS po_ref, c.number AS credited_number,
+      (SELECT count(*)::int FROM invoice_lines WHERE invoice_id = i.id) AS line_count,
       (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE invoice_id = i.id) AS allocated,
       (SELECT coalesce(sum(amount_ttc), 0)::text FROM invoices x WHERE x.credited_invoice_id = i.id AND x.status = 'validee') AS credited
     FROM invoices i JOIN organizations o ON o.id = i.org_id LEFT JOIN purchase_orders po ON po.id = i.po_id LEFT JOIN invoices c ON c.id = i.credited_invoice_id
@@ -63,6 +64,8 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
             : <span className="font-medium">{String(i.number)}</span>}
           <span className="block text-xs text-muted">{String(i.org_name)}{i.po_ref ? ` · ${i.po_ref}` : direction === "fournisseur" && i.kind === "facture" ? "" : ""}
             {i.credited_number ? ` · ${t("finance.invoices.credit")} → ${i.credited_number}` : ""}</span>
+          <a href={`/finance/invoices/${i.id}`} className="block text-xs text-accent hover:underline">
+            {Number(i.line_count) > 0 ? t("finance.invoices.lines.detail", { n: Number(i.line_count) }) : t("finance.invoices.lines.detailEmpty")}</a>
           {direction === "fournisseur" && !i.po_id && i.kind === "facture" ? <Badge tone="warn">{t("finance.invoices.outsidePo")}</Badge> : null}
           {i.kind === "avoir" ? <Badge tone="info">{t("enums.invoiceKind.avoir")}</Badge> : null}
         </> },

@@ -4,7 +4,7 @@ import type { Option, OptionsMap } from "@/components/records/record-form";
 import type { OptionSource } from "@/lib/records/defs";
 
 /** Charge les listes d'options demandées (sous RLS, donc limitées au périmètre visible). */
-export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string; interventionId?: string } = {}): Promise<OptionsMap> {
+export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string; interventionId?: string; poId?: string } = {}): Promise<OptionsMap> {
   const out: OptionsMap = {};
   const map = async (rows: Promise<{ value: string; label: string }[]>): Promise<Option[]> => (await rows).map((r) => ({ value: r.value, label: r.label }));
   for (const s of new Set(sources)) {
@@ -38,6 +38,12 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
         // Instruments disponibles de la base ou communs ; l'échéance d'étalonnage est affichée, la validité contrôlée en base
         out.tools = await map(tx`SELECT id AS value, code || ' — ' || designation || coalesce(' (étal. → ' || to_char(calibration_due_on, 'DD/MM/YYYY') || ')', '') AS label
           FROM tools WHERE status = 'disponible' AND (project_id IS NULL OR project_id = ${ctx.projectId ?? null}::uuid) ORDER BY code LIMIT 1000`);
+        break;
+      case "poLines":
+        out.poLines = ctx.poId
+          ? await map(tx`SELECT id AS value, line_no || '. ' || designation || ' — ' || quantity::float || ' × ' || unit_price::float AS label FROM po_lines
+              WHERE po_id = ${ctx.poId} ORDER BY line_no`)
+          : [];
         break;
       case "hrPeople":
         out.hrPeople = await map(tx`SELECT p.id AS value, p.full_name || coalesce(' — ' || coalesce(le.code, o.name), '') AS label

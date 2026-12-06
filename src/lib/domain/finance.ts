@@ -209,3 +209,20 @@ export function bankDedupeKeys(lines: { booked_on: string; amount: string; label
     return `${base}|${n}`;
   });
 }
+
+/** Montants d'une ligne de facture (miroir des colonnes calculées en base). */
+export function invoiceLineAmounts(l: { quantity: Num; unit_price: Num; discount_pct: Num; tax_pct: Num }) {
+  const ht = D(l.quantity).mul(l.unit_price).mul(D(1).minus(D(l.discount_pct).div(100))).toDecimalPlaces(2);
+  const tax = ht.mul(l.tax_pct).div(100).toDecimalPlaces(2);
+  return { ht, tax, ttc: ht.plus(tax) };
+}
+
+/**
+ * Rapprochement d'une ligne de facture fournisseur avec sa ligne de commande (contrôle à trois voies, non bloquant) :
+ * écart de prix unitaire net, quantité facturée au total (autres factures validées + cette ligne) supérieure à la quantité reçue.
+ */
+export function poLineMatch(l: { quantity: Num; unit_price: Num; discount_pct: Num }, po: { unit_price: Num; quantity: Num; received_qty: Num; billed_other: Num }) {
+  const net = D(l.unit_price).mul(D(1).minus(D(l.discount_pct).div(100)));
+  const billed = D(po.billed_other).plus(l.quantity);
+  return { priceGap: !net.toDecimalPlaces(4).eq(D(po.unit_price).toDecimalPlaces(4)), overReceived: billed.gt(po.received_qty), overOrdered: billed.gt(po.quantity), billed };
+}

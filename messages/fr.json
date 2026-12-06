@@ -422,7 +422,8 @@
     "purpose": "Objet de la mission",
     "transport": "Transport (vols, véhicule…)",
     "lodging": "Hébergement",
-    "needed_on": "Besoin le"
+    "needed_on": "Besoin le",
+    "po_line_id": "Ligne de commande"
   },
   "enums": {
     "orgKind": {
@@ -1243,7 +1244,23 @@
       "allocate": "Affecter un paiement",
       "priceAlert": "Facturé > commandé",
       "dunning": "Brouillon de relance",
-      "original": "Original"
+      "original": "Original",
+      "lines": {
+        "title": "Lignes",
+        "new": "Ajouter une ligne",
+        "fromPo": "Reprendre les lignes reçues de la commande",
+        "nothingToBill": "Aucune quantité reçue restant à facturer sur cette commande.",
+        "hint": "Montant HT et TVA de la facture = somme des lignes (recalculés automatiquement).",
+        "headerOnly": "Facture saisie en en-tête (HT / TVA). Ajouter des lignes pour la détailler : l'en-tête sera alors calculé à partir des lignes.",
+        "poLine": "Commande, ligne {n}",
+        "check": "Contrôle commande",
+        "priceGap": "Prix ≠ commande ({price})",
+        "overReceived": "Facturé {billed} > reçu {received}",
+        "matched": "Conforme",
+        "issues": "{n} ligne(s) en écart avec la commande (prix ou quantité reçue) : vérifier avant validation.",
+        "detail": "Détail ({n})",
+        "detailEmpty": "Détail"
+      }
     },
     "expenses": {
       "title": "Notes de frais",
