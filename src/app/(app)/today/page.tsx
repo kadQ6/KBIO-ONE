@@ -6,6 +6,7 @@ import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize, projectHealth, totalsByCurrency, type Health } from "@/lib/domain/today";
+import { VAT_RECOVERY_LATE_MONTHS } from "@/lib/domain/finance";
 import { loadFavorites } from "@/lib/queries/favorites";
 import { aiStatus } from "@/lib/ai/client";
 import { loadOptions } from "@/lib/queries/options";
@@ -62,6 +63,13 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           - coalesce((SELECT sum(amount_ttc) FROM invoices c WHERE c.credited_invoice_id = i.id AND c.status = 'validee'), 0))::text AS open
       FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
       WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 30` : [];
+    // TVA récupérable en retard (décision V1 : 1 mois après la date de facture)
+    const vatLate = can(user.role, "finance.view") ? await tx`SELECT i.currency, sum(i.tax_amount)::text AS amount, count(*)::int AS n
+      FROM invoices i LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
+      WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
+        AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
+        AND (i.issue_date + make_interval(months => ${VAT_RECOVERY_LATE_MONTHS}))::date < current_date
+      GROUP BY i.currency ORDER BY i.currency` : [];
     const favorites = await loadFavorites(tx);
     // Échéances commerciales (14 jours, retards inclus) : remise d'offre, prochaine action, réponse fournisseur attendue
     const bizDue = can(user.role, "business.view") ? await tx`
@@ -92,7 +100,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
         (SELECT last_error FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
-    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, suspended, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue, favorites, goNoGo };
+    return { ai: (await aiStatus(tx)).ok, inbox, plansDue, toValidate, suspended, actions, milestones, risks, reservations, watch, options, overdue: overdue.filter((x) => Number(x.open) > 0).slice(0, 10), toApprove, bizDue, favorites, goNoGo, vatLate };
   });
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
@@ -288,6 +296,18 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                   ))}
                 </ul>
               )}
+            </Section>
+          )}
+
+          {data.vatLate.length > 0 && (
+            <Section id="tva" title={t("finance.vat.lateTitle")} count={data.vatLate.reduce((n, v) => n + Number(v.n), 0)}>
+              <ul className="space-y-2.5 text-sm">
+                {data.vatLate.map((v) => (
+                  <li key={String(v.currency)}><Link href="/finance?view=tva" className="text-fg hover:underline">
+                    {t("finance.vat.lateLine", { count: Number(v.n) })}</Link>
+                    <span className="block text-xs text-danger">{fmt.number(Number(v.amount), { style: "currency", currency: String(v.currency) })}</span></li>
+                ))}
+              </ul>
             </Section>
           )}
 

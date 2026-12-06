@@ -27,6 +27,8 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/annulation impossible/, "finance.err.cannotCancel"],
   [/lignes figées|fournisseur, devise et taux figés/, "finance.err.poLocked"],
   [/Approbation réservée/, "finance.err.approvalRole"],
+  [/TVA récupérable : facture/, "finance.vat.notEligible"],
+  [/TVA récupérable : date/, "finance.vat.dateBeforeInvoice"],
   [/Transition de commande interdite|Seule une demande/, "finance.err.poTransition"],
   [/non envoyée/, "finance.err.notSent"],
   [/Quantité reçue supérieure/, "finance.err.overReceipt"],

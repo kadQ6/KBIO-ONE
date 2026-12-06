@@ -2,21 +2,21 @@ import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
-import { BankImport, CloseMonth, CopyText, DeleteRow, Reconcile } from "@/components/finance/finance-client";
+import { BankImport, CloseMonth, CopyText, DeleteRow, Reconcile, VatRecoveryEditor } from "@/components/finance/finance-client";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
-import { dunningDraft, invoiceOpen, suggestReconciliations, type FinInvoice, type PaymentCandidate } from "@/lib/domain/finance";
+import { dunningDraft, invoiceOpen, suggestReconciliations, vatIsLate, vatLateFrom, type FinInvoice, type PaymentCandidate, type VatRecoveryStatus } from "@/lib/domain/finance";
 import { D, Decimal } from "@/lib/domain/money";
 import { loadFinance } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
 import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Finances" };
-const VIEWS = ["synthese", "creances", "fournisseurs", "paiements", "banque", "clotures"] as const;
+const VIEWS = ["synthese", "creances", "fournisseurs", "tva", "paiements", "banque", "clotures"] as const;
 type View = (typeof VIEWS)[number];
-type SP = { view?: string; entity?: string; account?: string };
+type SP = { view?: string; entity?: string; account?: string; all?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("finance.view");
@@ -48,6 +48,17 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
           AND ${view === "creances" ? tx`i.due_date < current_date` : tx`true`}
         ORDER BY i.due_date NULLS LAST LIMIT 500`;
+    } else if (view === "tva") {
+      // TVA des factures fournisseur validées ; absence de suivi = « à récupérer »
+      r.vat = await tx`SELECT i.id, i.number, i.issue_date::text AS issue_date, i.currency, i.tax_amount::text AS tax_amount, o.name AS org_name,
+          p.code AS project_code, p.id AS pid, le.code AS entity_code,
+          coalesce(v.status, 'a_recuperer') AS vat_status, v.declared_period, v.recovered_on::text AS recovered_on, v.notes AS vat_notes
+        FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id JOIN legal_entities le ON le.id = p.legal_entity_id
+        LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
+        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
+          AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
+          AND ${sp.all === "1" ? tx`true` : tx`coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')`}
+        ORDER BY i.issue_date LIMIT 500`;
     } else if (view === "paiements") {
       r.payments = await tx`SELECT p.*, o.name AS org_name, le.code AS entity_code, ba.name AS account_name,
           (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE payment_id = p.id) AS allocated,
@@ -163,6 +174,47 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 { key: "open", header: t("finance.invoices.open"), className: "text-right whitespace-nowrap font-medium", render: ({ i, open }) => money(open.toString(), String(i.currency)) },
                 { key: "draft", header: "", render: ({ i, open }) => view === "creances" ? <CopyText label={t("finance.invoices.dunning")}
                   text={dunningDraft({ number: String(i.number), issue_date: d(i.issue_date), due_date: d(i.due_date), open: fmt.number(open.toNumber(), { minimumFractionDigits: 2 }), currency: String(i.currency) }, String(i.org_name), lang)} /> : null },
+              ]} />
+            )}
+          </>
+        );
+      })()}
+
+      {view === "tva" && (() => {
+        const rows = (r.vat ?? []).map((v) => ({ v, late: vatIsLate(String(v.issue_date), v.vat_status as VatRecoveryStatus, today) }));
+        const open = rows.filter(({ v }) => v.vat_status === "a_recuperer" || v.vat_status === "declaree");
+        const totals = new Map<string, Decimal>();
+        for (const { v } of open) totals.set(String(v.currency), (totals.get(String(v.currency)) ?? D(0)).plus(String(v.tax_amount)));
+        const lateCount = rows.filter((x) => x.late).length;
+        return (
+          <>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              {entityFilter}
+              <Link href={`/finance?view=tva${entity ? `&entity=${entity}` : ""}${sp.all === "1" ? "" : "&all=1"}`} className="text-sm text-accent hover:underline">
+                {sp.all === "1" ? t("finance.vat.showOpen") : t("finance.vat.showAll")}
+              </Link>
+            </div>
+            {totals.size > 0 && (
+              <Card className="mb-4">
+                <p className="mb-2 text-xs text-muted">{t("finance.vat.toRecover")}</p>
+                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                  {[...totals].map(([ccy, amt]) => <div key={ccy}><dt className="text-xs text-muted">{ccy}</dt><dd className="font-semibold">{money(amt.toString(), ccy)}</dd></div>)}
+                  <div><dt className="text-xs text-muted">{t("finance.vat.lateCount")}</dt><dd className={cn("font-semibold", lateCount > 0 && "text-danger")}>{lateCount}</dd></div>
+                </dl>
+              </Card>
+            )}
+            {rows.length === 0 ? <EmptyState title={t("finance.vat.empty")} /> : (
+              <DataTable rows={rows} rowKey={(x) => String(x.v.id)} columns={[
+                { key: "n", header: t("fields.number"), render: ({ v }) => <Link href={`/finance/invoices/${v.id}`} className="hover:underline"><span className="font-medium">{String(v.number)}</span><span className="block text-xs text-muted">{String(v.org_name)} · {String(v.project_code)} · {String(v.entity_code)}</span></Link> },
+                { key: "date", header: t("fields.issue_date"), className: "whitespace-nowrap", render: ({ v, late }) => <>{d(v.issue_date)}{late
+                  ? <span className="block"><Badge tone="danger">{t("finance.vat.late", { date: d(vatLateFrom(String(v.issue_date))) })}</Badge></span> : null}</> },
+                { key: "tva", header: t("fields.tax_amount"), className: "text-right whitespace-nowrap font-medium", render: ({ v }) => money(v.tax_amount, String(v.currency)) },
+                { key: "st", header: t("fields.status"), render: ({ v }) => <>
+                  <Badge tone={v.vat_status === "recuperee" ? "ok" : v.vat_status === "declaree" ? "info" : v.vat_status === "non_recuperable" ? "neutral" : "warn"}>{t(`enums.vatRecovery.${v.vat_status}`)}</Badge>
+                  <span className="block text-xs text-muted">{[v.declared_period ? t("finance.vat.declaredIn", { period: String(v.declared_period) }) : null, v.recovered_on ? d(v.recovered_on) : null].filter(Boolean).join(" · ")}</span></> },
+                ...(canEdit ? [{ key: "edit", header: "", className: "text-right", render: ({ v }: { v: Record<string, unknown> }) =>
+                  <VatRecoveryEditor invoiceId={String(v.id)} label={String(v.number)} status={v.vat_status as VatRecoveryStatus}
+                    period={(v.declared_period as string) ?? null} recoveredOn={(v.recovered_on as string) ?? null} notes={(v.vat_notes as string) ?? null} /> }] : []),
               ]} />
             )}
           </>

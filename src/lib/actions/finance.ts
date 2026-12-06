@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
 import { lineCosting, proposalTotals } from "@/lib/domain/costing";
-import { EXPENSE_STATUSES, PAYMENT_METHODS, PO_STATUSES, bankDedupeKeys, parseBankStatement } from "@/lib/domain/finance";
+import { EXPENSE_STATUSES, PAYMENT_METHODS, PO_STATUSES, VAT_RECOVERY_STATUSES, bankDedupeKeys, parseBankStatement } from "@/lib/domain/finance";
 import { D } from "@/lib/domain/money";
 import { resolveFx } from "@/lib/queries/fx";
 import { readSpreadsheet } from "@/lib/spreadsheet";
@@ -34,10 +34,36 @@ async function run(fn: () => Promise<ActionState | void>): Promise<ActionState> 
 export async function setPoStatusAction(poId: string, status: string): Promise<ActionState> {
   return run(async () => {
     const s = z.enum(PO_STATUSES).parse(status);
-    await requireCapability(s === "approuvee" || s === "envoyee" ? "purchases.approve" : "purchases.edit");
+    await requireCapability(s === "approuvee" ? "purchases.approve" : s === "envoyee" ? "purchases.send" : "purchases.edit");
     const res = await dbAsCurrentUser((tx) => s === "envoyee"
       ? tx`UPDATE purchase_orders SET status = ${s}, ordered_on = coalesce(ordered_on, current_date) WHERE id = ${uuid.parse(poId)}`
       : tx`UPDATE purchase_orders SET status = ${s} WHERE id = ${uuid.parse(poId)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+/* ---------------------------------------------------- TVA récupérable */
+
+const vatSchema = z.object({
+  status: z.enum(VAT_RECOVERY_STATUSES),
+  declared_period: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish().or(z.literal("")).transform((v) => v || null),
+  recovered_on: day.nullish().or(z.literal("")).transform((v) => v || null),
+  notes: z.string().trim().max(2000).nullish().transform((v) => v || null),
+});
+
+/** Suivi de la TVA récupérable d'une facture fournisseur validée (création ou mise à jour de la ligne de suivi). */
+export async function setVatRecoveryAction(invoiceId: string, input: z.input<typeof vatSchema>): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const v = vatSchema.parse(input);
+    if (v.status === "declaree" && !v.declared_period) return { error: "finance.vat.periodRequired" };
+    if (v.status === "recuperee" && !v.recovered_on) return { error: "finance.vat.dateRequired" };
+    const id = uuid.parse(invoiceId);
+    const res = await dbAsCurrentUser((tx) => tx`
+      INSERT INTO vat_recoveries (tenant_id, invoice_id, status, declared_period, recovered_on, notes)
+      SELECT i.tenant_id, i.id, ${v.status}, ${v.declared_period}, ${v.recovered_on}, ${v.notes} FROM invoices i WHERE i.id = ${id}
+      ON CONFLICT (invoice_id) DO UPDATE SET status = EXCLUDED.status, declared_period = EXCLUDED.declared_period,
+        recovered_on = EXCLUDED.recovered_on, notes = EXCLUDED.notes`);
     if (res.count === 0) throw forbidden();
   });
 }

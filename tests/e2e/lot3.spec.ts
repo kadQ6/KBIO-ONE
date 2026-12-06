@@ -68,10 +68,16 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await expect(page.getByRole("button", { name: "Approuver", exact: true })).toHaveCount(0);
     const achatsUrl = page.url();
 
-    // Finance : approbation, envoi, réception partielle
+    // Direction : approbation (seule habilitée, décision V1) ; la finance ne peut pas approuver
     await login(page, "finance@exemple.test");
     await page.goto(achatsUrl);
+    await expect(page.getByRole("button", { name: "Approuver", exact: true })).toHaveCount(0);
+    await login(page, "direction@exemple.test");
+    await page.goto(achatsUrl);
     await clickAndSettle(page, "Approuver");
+    // Finance : envoi, réception partielle
+    await login(page, "finance@exemple.test");
+    await page.goto(achatsUrl);
     await clickAndSettle(page, "Marquer envoyée");
     await page.getByRole("button", { name: "Réceptionner" }).click();
     await page.fill("dialog[open] #f-receipt-quantity", "6");

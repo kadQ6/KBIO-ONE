@@ -23,6 +23,8 @@ beforeAll(async () => {
       await tx`INSERT INTO purchase_orders (id, tenant_id, project_id, supplier_org_id, reference, currency) VALUES (${id}, ${f.tenantA}, ${project}, ${supplier}, ${"PO-" + ref + randomUUID().slice(0, 6)}, 'EUR')`;
       await tx`INSERT INTO po_lines (id, tenant_id, po_id, line_no, designation, quantity, unit_price, tax_pct) VALUES (${lid}, ${f.tenantA}, ${id}, 1, 'Pousse-seringue', 10, 250, 20)`;
     }
+  });
+  await A(f.users.adminA, async (tx) => {
     await tx`UPDATE purchase_orders SET status = 'approuvee' WHERE id = ${po}`;
     await tx`UPDATE purchase_orders SET status = 'envoyee', ordered_on = '2026-06-01' WHERE id = ${po}`;
   });

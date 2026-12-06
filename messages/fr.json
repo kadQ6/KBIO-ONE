@@ -848,6 +848,12 @@
       "active": "Réservée",
       "soldee": "Consommée",
       "liberee": "Libérée"
+    },
+    "vatRecovery": {
+      "a_recuperer": "À récupérer",
+      "declaree": "Déclarée",
+      "recuperee": "Récupérée",
+      "non_recuperable": "Non récupérable"
     }
   },
   "resources": {
@@ -1169,7 +1175,18 @@
       "new": "Nouveau taux",
       "empty": "Aucun taux saisi. Les montants en devises différentes ne seront pas additionnés tant qu'un taux daté n'existe pas."
     },
-    "downloadOriginal": "Télécharger l'original"
+    "downloadOriginal": "Télécharger l'original",
+    "kanban": {
+      "layout": "Affichage",
+      "list": "Liste",
+      "kanban": "Kanban",
+      "emptyColumn": "Aucune opportunité",
+      "notAllowed": "Passage de « {from} » à « {to} » non autorisé.",
+      "nextLate": "Action en retard de {days} j",
+      "nextIn": "Action dans {days} j",
+      "noNext": "Pas de prochaine action",
+      "probabilityHint": "La probabilité passe à la valeur par défaut de la nouvelle étape, sauf si elle a été saisie à la main."
+    }
   },
   "finance": {
     "title": "Finances",
@@ -1180,7 +1197,8 @@
       "fournisseurs": "Fournisseurs",
       "paiements": "Paiements",
       "banque": "Banque",
-      "clotures": "Clôtures"
+      "clotures": "Clôtures",
+      "tva": "TVA à récupérer"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1340,7 +1358,7 @@
       "invoiceLocked": "Facture validée : non modifiable (annulation sans paiement ou avoir).",
       "cannotCancel": "Annulation impossible (paiement, avoir ou réception existants).",
       "poLocked": "Commande approuvée : lignes, fournisseur et devise figés.",
-      "approvalRole": "Approbation réservée à la direction ou à la finance.",
+      "approvalRole": "Approbation réservée à la direction ; l'envoi au fournisseur est ouvert à la direction et à la finance.",
       "poTransition": "Changement de statut de commande interdit.",
       "notSent": "Réception impossible : commande non envoyée.",
       "overReceipt": "Quantité reçue supérieure à la quantité commandée.",
@@ -1349,6 +1367,25 @@
       "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet).",
       "paymentReconciled": "Paiement rapproché en banque : annulez d'abord le rapprochement.",
       "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté."
+    },
+    "vat": {
+      "title": "TVA récupérable",
+      "update": "Mettre à jour",
+      "period": "Période de déclaration",
+      "recoveredOn": "Récupérée le",
+      "toRecover": "TVA à récupérer (à récupérer et déclarée), par devise",
+      "lateCount": "En retard",
+      "late": "En retard depuis le {date}",
+      "declaredIn": "Déclarée en {period}",
+      "empty": "Aucune TVA à récupérer.",
+      "showAll": "Afficher aussi les TVA récupérées ou non récupérables",
+      "showOpen": "Afficher seulement les TVA à récupérer",
+      "lateTitle": "TVA à récupérer en retard",
+      "lateLine": "{count, plural, one {# facture fournisseur} other {# factures fournisseur}} — TVA non récupérée depuis plus d'un mois",
+      "periodRequired": "Indiquez la période de déclaration.",
+      "dateRequired": "Indiquez la date de récupération.",
+      "notEligible": "Seule une facture fournisseur validée avec TVA peut être suivie.",
+      "dateBeforeInvoice": "La date de récupération est antérieure à la facture."
     }
   },
   "bio": {

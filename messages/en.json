@@ -848,6 +848,12 @@
       "active": "Reserved",
       "soldee": "Consumed",
       "liberee": "Released"
+    },
+    "vatRecovery": {
+      "a_recuperer": "To recover",
+      "declaree": "Declared",
+      "recuperee": "Recovered",
+      "non_recuperable": "Not recoverable"
     }
   },
   "resources": {
@@ -1169,7 +1175,18 @@
       "new": "New rate",
       "empty": "No rate entered. Amounts in different currencies will not be summed until a dated rate exists."
     },
-    "downloadOriginal": "Download original"
+    "downloadOriginal": "Download original",
+    "kanban": {
+      "layout": "Layout",
+      "list": "List",
+      "kanban": "Kanban",
+      "emptyColumn": "No opportunity",
+      "notAllowed": "Moving from “{from}” to “{to}” is not allowed.",
+      "nextLate": "Action {days} d overdue",
+      "nextIn": "Action in {days} d",
+      "noNext": "No next action",
+      "probabilityHint": "Probability switches to the new stage's default unless it was entered manually."
+    }
   },
   "finance": {
     "title": "Finance",
@@ -1180,7 +1197,8 @@
       "fournisseurs": "Suppliers",
       "paiements": "Payments",
       "banque": "Bank",
-      "clotures": "Period close"
+      "clotures": "Period close",
+      "tva": "VAT to recover"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1340,7 +1358,7 @@
       "invoiceLocked": "Validated invoice: read-only (cancel without payment or credit note).",
       "cannotCancel": "Cannot cancel (payment, credit note or receipt exists).",
       "poLocked": "Approved order: lines, supplier and currency are locked.",
-      "approvalRole": "Approval restricted to management or finance.",
+      "approvalRole": "Approval restricted to management; sending to the supplier is open to management and finance.",
       "poTransition": "Order status change not allowed.",
       "notSent": "Cannot receive: order not sent.",
       "overReceipt": "Received quantity above ordered quantity.",
@@ -1349,6 +1367,25 @@
       "inconsistent": "Inconsistent documents (counterparty, direction, currency or project).",
       "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
       "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations."
+    },
+    "vat": {
+      "title": "Recoverable VAT",
+      "update": "Update",
+      "period": "Declaration period",
+      "recoveredOn": "Recovered on",
+      "toRecover": "VAT to recover (pending and declared), by currency",
+      "lateCount": "Overdue",
+      "late": "Overdue since {date}",
+      "declaredIn": "Declared in {period}",
+      "empty": "No VAT to recover.",
+      "showAll": "Also show recovered or non-recoverable VAT",
+      "showOpen": "Show only VAT to recover",
+      "lateTitle": "Overdue VAT recovery",
+      "lateLine": "{count, plural, one {# supplier invoice} other {# supplier invoices}} — VAT not recovered for over a month",
+      "periodRequired": "Enter the declaration period.",
+      "dateRequired": "Enter the recovery date.",
+      "notEligible": "Only a validated supplier invoice with VAT can be tracked.",
+      "dateBeforeInvoice": "The recovery date is before the invoice date."
     }
   },
   "bio": {

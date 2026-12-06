@@ -5,17 +5,18 @@ import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
+import { OpportunityKanban, type KanbanCard } from "@/components/business/kanban";
 import { Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
-import { OPEN_STAGES, OPPORTUNITY_STAGES, TENDER_STATUSES } from "@/lib/domain/business";
+import { OPEN_STAGES, OPPORTUNITY_STAGES, TENDER_STATUSES, type OpportunityStage } from "@/lib/domain/business";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Business" };
-type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string };
+type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
 const VIEWS = ["opportunities", "tenders", "fx"] as const;
 
 export default async function BusinessPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -30,6 +31,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const tstatus = (TENDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canEdit = can(user.role, "business.edit");
+  const kanban = view === "opportunities" && sp.layout === "kanban";
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy, maximumFractionDigits: 0 });
 
@@ -41,6 +43,18 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
         SELECT currency, sum(estimated_amount)::text AS total, sum(estimated_amount * coalesce(probability, 0) / 100)::text AS weighted, count(*)::int AS n
         FROM opportunities WHERE archived_at IS NULL AND stage = ANY(${OPEN_STAGES}::app.opportunity_stage[]) AND estimated_amount IS NOT NULL
         GROUP BY currency ORDER BY currency`;
+      if (kanban) {
+        // Kanban : toutes les opportunités ouvertes (filtres texte et entité appliqués), sans pagination
+        const rows = await tx`
+          SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount::float8 AS amount, o.probability, o.next_action,
+                 o.next_action_date::text AS next_date, o.go_decision, c.name AS client_name, le.code AS entity_code
+          FROM opportunities o JOIN legal_entities le ON le.id = o.legal_entity_id LEFT JOIN organizations c ON c.id = o.client_org_id
+          WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])
+            AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+            AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+          ORDER BY o.next_action_date NULLS LAST, o.updated_at DESC LIMIT 300`;
+        return { options, counts, pipeline, rows };
+      }
       const rows = await tx`
         SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount, o.probability, o.deadline, o.next_action, o.next_action_date,
                o.country, o.project_id, c.name AS client_name, le.code AS entity_code, u.full_name AS owner_name
@@ -110,6 +124,30 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               </dl>
             </Card>
           )}
+          <div className="mb-3 flex gap-1 text-sm" role="group" aria-label={t("business.kanban.layout")}>
+            {(["list", "kanban"] as const).map((l) => (
+              <Link key={l} href={`/business?layout=${l}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}${entity ? `&entity=${entity}` : ""}`}
+                aria-current={(kanban ? "kanban" : "list") === l ? "page" : undefined}
+                className={cn("rounded-md border px-3 py-1", (kanban ? "kanban" : "list") === l ? "border-accent bg-accent/10 font-medium" : "border-border hover:bg-surface-2")}>
+                {t(`business.kanban.${l}`)}
+              </Link>
+            ))}
+          </div>
+          {kanban ? (
+            <>
+              <FilterBar action="/business" q={sp.q} persistKey="business-kanban" hidden={{ layout: "kanban" }} selects={[
+                { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
+              ]} />
+              {data.rows.length === 0 ? <EmptyState title={sp.q || entity ? t("resources.emptyFiltered") : t("business.emptyOpportunities")} /> : (
+                <OpportunityKanban stages={OPEN_STAGES} today={today} canEdit={canEdit} cards={data.rows.map((r): KanbanCard => ({
+                  id: String(r.id), title: String(r.title), stage: r.stage as OpportunityStage, currency: String(r.currency),
+                  amount: r.amount === null ? null : Number(r.amount), probability: r.probability === null ? null : Number(r.probability),
+                  client: (r.client_name as string) ?? null, entity: String(r.entity_code), nextAction: (r.next_action as string) ?? null,
+                  nextDate: (r.next_date as string) ?? null, goDecision: (r.go_decision as string) ?? null,
+                }))} />
+              )}
+            </>
+          ) : (<>
           <FilterBar action="/business" q={sp.q} persistKey="business" selects={[
             { name: "stage", label: t("fields.stage"), value: stage ?? "", options: OPPORTUNITY_STAGES.map((s) => ({ value: s, label: t(`enums.opportunityStage.${s}`) })) },
             { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
@@ -130,6 +168,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
             ]} />
           )}
           <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ q: sp.q, stage: stage ?? undefined, entity: entity ?? undefined }} />
+          </>)}
         </>
       )}
 

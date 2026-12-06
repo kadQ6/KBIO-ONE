@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-05 (lot 7)_
+_Dernière mise à jour : 2026-12-06 (décisions V1)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -181,6 +181,16 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Écran **Facture** (`/finance/invoices/[id]`, lien « Détail » depuis l'onglet Finances du projet) : en-tête, lignes, ajout / modification / suppression ; facture fournisseur : **Reprendre les lignes reçues de la commande** (quantités reçues non encore facturées, au prix de la commande) et contrôle par ligne (écart de prix, facturé au-delà du reçu).
 - Tests : db +3, unitaire +1, E2E finances étendu (facture client ventilée → en-tête 3 000 + 600 TVA ; facture fournisseur reprise de la commande). `npm test` 234/234, E2E 27/27 (après intégration des PR logo et Aujourd'hui), lint, typecheck, build OK.
 
+## Décisions V1 du 2026-12-06 — livré (branche `decisions-v1`)
+Source : spécification « modèle de données et droits par rôle » validée par l'utilisateur (entités KBIO SARL, KBIO SAS ; RIAL TECH entité à part ; taux EUR/DJF saisi à la main ; factures clients légales émises par l'application ; commandes validées par la direction, seuil 0 ; TVA en retard après 1 mois ; hors ligne = formulaire + consultation équipements ; pas d'accès externes en V1).
+- Migration `0020_v1_decisions` (+ down testé) :
+  - **Approbation des commandes réservée à la direction** (et admin), quel que soit le montant ; l'envoi d'une commande approuvée reste ouvert à la direction et à la finance. Capacités `purchases.approve` (admin, direction) et nouvelle `purchases.send` (admin, direction, finance) ; `docs/PERMISSIONS.md` régénérée.
+  - **TVA récupérable** : table `vat_recoveries` (une ligne par facture fournisseur validée avec TVA ; absence de ligne = « à récupérer » ; statuts à récupérer → déclarée (période AAAA-MM obligatoire) → récupérée (date ≥ date de facture) ou non récupérable). RLS = finances du projet de la facture (lecture `fin_read`, écriture admin/finance).
+  - **Probabilité par défaut selon l'étape** (`app.stage_default_probability`) : détectée 10, qualifiée 25, Go/No-Go 25, consultation 40, chiffrage 40, offre envoyée 50, négociation 75, gagnée 100, perdue/abandonnée 0. Une probabilité saisie à la main est conservée au changement d'étape (sauf clôture). Reprise : opportunités ouvertes sans probabilité. *Hypothèse : 40 % pour consultation et chiffrage (étapes absentes de la grille validée).*
+- Écrans : **Business › Opportunités › Kanban** (colonnes des étapes ouvertes, pondéré par devise sans addition, glisser-déposer vers une étape autorisée ou « Changer d'étape » au clavier, motif / décision Go demandés comme sur la fiche) ; **Finances › TVA à récupérer** (montants par devise, retard au-delà d'1 mois, mise à jour du statut, filtre « afficher aussi récupérées ») ; **Aujourd'hui** : bloc « TVA à récupérer en retard » (rôles finance).
+- Non fait (en attente) : numérotation légale continue des factures clients par entité — à faire après validation des mentions et de la numérotation par l'expert-comptable (France et Djibouti). Planning type Gantt et tableau achats éditable façon Excel : lots suivants.
+- Tests : unit TVA +2 ; db décisions V1 +5 (probabilités, TVA éligibilité/période/date/RLS), finance et factures en lignes adaptés (approbation direction) ; E2E nouveau `v1.spec.ts` 2 (Kanban, TVA + Aujourd'hui), lot 3 adapté (finance ne voit plus « Approuver », direction approuve, finance envoie), axe +2 pages (Kanban, TVA). `npm test` 234/234, E2E 28/28 (+1 ignoré : messagerie, serveurs locaux), lint, typecheck, build OK.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
@@ -276,4 +286,6 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
+Décisions V1 : relire la branche `decisions-v1`, puis redéployer sur le VPS (`deploy/install-vps.sh` applique la migration 0020). Ensuite : Planning (Gantt) et tableau achats éditable.
+
 Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.

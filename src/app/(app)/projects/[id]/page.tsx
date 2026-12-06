@@ -325,7 +325,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       )}
 
       {tab === "achats" && purchases && (
-        <PurchasesTab projectId={id} currency={String(p.currency)} data={purchases} canEdit={can(user.role, "purchases.edit") && p.status !== "cloture_final"} canApprove={can(user.role, "purchases.approve")} />
+        <PurchasesTab projectId={id} currency={String(p.currency)} data={purchases} canEdit={can(user.role, "purchases.edit") && p.status !== "cloture_final"} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} />
       )}
 
       {tab === "technique" && technique && <TechniqueTab projectId={id} data={technique} canEdit={can(user.role, "biomedical.edit") && canWrite && p.status !== "cloture_final"} />}

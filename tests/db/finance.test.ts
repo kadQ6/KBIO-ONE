@@ -5,6 +5,7 @@ import { asSystem, asUser, createFixture, sql, type Fixture } from "./helpers";
 
 let f: Fixture;
 let cdp: string;
+let dir: string;
 let project: string;
 let supplier: string;
 let client: string;
@@ -18,6 +19,11 @@ beforeAll(async () => {
   cdp = await asSystem(async (tx) => {
     const [u] = await tx`INSERT INTO users (email, full_name) VALUES (${`cdp-${randomUUID()}@exemple.test`}, 'cdp') RETURNING id`;
     await tx`INSERT INTO memberships (tenant_id, user_id, role) VALUES (${f.tenantA}, ${u!.id}, 'chef_projet')`;
+    return u!.id as string;
+  });
+  dir = await asSystem(async (tx) => {
+    const [u] = await tx`INSERT INTO users (email, full_name) VALUES (${`dir-${randomUUID()}@exemple.test`}, 'dir') RETURNING id`;
+    await tx`INSERT INTO memberships (tenant_id, user_id, role) VALUES (${f.tenantA}, ${u!.id}, 'direction')`;
     return u!.id as string;
   });
   project = randomUUID(); supplier = randomUUID(); client = randomUUID();
@@ -40,8 +46,10 @@ describe("flux achats", () => {
     await expect(A(cdp, (tx) => tx`UPDATE purchase_orders SET status = 'approuvee' WHERE id = ${po}`)).rejects.toThrow(/Approbation réservée/);
   });
 
-  it("approbation par la finance, lignes figées, réception impossible avant envoi", async () => {
-    await A(f.users.financeA, (tx) => tx`UPDATE purchase_orders SET status = 'approuvee' WHERE id = ${po}`);
+  it("approbation par la direction seulement (seuil 0), lignes figées, réception impossible avant envoi, envoi par la finance", async () => {
+    await expect(A(f.users.financeA, (tx) => tx`UPDATE purchase_orders SET status = 'approuvee' WHERE id = ${po}`)).rejects.toThrow(/Approbation réservée/);
+    await A(dir, (tx) => tx`UPDATE purchase_orders SET status = 'approuvee' WHERE id = ${po}`);
+    await expect(A(cdp, (tx) => tx`UPDATE purchase_orders SET status = 'envoyee' WHERE id = ${po}`)).rejects.toThrow(/Approbation réservée/);
     await expect(A(f.users.financeA, (tx) => tx`UPDATE po_lines SET unit_price = 90 WHERE id = ${line}`)).rejects.toThrow(/lignes figées/);
     await expect(A(cdp, (tx) => tx`INSERT INTO receipts (tenant_id, po_line_id, received_on, quantity) VALUES (${f.tenantA}, ${line}, '2026-06-01', 1)`)).rejects.toThrow(/non envoyée/);
     await A(f.users.financeA, (tx) => tx`UPDATE purchase_orders SET status = 'envoyee', ordered_on = '2026-06-01' WHERE id = ${po}`);

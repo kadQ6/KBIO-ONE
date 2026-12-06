@@ -226,3 +226,24 @@ export function poLineMatch(l: { quantity: Num; unit_price: Num; discount_pct: N
   const billed = D(po.billed_other).plus(l.quantity);
   return { priceGap: !net.toDecimalPlaces(4).eq(D(po.unit_price).toDecimalPlaces(4)), overReceived: billed.gt(po.received_qty), overOrdered: billed.gt(po.quantity), billed };
 }
+
+/* ------------------------------------------------- TVA récupérable (décision V1 du 2026-12-06) */
+export const VAT_RECOVERY_STATUSES = ["a_recuperer", "declaree", "recuperee", "non_recuperable"] as const;
+export type VatRecoveryStatus = (typeof VAT_RECOVERY_STATUSES)[number];
+/** Une TVA non récupérée passe en retard ce nombre de mois après la date de facture. */
+export const VAT_RECOVERY_LATE_MONTHS = 1;
+
+/** Date (AAAA-MM-JJ) à partir de laquelle la TVA est en retard : date de facture + N mois (fin de mois si le jour n'existe pas). */
+export function vatLateFrom(issueDate: string, months = VAT_RECOVERY_LATE_MONTHS): string {
+  const [y, m, d] = issueDate.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const total = y * 12 + (m - 1) + months;
+  const ny = Math.floor(total / 12), nm = (total % 12) + 1;
+  const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
+  return `${ny}-${String(nm).padStart(2, "0")}-${String(Math.min(d, last)).padStart(2, "0")}`;
+}
+
+/** En retard : TVA ni récupérée ni écartée, et délai dépassé (strictement après la date limite). */
+export function vatIsLate(issueDate: string, status: VatRecoveryStatus, today: string, months = VAT_RECOVERY_LATE_MONTHS): boolean {
+  if (status === "recuperee" || status === "non_recuperable") return false;
+  return today.slice(0, 10) > vatLateFrom(issueDate, months);
+}

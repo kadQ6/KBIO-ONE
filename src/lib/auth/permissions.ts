@@ -22,7 +22,10 @@ export const CAPABILITIES = {
   "finance.project": ["admin", "direction", "finance", "chef_projet"],
   "purchases.view": ["admin", "direction", "chef_projet", "finance", "lecture"],
   "purchases.edit": ["admin", "direction", "chef_projet", "finance"],
-  "purchases.approve": ["admin", "direction", "finance"],
+  /** Approbation des commandes : direction (décision V1, seuil 0 : toute commande) */
+  "purchases.approve": ["admin", "direction"],
+  /** Envoi d'une commande approuvée au fournisseur */
+  "purchases.send": ["admin", "direction", "finance"],
   "resources.view": ["admin", "direction", "chef_projet", "technicien", "finance", "lecture"],
   "resources.edit": ["admin", "direction", "chef_projet"],
   /** RH projets : fiches personnes et affectations (chef de projet : ses projets) */

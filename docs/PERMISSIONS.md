@@ -24,7 +24,8 @@ module ne voit donc que les lignes de son périmètre.
 | `finance.project` | ✔ | ✔ | ✔ | — | ✔ | — |
 | `purchases.view` | ✔ | ✔ | ✔ | — | ✔ | ✔ |
 | `purchases.edit` | ✔ | ✔ | ✔ | — | ✔ | — |
-| `purchases.approve` | ✔ | ✔ | — | — | ✔ | — |
+| `purchases.approve` | ✔ | ✔ | — | — | — | — |
+| `purchases.send` | ✔ | ✔ | — | — | ✔ | — |
 | `resources.view` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 | `resources.edit` | ✔ | ✔ | ✔ | — | — | — |
 | `hr.view` | ✔ | ✔ | ✔ | — | ✔ | — |
@@ -37,6 +38,7 @@ module ne voit donc que les lignes de son périmètre.
 - **Espace (tenant)** : aucune donnée d'un autre espace n'est lisible, même par un administrateur (testé : base et E2E).
 - **Entités juridiques** : un membre peut être restreint à certaines entités ; projets, finances et pièces suivent.
 - **Chef de projet** : finances, achats et validations biomédicales limités aux projets qu'il gère ou dont il est membre.
+- **Commandes fournisseur** : toute commande, quel que soit son montant, est approuvée par la direction (`purchases.approve`, contrôlé aussi en base) ; l'envoi d'une commande approuvée est ouvert à la direction et à la finance (`purchases.send`).
 - **Technicien** : interventions et terrain ; pas de finances (y compris via l'assistant IA, outil refusé).
 - **Lecture** : consultation seule ; aucune action d'écriture n'est proposée ni acceptée.
 - **RH** : salaires et coûts individuels (`hr_cost_rates`) réservés à admin, direction, finance ; le chef de projet voit les fiches (sans salaire), gère les affectations de ses projets et ne lit que le coût RH agrégé de ses projets (`app.project_hr_costs`). Indisponibilités (sans motif) : gérées par admin, direction, finance ; missions : rôles RH ou chef de projet pour ses projets. Technicien et lecture : aucun accès RH.

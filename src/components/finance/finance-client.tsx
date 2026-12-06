@@ -9,10 +9,10 @@ import { SidePanel } from "@/components/ui/side-panel";
 import type { Option } from "@/components/records/record-form";
 import {
   allocatePaymentAction, closeMonthAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
-  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, validateBudgetAction,
+  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, validateBudgetAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
-import { PAYMENT_METHODS } from "@/lib/domain/finance";
+import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
 
 function useRun() {
   const router = useRouter();
@@ -45,12 +45,12 @@ export function ActionButtons({ items }: { items: { label: string; action: () =>
   );
 }
 
-export function PoActions({ id, status, canApprove }: { id: string; status: string; canApprove: boolean }) {
+export function PoActions({ id, status, canApprove, canSend }: { id: string; status: string; canApprove: boolean; canSend: boolean }) {
   const t = useTranslations("finance.po");
   const tc = useTranslations("common");
   const items: Parameters<typeof ActionButtons>[0]["items"] = [];
   if (status === "demande" && canApprove) items.push({ label: t("approve"), action: () => setPoStatusAction(id, "approuvee"), variant: "outline" });
-  if (status === "approuvee" && canApprove) items.push({ label: t("send"), action: () => setPoStatusAction(id, "envoyee"), variant: "outline" });
+  if (status === "approuvee" && canSend) items.push({ label: t("send"), action: () => setPoStatusAction(id, "envoyee"), variant: "outline" });
   if (status === "approuvee") items.push({ label: t("backToRequest"), action: () => setPoStatusAction(id, "demande") });
   if (["demande", "approuvee", "envoyee"].includes(status)) items.push({ label: t("cancel"), action: () => setPoStatusAction(id, "annulee"), confirm: tc("confirmDelete") });
   if (status === "demande") items.push({ label: tc("delete"), action: () => deleteFinanceRowAction("purchaseOrder", id), confirm: tc("confirmDelete") });
@@ -225,5 +225,51 @@ export function CopyText({ text, label }: { text: string; label: string }) {
       <Textarea readOnly value={text} rows={9} className="mt-2 font-mono text-xs" aria-label={label} />
       <Button size="sm" variant="outline" className="mt-1" onClick={async () => { await navigator.clipboard.writeText(text); setCopied(true); }}>{copied ? t("copied") : t("copy")}</Button>
     </details>
+  );
+}
+
+/** Suivi de la TVA récupérable d'une facture fournisseur : statut, période de déclaration, date de récupération. */
+export function VatRecoveryEditor({ invoiceId, label, status, period, recoveredOn, notes }: {
+  invoiceId: string; label: string; status: VatRecoveryStatus; period: string | null; recoveredOn: string | null; notes: string | null;
+}) {
+  const t = useTranslations();
+  const [open, setOpen] = useState(false);
+  const [st, setSt] = useState<VatRecoveryStatus>(status);
+  const [per, setPer] = useState(period ?? "");
+  const [rec, setRec] = useState(recoveredOn ?? "");
+  const [note, setNote] = useState(notes ?? "");
+  const { pending, state, run } = useRun();
+  return (
+    <>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t("finance.vat.update")}</Button>
+      <SidePanel open={open} onClose={() => setOpen(false)} title={`${t("finance.vat.title")} — ${label}`}>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); run(() => setVatRecoveryAction(invoiceId, { status: st, declared_period: per, recovered_on: rec, notes: note }), () => setOpen(false)); }}>
+          {state?.error ? <Alert tone="danger">{t(state.error)}</Alert> : null}
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{t("fields.status")} *</span>
+            <Select value={st} onChange={(e) => setSt(e.target.value as VatRecoveryStatus)}>
+              {VAT_RECOVERY_STATUSES.map((s) => <option key={s} value={s}>{t(`enums.vatRecovery.${s}`)}</option>)}
+            </Select>
+          </label>
+          {(st === "declaree" || st === "recuperee") && (
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">{t("finance.vat.period")}{st === "declaree" ? " *" : ""}</span>
+              <Input type="month" value={per} onChange={(e) => setPer(e.target.value)} required={st === "declaree"} />
+            </label>
+          )}
+          {st === "recuperee" && (
+            <label className="block space-y-1 text-sm">
+              <span className="font-medium">{t("finance.vat.recoveredOn")} *</span>
+              <Input type="date" value={rec} onChange={(e) => setRec(e.target.value)} required />
+            </label>
+          )}
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">{t("fields.notes")}</span>
+            <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} />
+          </label>
+          <Button type="submit" disabled={pending}>{t("common.save")}</Button>
+        </form>
+      </SidePanel>
+    </>
   );
 }

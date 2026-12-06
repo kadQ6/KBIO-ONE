@@ -23,8 +23,8 @@ export async function loadPurchases(tx: Tx, projectId: string) {
   return { pos, lines, receipts, billed, options };
 }
 
-export async function PurchasesTab({ projectId, currency, data, canEdit, canApprove }: {
-  projectId: string; currency: string; data: Awaited<ReturnType<typeof loadPurchases>>; canEdit: boolean; canApprove: boolean;
+export async function PurchasesTab({ projectId, currency, data, canEdit, canApprove, canSend }: {
+  projectId: string; currency: string; data: Awaited<ReturnType<typeof loadPurchases>>; canEdit: boolean; canApprove: boolean; canSend: boolean;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
@@ -58,7 +58,7 @@ export async function PurchasesTab({ projectId, currency, data, canEdit, canAppr
                       po.currency !== currency ? `${t("fields.fx_rate")} ${Number(po.fx_rate)} (${po.fx_source ?? ""} ${d(po.fx_date)})` : null].filter(Boolean).join(" · ")}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {canEdit && <PoActions id={String(po.id)} status={String(po.status)} canApprove={canApprove} />}
+                    {canEdit && <PoActions id={String(po.id)} status={String(po.status)} canApprove={canApprove} canSend={canSend} />}
                     {canEdit && draft && <CreateRecordButton kind="poLine" title={t("finance.po.addLine")} label={t("finance.po.addLine")} size="sm" variant="outline"
                       context={{ po_id: String(po.id) }} defaults={{ line_no: String(lines.length + 1) }} />}
                   </div>
