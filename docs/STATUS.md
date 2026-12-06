@@ -192,7 +192,7 @@ Source : spécification « modèle de données et droits par rôle » validée p
 - Tests : unit TVA +2 ; db décisions V1 +5 (probabilités, TVA éligibilité/période/date/RLS), finance et factures en lignes adaptés (approbation direction) ; E2E nouveau `v1.spec.ts` 2 (Kanban, TVA + Aujourd'hui), lot 3 adapté (finance ne voit plus « Approuver », direction approuve, finance envoie), axe +2 pages (Kanban, TVA). `npm test` 234/234, E2E 28/28 (+1 ignoré : messagerie, serveurs locaux), lint, typecheck, build OK.
 
 ## Sites du projet — livré (2026-12-06)
-- Fiche projet › Synthèse : les sites rattachés s'affichent en étiquettes ; un gestionnaire du projet (admin, direction, chef de projet responsable) peut **rattacher** un site existant ou le **retirer** (projet non clôturé). Même donnée que l'onglet Sites des bases GMAO ; les listes de sites du projet (journal, réserves, interventions) se limitent aux sites rattachés.
+- Fiche projet › Synthèse : les sites rattachés s'affichent en étiquettes ; un gestionnaire du projet (admin, direction, chef de projet responsable) peut **rattacher** un site existant ou le **retirer** (projet non clôturé). Même donnée que l'onglet Sites des bases GMAO ; les listes de sites du projet (journal, réserves, interventions) se limitent aux sites rattachés dès qu'il y en a au moins un.
 - Tests : db +1 (gestionnaire seul, autre espace invisible) ; E2E lot 1 étendu (création du site, rattachement, retrait). `npm test` 235 passés / 7 ignorés (messagerie : serveurs locaux), E2E 28/28 (+1 ignoré), lint, typecheck, build OK.
 
 ## Restes connus lot 7 (non bloquants)
