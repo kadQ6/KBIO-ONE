@@ -80,16 +80,49 @@ test.describe("interfaces métier", () => {
     const locked = page.getByRole("row").filter({ hasText: "Aspirateur de mucosités" });
     await expect(locked).toContainText(/600,00/);
     await expect(locked.getByRole("button", { name: /^Qté/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Factures fournisseurs" }).click();
+    await expect(page.getByText("Taux EUR/DJF du jour")).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "TVA récupérée" }).or(page.getByText("Aucune facture fournisseur."))).toBeVisible();
     const exp = await page.request.get(`/purchases/export?q=PG-${id}`);
     expect(exp.status()).toBe(200);
     expect(exp.headers()["content-type"]).toContain("spreadsheetml");
   });
 
   test("direction : indicateurs, graphique facturé/encaissé et santé des projets", async ({ page }) => {
+    test.setTimeout(120_000);
+    // Données propres au test (base vierge en CI) : projet + facture client validée
+    const id = uniq();
+    const client = `[FICTIF] Hôpital direction ${id}`;
+    await login(page, "admin@exemple.test");
+    await createOrg(page, client, "Hôpital");
+    await page.goto("/projects?reset=1");
+    await page.getByRole("button", { name: "Nouveau projet" }).click();
+    await page.fill("#f-project-title", `[FICTIF] Direction ${id}`);
+    await page.selectOption("#f-project-legal_entity_id", { label: ENTITY });
+    await page.selectOption("#f-project-project_type", "vente");
+    await page.selectOption("#f-project-client_org_id", { label: client });
+    await submit(page);
+    await page.getByRole("link", { name: new RegExp(`Direction ${id}`) }).click();
+    await expect(page.getByRole("heading", { name: `[FICTIF] Direction ${id}` })).toBeVisible();
+    await page.goto(`${page.url().split("?")[0]}?tab=finances`);
+    await page.getByRole("button", { name: "Nouvelle facture client" }).click();
+    await page.selectOption("dialog[open] #f-invoice-org_id", { label: client });
+    await page.fill("dialog[open] #f-invoice-number", `FD-${id}`);
+    await page.fill("dialog[open] #f-invoice-issue_date", iso(-3));
+    await page.fill("dialog[open] #f-invoice-due_date", iso(27));
+    await page.fill("dialog[open] #f-invoice-amount_ht", "1000");
+    await page.fill("dialog[open] #f-invoice-tax_amount", "200");
+    await submit(page);
+    const row = page.getByRole("row").filter({ hasText: `FD-${id}` });
+    await row.getByRole("button", { name: "Valider", exact: true }).click();
+    await expect(row.getByText("Validée")).toBeVisible();
+
     await login(page, "direction@exemple.test");
-    await page.goto("/finance");
+    await page.goto("/finance?ccy=EUR");
     await expect(page.getByRole("region", { name: "Indicateurs direction" })).toBeVisible();
     await expect(page.getByText(/Facturé et encaissé par mois/)).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Santé" })).toBeVisible();
+    await expect(page.getByText("Marge brute")).toBeVisible();
+    await expect(page.getByText("Encaissements attendus")).toBeVisible();
   });
 });

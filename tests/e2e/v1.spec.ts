@@ -24,6 +24,8 @@ test.describe("décisions V1 (2026-12-06)", () => {
     await page.waitForURL(/layout=kanban/);
     const card = (stage: string) => page.getByRole("region", { name: stage, exact: true }).locator("article").filter({ hasText: `Kanban ${id}` });
     await expect(card("Détectée")).toContainText("10 %");
+    await expect(page.getByText("Pipeline total")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Gagnée", exact: true })).toBeVisible();
     await card("Détectée").getByRole("button", { name: "Changer d'étape" }).click();
     await page.locator("dialog[open] select").first().selectOption("qualifie");
     await submit(page);
