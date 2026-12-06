@@ -20,6 +20,7 @@ import { PurchasesTab, loadPurchases } from "./purchases-tab";
 import { TechniqueTab, loadTechnique } from "./technique-tab";
 import { DocumentsTab, loadDocuments } from "./documents-tab";
 import { ReportingTab, loadReports } from "./reporting-tab";
+import { ProjectSiteLink, ProjectSiteUnlink } from "@/components/gmao/gmao-client";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 
 const HIDEABLE = new Set<ProjectTab>(["technique", "achats", "finances", "documents", "reporting", "risques", "planning"]);
@@ -65,7 +66,9 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     if (tab === "synthese") {
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
-      q.sites = await tx`SELECT s.id, s.name FROM project_sites ps JOIN sites s ON s.id = ps.site_id WHERE ps.project_id = ${id}`;
+      q.sites = await tx`SELECT s.id, s.name FROM project_sites ps JOIN sites s ON s.id = ps.site_id WHERE ps.project_id = ${id} ORDER BY s.name`;
+      q.allSites = await tx`SELECT s.id, s.name FROM sites s WHERE s.archived_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM project_sites ps WHERE ps.project_id = ${id} AND ps.site_id = s.id) ORDER BY s.name LIMIT 1000`;
     } else if (tab === "journal") {
       q.activities = await tx`SELECT a.*, u.full_name AS author, s.name AS site_name FROM activities a LEFT JOIN users u ON u.id = a.created_by LEFT JOIN sites s ON s.id = a.site_id
         WHERE a.project_id = ${id} ORDER BY occurred_on DESC, a.created_at DESC LIMIT 100`;
@@ -161,8 +164,23 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
                   [t("projects.client"), p.client_name ?? "—"], [t("projects.entity"), `${p.entity_code} — ${p.entity_name}`],
                   [t("projects.manager"), p.manager_name ?? "—"], [t("projects.dates"), `${d(p.start_date)} → ${d(p.end_date)}`],
                   [t("fields.currency"), p.currency], [t("fields.contract_ref"), p.contract_ref ?? "—"],
-                  [t("projects.sites"), (q.sites ?? []).map((s) => s.name).join(", ") || "—"],
                 ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{k}</dt><dd>{String(v)}</dd></div>)}
+                <div className="sm:col-span-2">
+                  <dt className="text-xs text-muted">{t("projects.sites")}</dt>
+                  <dd>
+                    {(q.sites ?? []).length === 0 ? "—" : (
+                      <ul className="flex flex-wrap gap-2">
+                        {(q.sites ?? []).map((s) => (
+                          <li key={String(s.id)} className="inline-flex items-center gap-1 rounded border border-border pl-2">{String(s.name)}
+                            {canManage && p.status !== "cloture_final" ? <ProjectSiteUnlink projectId={id} siteId={String(s.id)} /> : <span className="pr-2" />}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {canManage && p.status !== "cloture_final" && (q.allSites ?? []).length > 0 && <div className="mt-2">
+                      <ProjectSiteLink projectId={id} sites={(q.allSites ?? []).map((s) => ({ value: String(s.id), label: String(s.name) }))} />
+                    </div>}
+                  </dd>
+                </div>
               </dl>
               {p.description && <p className="mt-4 whitespace-pre-wrap border-t border-border pt-3 text-sm">{p.description}</p>}
             </Card>

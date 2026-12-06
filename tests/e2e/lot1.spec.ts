@@ -19,6 +19,13 @@ test.describe("parcours projet (lot 1)", () => {
     await page.goto(`/resources?tab=organizations&q=${id}`); // liste paginée : filtre sur l'identifiant unique
     await expect(page.getByRole("button", { name: `[FICTIF] CHU Test ${id}` })).toBeVisible();
 
+    // Site (rattaché au projet depuis la synthèse)
+    await page.goto("/resources?tab=sites");
+    await page.getByRole("button", { name: "Nouveau site" }).click();
+    await page.fill("dialog[open] #f-site-name", `[FICTIF] Site ${id}`);
+    await page.locator("dialog[open] button[type=submit]").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+
     // Projet avec jalons du modèle
     await page.goto("/projects?reset=1");
     await page.getByRole("button", { name: "Nouveau projet" }).click();
@@ -31,6 +38,15 @@ test.describe("parcours projet (lot 1)", () => {
     await page.getByRole("link", { name: new RegExp(`Projet E2E ${id}`) }).click();
     await expect(page.getByRole("heading", { name: `[FICTIF] Projet E2E ${id}` })).toBeVisible();
     await expect(page.getByText(/DEMO-FR-\d{4}-\d{3}/).first()).toBeVisible();
+
+    // Sites du projet : rattacher, puis retirer
+    const sites = page.locator("dl > div").filter({ has: page.locator("dt", { hasText: /^Sites$/ }) });
+    await sites.getByRole("combobox").selectOption({ label: `[FICTIF] Site ${id}` });
+    await sites.getByRole("button", { name: "Rattacher le site" }).click();
+    const chip = sites.locator("li", { hasText: `[FICTIF] Site ${id}` });
+    await expect(chip).toBeVisible();
+    await chip.getByRole("button", { name: "Retirer" }).click();
+    await expect(chip).toHaveCount(0);
 
     await page.getByRole("link", { name: "Planning" }).click();
     await expect(page.getByRole("button", { name: "Mise en service" })).toBeVisible();
