@@ -15,7 +15,7 @@ export const CAPABILITIES = {
   "biomedical.edit": ["admin", "direction", "chef_projet", "technicien"],
   /** Validation qualité, autorisation d'exploitation, plans de maintenance (la RLS limite au périmètre géré) */
   "biomedical.validate": ["admin", "direction", "chef_projet"],
-  "field.use": ["admin", "chef_projet", "technicien"],
+  "field.use": ["admin", "direction", "chef_projet", "technicien"],
   "finance.view": ["admin", "direction", "finance"],
   "finance.edit": ["admin", "finance"],
   /** Onglet Finances d'un projet (la RLS limite le chef de projet à ses projets) */

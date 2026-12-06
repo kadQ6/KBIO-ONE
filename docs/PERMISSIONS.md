@@ -18,7 +18,7 @@ module ne voit donc que les lignes de son périmètre.
 | `biomedical.view` | ✔ | ✔ | ✔ | ✔ | — | ✔ |
 | `biomedical.edit` | ✔ | ✔ | ✔ | ✔ | — | — |
 | `biomedical.validate` | ✔ | ✔ | ✔ | — | — | — |
-| `field.use` | ✔ | — | ✔ | ✔ | — | — |
+| `field.use` | ✔ | ✔ | ✔ | ✔ | — | — |
 | `finance.view` | ✔ | ✔ | — | — | ✔ | — |
 | `finance.edit` | ✔ | — | — | — | ✔ | — |
 | `finance.project` | ✔ | ✔ | ✔ | — | ✔ | — |
