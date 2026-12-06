@@ -17,7 +17,8 @@
     "expand": "Déplier le menu",
     "more": "Plus",
     "mainNav": "Navigation principale",
-    "assistant": "Assistant IA"
+    "assistant": "Assistant IA",
+    "purchases": "Achats"
   },
   "shell": {
     "search": "Rechercher…",
@@ -1386,6 +1387,22 @@
       "dateRequired": "Indiquez la date de récupération.",
       "notEligible": "Seule une facture fournisseur validée avec TVA peut être suivie.",
       "dateBeforeInvoice": "La date de récupération est antérieure à la facture."
+    },
+    "direction": {
+      "title": "Indicateurs direction",
+      "currency": "Devise affichée",
+      "collectedPct": "{pct} % du facturé",
+      "treasuryHint": "Encaissé − décaissé des projets",
+      "pipeline": "Pipeline pondéré",
+      "noPipeline": "Aucune opportunité chiffrée",
+      "health": "Santé"
+    },
+    "chart": {
+      "title": "Facturé et encaissé par mois — {currency} (6 derniers mois, TTC)",
+      "invoiced": "Facturé",
+      "collected": "Encaissé",
+      "max": "Échelle : {amount} au plus haut",
+      "aria": "Facturé et encaissé par mois en {currency} : {detail}"
     }
   },
   "bio": {
@@ -2331,6 +2348,62 @@
       "new": "Nouvelle indisponibilité",
       "empty": "Aucune indisponibilité.",
       "hint": "Aucun motif médical ou personnel n'est enregistré : seulement le type et les dates."
+    }
+  },
+  "planning": {
+    "title": "Planning des projets",
+    "open": "Planning",
+    "backToList": "Liste des projets",
+    "summary": "{projects, plural, one {# projet actif} other {# projets actifs}} · {late, plural, =0 {aucun jalon dépassé} one {# jalon dépassé} other {# jalons dépassés}}",
+    "rowHeader": "Projet / jalon",
+    "zoom": "Échelle",
+    "zooms": {
+      "semaine": "Semaine",
+      "mois": "Mois",
+      "trimestre": "Trimestre"
+    },
+    "lateBy": "dépassé de {days} j",
+    "health": {
+      "critique": "Critique",
+      "vigilance": "Vigilance",
+      "ok": "Conforme"
+    },
+    "empty": "Aucun projet actif à planifier.",
+    "legend": {
+      "period": "Période (projet, ou d'un jalon à celui dont il dépend)",
+      "milestone": "Jalon à venir",
+      "late": "Jalon dépassé",
+      "done": "Jalon atteint",
+      "today": "Aujourd'hui"
+    }
+  },
+  "purchases": {
+    "title": "Achats",
+    "description": "Toutes les lignes de commande, tous projets",
+    "export": "Exporter .xlsx",
+    "totalHt": "Total HT ({currency})",
+    "lines": "Lignes",
+    "editable": "Lignes modifiables (demandes)",
+    "empty": "Aucune ligne de commande.",
+    "limited": "Affichage limité à 500 lignes : affinez les filtres ou exportez.",
+    "newHint": "Une nouvelle demande d'achat se crée depuis l'onglet Achats du projet :",
+    "grid": {
+      "help": "Demandes non approuvées : double-clic, Entrée ou saisie directe pour modifier · Entrée valide et descend · Tab passe à la cellule suivante · Échap annule · Ctrl/Cmd+V colle un bloc copié depuis Excel à partir de la cellule active. Les commandes approuvées sont figées.",
+      "invalid": "Valeur invalide pour cette colonne.",
+      "col": {
+        "order": "Commande",
+        "project": "Projet",
+        "supplier": "Fournisseur",
+        "designation": "Désignation",
+        "quantity": "Qté",
+        "unit": "Unité",
+        "unit_price": "PU HT",
+        "tax_pct": "TVA %",
+        "amount": "Total HT",
+        "received": "Reçu",
+        "currency": "Devise"
+      },
+      "pasteErrors": "{failed} cellule(s) sur {total} refusée(s) (valeur invalide ou ligne figée)."
     }
   }
 }

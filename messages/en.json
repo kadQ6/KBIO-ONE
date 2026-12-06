@@ -17,7 +17,8 @@
     "expand": "Expand menu",
     "more": "More",
     "mainNav": "Main navigation",
-    "assistant": "AI assistant"
+    "assistant": "AI assistant",
+    "purchases": "Purchasing"
   },
   "shell": {
     "search": "Search…",
@@ -1386,6 +1387,22 @@
       "dateRequired": "Enter the recovery date.",
       "notEligible": "Only a validated supplier invoice with VAT can be tracked.",
       "dateBeforeInvoice": "The recovery date is before the invoice date."
+    },
+    "direction": {
+      "title": "Management indicators",
+      "currency": "Currency shown",
+      "collectedPct": "{pct}% of invoiced",
+      "treasuryHint": "Project receipts − disbursements",
+      "pipeline": "Weighted pipeline",
+      "noPipeline": "No priced opportunity",
+      "health": "Health"
+    },
+    "chart": {
+      "title": "Invoiced and collected per month — {currency} (last 6 months, incl. VAT)",
+      "invoiced": "Invoiced",
+      "collected": "Collected",
+      "max": "Scale: {amount} at the top",
+      "aria": "Invoiced and collected per month in {currency}: {detail}"
     }
   },
   "bio": {
@@ -2331,6 +2348,62 @@
       "new": "New unavailability",
       "empty": "No unavailability.",
       "hint": "No medical or personal reason is stored: only type and dates."
+    }
+  },
+  "planning": {
+    "title": "Project planning",
+    "open": "Planning",
+    "backToList": "Project list",
+    "summary": "{projects, plural, one {# active project} other {# active projects}} · {late, plural, =0 {no overdue milestone} one {# overdue milestone} other {# overdue milestones}}",
+    "rowHeader": "Project / milestone",
+    "zoom": "Scale",
+    "zooms": {
+      "semaine": "Week",
+      "mois": "Month",
+      "trimestre": "Quarter"
+    },
+    "lateBy": "{days} d overdue",
+    "health": {
+      "critique": "Critical",
+      "vigilance": "Watch",
+      "ok": "On track"
+    },
+    "empty": "No active project to plan.",
+    "legend": {
+      "period": "Period (project, or between dependent milestones)",
+      "milestone": "Upcoming milestone",
+      "late": "Overdue milestone",
+      "done": "Achieved milestone",
+      "today": "Today"
+    }
+  },
+  "purchases": {
+    "title": "Purchasing",
+    "description": "All order lines, all projects",
+    "export": "Export .xlsx",
+    "totalHt": "Total excl. VAT ({currency})",
+    "lines": "Lines",
+    "editable": "Editable lines (requests)",
+    "empty": "No order line.",
+    "limited": "Limited to 500 lines: refine filters or export.",
+    "newHint": "A new purchase request is created from the project's Purchasing tab:",
+    "grid": {
+      "help": "Unapproved requests: double-click, Enter or type to edit · Enter saves and moves down · Tab moves right · Esc cancels · Ctrl/Cmd+V pastes a block copied from Excel from the active cell. Approved orders are locked.",
+      "invalid": "Invalid value for this column.",
+      "col": {
+        "order": "Order",
+        "project": "Project",
+        "supplier": "Supplier",
+        "designation": "Description",
+        "quantity": "Qty",
+        "unit": "Unit",
+        "unit_price": "Unit price",
+        "tax_pct": "VAT %",
+        "amount": "Total excl. VAT",
+        "received": "Received",
+        "currency": "Currency"
+      },
+      "pasteErrors": "{failed} of {total} cell(s) rejected (invalid value or locked line)."
     }
   }
 }
