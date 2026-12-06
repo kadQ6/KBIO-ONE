@@ -163,6 +163,14 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 - Correctif transverse : après une erreur serveur, React 19 réinitialisait les formulaires (saisies perdues, **listes revenues silencieusement au premier choix** — risque d'enregistrer une autre valeur que celle choisie). Tous les formulaires à action conservent désormais leurs valeurs (`src/lib/form.ts`).
 - Tests : db +1 ; E2E logistique étendu (réservation refusée au-delà du stock, puis acceptée avec la même pièce, consommation imputée, disponible affiché). `npm test` 228/228, E2E 27/27, lint, typecheck, build OK.
 
+## Menu Achats indépendant — livré (2026-12-06, décision utilisateur)
+- Décision : identité graphique commune, interfaces spécialisées par métier (Kanban commerciaux, tableaux achats, planning chefs de projet, formulaires mobiles techniciens, indicateurs direction). **Achats devient un menu principal** (`/purchases`, capacité `purchases.view`), entre Business et Projets.
+- Vue **tableur** transverse (tous projets / opportunités autorisés, RLS) : Commandes (HT, % reçu en valeur, facturé), Lignes de commande (article par article, reste à recevoir), Consultations fournisseurs (envoyées / en attente / réponses / déclinées / relances / devis), Devis et comparatifs (HT hors options, options, délai, garantie, Incoterm, inclus, validité dépassée en rouge, lien vers le comparatif). En-têtes figés, filtres GET persistants et vues enregistrées, totaux **par devise**.
+- Export Excel de la vue filtrée (`/purchases/export`, mêmes requêtes `src/lib/queries/purchasing.ts`, 10 000 lignes max).
+- La création reste dans son contexte (commande depuis un projet, consultation/devis depuis une opportunité) : pas de double saisie.
+- Tests : E2E `purchases.spec.ts` (4 vues, export XLSX, technicien sans menu ni accès ni export), accessibilité axe étendue à `/purchases` (3 vues) et `/today/agenda`, lot3 ajusté (lien « Achats » désormais aussi dans le menu). Build OK.
+- Suite prévue : Kanban commercial, planning (Gantt) chefs de projet, revue des formulaires terrain, indicateurs financiers direction, page d'accueil selon le rôle.
+
 ## Agenda (lecture seule) et fuseau horaire — livré (2026-12-06, retour utilisateur)
 - Connexion par **adresse iCal privée** (Google Agenda ; Outlook et iCloud acceptés), par utilisateur : migration `0019_calendar` (+ down) ajoute `calendar` aux fournisseurs de `connections` ; adresse **chiffrée** (`connection_secrets`, AES-256-GCM), jamais réaffichée (champ vidé après succès), effacée à la déconnexion. Hôtes autorisés uniquement (pas de SSRF, redirections contrôlées), 10 s, 5 Mo max, cache 10 min, état dernier succès / erreur visible.
 - Lecture `ical.js` : fuseaux VTIMEZONE, récurrences, exceptions déplacées, dates exclues, annulés ignorés (`src/lib/domain/calendar.ts`, tests unitaires).

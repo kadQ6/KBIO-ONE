@@ -51,7 +51,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await expect(page.getByRole("heading", { name: `[FICTIF] Projet finance ${id}` })).toBeVisible();
     const projectUrl = page.url().split("?")[0]!;
 
-    await page.getByRole("link", { name: "Achats" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Achats", exact: true }).click();
     await page.getByRole("button", { name: "Nouvelle demande d'achat" }).click();
     await page.selectOption("dialog[open] #f-purchaseOrder-supplier_org_id", { label: sup });
     await page.fill("dialog[open] #f-purchaseOrder-reference", `PO-${id}`);
@@ -195,7 +195,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await login(page, "lecture@exemple.test");
     await page.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await page.getByRole("link", { name: /Installation bloc opératoire/ }).click();
-    await page.getByRole("link", { name: "Achats" }).click();
+    await page.getByRole("main").getByRole("link", { name: "Achats", exact: true }).click();
     await expect(page.getByRole("button", { name: "Nouvelle demande d'achat" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Finances" })).toHaveCount(0);
   });

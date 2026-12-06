@@ -1,7 +1,7 @@
 import type { Capability } from "@/lib/auth/permissions";
 
 export interface NavItem {
-  key: "today" | "business" | "projects" | "biomedical" | "finance" | "resources" | "inbox" | "field" | "assistant" | "settings";
+  key: "today" | "business" | "purchases" | "projects" | "biomedical" | "finance" | "resources" | "inbox" | "field" | "assistant" | "settings";
   href: string;
   icon: string;
   capability?: Capability;
@@ -11,6 +11,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { key: "today", href: "/today", icon: "sun", group: "main" },
   { key: "business", href: "/business", icon: "briefcase", capability: "business.view", group: "main" },
+  { key: "purchases", href: "/purchases", icon: "cart", capability: "purchases.view", group: "main" },
   { key: "projects", href: "/projects", icon: "folder", capability: "projects.view", group: "main" },
   { key: "biomedical", href: "/biomedical", icon: "stethoscope", capability: "biomedical.view", group: "main" },
   { key: "finance", href: "/finance", icon: "wallet", capability: "finance.view", group: "main" },

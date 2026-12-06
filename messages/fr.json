@@ -6,6 +6,7 @@
   "nav": {
     "today": "Aujourd'hui",
     "business": "Business",
+    "purchases": "Achats",
     "projects": "Projets",
     "biomedical": "Biomédical",
     "finance": "Finances",
@@ -2324,5 +2325,72 @@
       "tooLarge": "Agenda trop volumineux (plus de 5 Mo).",
       "noKey": "Clé de chiffrement des connecteurs absente sur le serveur : connexion impossible."
     }
+  },
+  "purchases": {
+    "title": "Achats",
+    "hint": "Sourcing, consultations, devis et commandes de tous les projets, en vue tableur. Export Excel de la vue filtrée.",
+    "export": "Exporter (Excel)",
+    "kpi": {
+      "toApprove": "Commandes à approuver",
+      "toApproveLink": "Voir les demandes",
+      "committed": "Commandé HT · {currency}",
+      "received": "{pct} % reçu · {n} commande(s)",
+      "none": "Aucune commande enregistrée."
+    },
+    "view": {
+      "commandes": "Commandes",
+      "lignes": "Lignes de commande",
+      "consultations": "Consultations fournisseurs",
+      "devis": "Devis et comparatifs"
+    },
+    "empty": {
+      "commandes": "Aucune commande. Les commandes se créent depuis l'onglet Achats d'un projet.",
+      "lignes": "Aucune ligne de commande.",
+      "consultations": "Aucune consultation. Les consultations se créent depuis une opportunité (onglet Consultation).",
+      "devis": "Aucun devis fournisseur. Les devis s'importent depuis une opportunité (onglet Devis)."
+    },
+    "col": {
+      "reference": "Commande",
+      "project": "Projet",
+      "supplier": "Fournisseur",
+      "status": "Statut",
+      "date": "Date",
+      "category": "Poste",
+      "currency": "Devise",
+      "amountHt": "Montant HT",
+      "received": "Reçu",
+      "invoiced": "Facturé HT",
+      "lines": "Lignes",
+      "line": "N°",
+      "designation": "Désignation",
+      "qty": "Qté",
+      "unit": "Unité",
+      "unitPrice": "PU HT",
+      "receivedQty": "Reçu",
+      "remainingQty": "Reste",
+      "consultation": "Consultation",
+      "opportunity": "Opportunité",
+      "lot": "Lot",
+      "dueDate": "Échéance",
+      "suppliers": "Fourn.",
+      "waiting": "Attente",
+      "answered": "Réponses",
+      "declined": "Déclin.",
+      "reminders": "Relances",
+      "quotes": "Devis",
+      "quoteRef": "Réf. devis",
+      "validity": "Validité",
+      "options": "Options HT",
+      "leadTime": "Délai",
+      "warranty": "Garantie",
+      "incoterm": "Incoterm",
+      "included": "Inclus",
+      "compare": "Comparatif"
+    },
+    "days": "{n} j",
+    "months": "{n} mois",
+    "transport": "Transport",
+    "training": "Formation",
+    "compare": "Comparer"
   }
 }

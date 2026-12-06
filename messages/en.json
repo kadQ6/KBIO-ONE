@@ -6,6 +6,7 @@
   "nav": {
     "today": "Today",
     "business": "Business",
+    "purchases": "Purchasing",
     "projects": "Projects",
     "biomedical": "Biomedical",
     "finance": "Finance",
@@ -2324,5 +2325,72 @@
       "tooLarge": "Calendar too large (over 5 MB).",
       "noKey": "Connector encryption key missing on the server: cannot connect."
     }
+  },
+  "purchases": {
+    "title": "Purchasing",
+    "hint": "Sourcing, RFQs, quotes and purchase orders across all projects, spreadsheet view. Excel export of the filtered view.",
+    "export": "Export (Excel)",
+    "kpi": {
+      "toApprove": "Orders to approve",
+      "toApproveLink": "See requests",
+      "committed": "Ordered excl. tax · {currency}",
+      "received": "{pct}% received · {n} order(s)",
+      "none": "No purchase order yet."
+    },
+    "view": {
+      "commandes": "Purchase orders",
+      "lignes": "Order lines",
+      "consultations": "Supplier RFQs",
+      "devis": "Quotes and comparisons"
+    },
+    "empty": {
+      "commandes": "No purchase order. Orders are created from a project's Purchasing tab.",
+      "lignes": "No order line.",
+      "consultations": "No RFQ. RFQs are created from an opportunity (Consultation tab).",
+      "devis": "No supplier quote. Quotes are imported from an opportunity (Quotes tab)."
+    },
+    "col": {
+      "reference": "Order",
+      "project": "Project",
+      "supplier": "Supplier",
+      "status": "Status",
+      "date": "Date",
+      "category": "Budget line",
+      "currency": "Currency",
+      "amountHt": "Amount excl. tax",
+      "received": "Received",
+      "invoiced": "Invoiced excl. tax",
+      "lines": "Lines",
+      "line": "No.",
+      "designation": "Description",
+      "qty": "Qty",
+      "unit": "Unit",
+      "unitPrice": "Unit price",
+      "receivedQty": "Received",
+      "remainingQty": "Remaining",
+      "consultation": "RFQ",
+      "opportunity": "Opportunity",
+      "lot": "Lot",
+      "dueDate": "Due",
+      "suppliers": "Suppl.",
+      "waiting": "Waiting",
+      "answered": "Answers",
+      "declined": "Declined",
+      "reminders": "Reminders",
+      "quotes": "Quotes",
+      "quoteRef": "Quote ref.",
+      "validity": "Valid until",
+      "options": "Options",
+      "leadTime": "Lead time",
+      "warranty": "Warranty",
+      "incoterm": "Incoterm",
+      "included": "Included",
+      "compare": "Comparison"
+    },
+    "days": "{n} d",
+    "months": "{n} mo",
+    "transport": "Transport",
+    "training": "Training",
+    "compare": "Compare"
   }
 }
