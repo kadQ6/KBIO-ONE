@@ -17,8 +17,10 @@ export interface KanbanCard {
   client: string | null; entity: string; nextAction: string | null; nextDate: string | null; goDecision: string | null;
 }
 
+export interface WonCard { id: string; title: string; currency: string; amount: number | null; client: string | null; entity: string; projectId: string | null; projectCode: string | null }
+
 /** Pipeline commercial en colonnes : glisser une carte vers une étape autorisée, ou « Changer d'étape » au clavier. */
-export function OpportunityKanban({ stages, cards, today, canEdit }: { stages: OpportunityStage[]; cards: KanbanCard[]; today: string; canEdit: boolean }) {
+export function OpportunityKanban({ stages, cards, won = [], today, canEdit }: { stages: OpportunityStage[]; cards: KanbanCard[]; won?: WonCard[]; today: string; canEdit: boolean }) {
   const t = useTranslations();
   const fmt = useFormatter();
   const [dragId, setDragId] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export function OpportunityKanban({ stages, cards, today, canEdit }: { stages: O
                 {weighted.size > 0 && (
                   <p className="-mt-1 text-xs text-muted">{t("business.weighted")} {[...weighted].map(([ccy, v]) => money(v, ccy)).join(" · ")}</p>
                 )}
-                {col.length === 0 && <p className="rounded-md border border-dashed border-border px-2 py-4 text-center text-xs text-muted">{t("business.kanban.emptyColumn")}</p>}
+                {col.length === 0 && <p className="rounded-md border border-dashed border-border px-2 py-4 text-center text-xs text-muted">{canEdit ? t("business.kanban.dropHere") : t("business.kanban.emptyColumn")}</p>}
                 {col.map((c) => {
                   const due = c.nextDate ? days(c.nextDate) : null;
                   return (
@@ -89,6 +91,24 @@ export function OpportunityKanban({ stages, cards, today, canEdit }: { stages: O
               </section>
             );
           })}
+          <section aria-label={t("enums.opportunityStage.gagne")} className="flex flex-col gap-2 rounded-lg bg-surface-2 p-3">
+            <header className="flex items-baseline justify-between gap-2 text-sm font-semibold">
+              <span>{t("enums.opportunityStage.gagne")} <span className="font-normal text-muted">{won.length}</span></span>
+            </header>
+            <p className="-mt-1 text-xs text-muted">{t("business.kanban.wonHint")}</p>
+            {won.length === 0 && <p className="rounded-md border border-dashed border-border px-2 py-4 text-center text-xs text-muted">{t("business.kanban.emptyColumn")}</p>}
+            {won.map((w) => (
+              <article key={w.id} className="space-y-2 rounded-lg border border-border bg-surface p-3 text-sm">
+                <Link href={`/business/opportunities/${w.id}`} className="block font-medium hover:underline">{w.title}</Link>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate font-mono text-muted">{w.projectCode ?? w.entity}</span>
+                  {w.projectId
+                    ? <Link href={`/projects/${w.projectId}`} className="rounded-sm bg-ok/15 px-1.5 py-0.5 font-medium text-ok hover:underline">{t("business.converted")}</Link>
+                    : <Badge tone="warn">{t("business.kanban.toConvert")}</Badge>}
+                </div>
+              </article>
+            ))}
+          </section>
         </div>
       </div>
       {move && <MovePanel key={`${move.card.id}-${move.target}`} card={move.card} initialTarget={move.target} onClose={() => setMove(null)} />}
