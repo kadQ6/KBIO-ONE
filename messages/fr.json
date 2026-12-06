@@ -17,7 +17,8 @@
     "expand": "Déplier le menu",
     "more": "Plus",
     "mainNav": "Navigation principale",
-    "assistant": "Assistant IA"
+    "assistant": "Assistant IA",
+    "purchases": "Achats"
   },
   "shell": {
     "search": "Rechercher…",
@@ -1185,7 +1186,21 @@
       "nextLate": "Action en retard de {days} j",
       "nextIn": "Action dans {days} j",
       "noNext": "Pas de prochaine action",
-      "probabilityHint": "La probabilité passe à la valeur par défaut de la nouvelle étape, sauf si elle a été saisie à la main."
+      "probabilityHint": "La probabilité passe à la valeur par défaut de la nouvelle étape, sauf si elle a été saisie à la main.",
+      "dropHere": "Déposer ici",
+      "wonHint": "Cette année · la carte ouvre le projet créé",
+      "toConvert": "Projet à créer",
+      "kpi": {
+        "total": "Pipeline total",
+        "totalSub": "{count, plural, one {# opportunité ouverte} other {# opportunités ouvertes}} chiffrée(s)",
+        "weighted": "Pipeline pondéré",
+        "weightedSub": "montant × probabilité, par devise",
+        "won": "Gagnées en {year}",
+        "rate": "taux de transformation {rate} %",
+        "noRate": "aucune opportunité close cette année",
+        "late": "Relances en retard",
+        "lateSub": "prochaine action dépassée"
+      }
     }
   },
   "finance": {
@@ -1386,6 +1401,31 @@
       "dateRequired": "Indiquez la date de récupération.",
       "notEligible": "Seule une facture fournisseur validée avec TVA peut être suivie.",
       "dateBeforeInvoice": "La date de récupération est antérieure à la facture."
+    },
+    "direction": {
+      "title": "Indicateurs direction",
+      "currency": "Devise affichée",
+      "collectedPct": "{pct} % du facturé",
+      "treasuryHint": "Encaissé − décaissé des projets",
+      "pipeline": "Pipeline pondéré",
+      "noPipeline": "Aucune opportunité chiffrée",
+      "health": "Santé",
+      "margin": "Marge brute",
+      "marginSub": "{amount} sur les projets avec contrat",
+      "marginNone": "aucun projet avec contrat",
+      "expected": "Encaissements attendus",
+      "expectedEmpty": "Aucune facture client à émettre ou à encaisser.",
+      "toIssue": "Facture à émettre (brouillon)",
+      "dueOn": "Échéance le {date}",
+      "lateSince": "En retard depuis le {date}",
+      "noDue": "Sans échéance"
+    },
+    "chart": {
+      "title": "Facturé et encaissé par mois — {currency} (6 derniers mois, TTC)",
+      "invoiced": "Facturé",
+      "collected": "Encaissé",
+      "max": "Échelle : {amount} au plus haut",
+      "aria": "Facturé et encaissé par mois en {currency} : {detail}"
     }
   },
   "bio": {
@@ -1567,7 +1607,23 @@
     "codesHint": "Les codes sont vérifiés à la synchronisation (équipements existants uniquement).",
     "finishedHint": "Intervention terminée (résultat obligatoire)",
     "photosPending": "Intervention synchronisée, photos à renvoyer : relancez la synchronisation.",
-    "mine": "Mes interventions en cours"
+    "mine": "Mes interventions en cours",
+    "offlineBanner": "Hors connexion · {n, plural, =0 {aucun envoi en attente} one {# envoi en attente} other {# envois en attente}}",
+    "stepOf": "Étape {n} sur {total}",
+    "steps": {
+      "identification": "Intervention",
+      "equipment": "Équipements",
+      "work": "Travaux et mesures",
+      "findings": "Réserves et photos",
+      "result": "Résultat et signature"
+    },
+    "next": "Suivant : {step}",
+    "previous": "Précédent",
+    "resultShort": {
+      "conforme": "Conforme",
+      "conforme_reserves": "Réserve",
+      "non_conforme": "Non conf."
+    }
   },
   "inbox": {
     "title": "K'Inbox",
@@ -2332,5 +2388,79 @@
       "empty": "Aucune indisponibilité.",
       "hint": "Aucun motif médical ou personnel n'est enregistré : seulement le type et les dates."
     }
+  },
+  "planning": {
+    "title": "Planning des projets",
+    "open": "Planning",
+    "backToList": "Liste des projets",
+    "summary": "{projects, plural, one {# projet actif} other {# projets actifs}} · {late, plural, =0 {aucun jalon dépassé} one {# jalon dépassé} other {# jalons dépassés}}",
+    "rowHeader": "Projet / jalon",
+    "zoom": "Échelle",
+    "zooms": {
+      "semaine": "Semaine",
+      "mois": "Mois",
+      "trimestre": "Trimestre"
+    },
+    "lateBy": "dépassé de {days} j",
+    "health": {
+      "critique": "Critique",
+      "vigilance": "Vigilance",
+      "ok": "Conforme"
+    },
+    "empty": "Aucun projet actif à planifier.",
+    "legend": {
+      "period": "Période (projet, ou d'un jalon à celui dont il dépend)",
+      "milestone": "Jalon à venir",
+      "late": "Jalon dépassé",
+      "done": "Jalon atteint",
+      "today": "Aujourd'hui"
+    }
+  },
+  "purchases": {
+    "title": "Achats",
+    "description": "Toutes les lignes de commande, tous projets",
+    "export": "Exporter .xlsx",
+    "totalHt": "Total HT ({currency})",
+    "lines": "Lignes",
+    "editable": "Lignes modifiables (demandes)",
+    "empty": "Aucune ligne de commande.",
+    "limited": "Affichage limité à 500 lignes : affinez les filtres ou exportez.",
+    "newHint": "Une nouvelle demande d'achat se crée depuis l'onglet Achats du projet :",
+    "grid": {
+      "help": "Demandes non approuvées : double-clic, Entrée ou saisie directe pour modifier · Entrée valide et descend · Tab passe à la cellule suivante · Échap annule · Ctrl/Cmd+V colle un bloc copié depuis Excel à partir de la cellule active. Les commandes approuvées sont figées.",
+      "invalid": "Valeur invalide pour cette colonne.",
+      "col": {
+        "order": "Commande",
+        "project": "Projet",
+        "supplier": "Fournisseur",
+        "designation": "Désignation",
+        "quantity": "Qté",
+        "unit": "Unité",
+        "unit_price": "PU HT",
+        "tax_pct": "TVA %",
+        "amount": "Total HT",
+        "received": "Reçu",
+        "currency": "Devise"
+      },
+      "pasteErrors": "{failed} cellule(s) sur {total} refusée(s) (valeur invalide ou ligne figée)."
+    },
+    "views": {
+      "lignes": "Lignes de commande",
+      "factures": "Factures fournisseurs"
+    },
+    "kpi": {
+      "vatLink": "Voir la TVA à récupérer",
+      "toPay": "Factures fournisseurs à payer",
+      "toPayLate": "{n, plural, =0 {aucune échue} one {dont # échue} other {dont # échues}}",
+      "fx": "Taux EUR/DJF du jour",
+      "fxSub": "saisi le {date}, utilisé pour les contre-valeurs",
+      "fxMissing": "Aucun taux saisi : saisir le taux du jour"
+    },
+    "invoicesEmpty": "Aucune facture fournisseur.",
+    "payment": "Paiement",
+    "paid": "Payée",
+    "toPay": "À payer",
+    "vatRecovered": "TVA récupérée",
+    "vatLate": "Délai dépassé"
   }
 }

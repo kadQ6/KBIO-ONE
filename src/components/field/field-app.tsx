@@ -111,7 +111,7 @@ export function FieldApp({ userId, projects }: { userId: string; projects: Field
     await reload();
   };
 
-  if (editing) return <DraftEditor draft={editing} projects={projects} onClose={async () => { setEditing(null); await reload(); }} />;
+  if (editing) return <DraftEditor draft={editing} projects={projects} online={online} pending={drafts.filter((d) => d.state !== "conflict").length} onClose={async () => { setEditing(null); await reload(); }} />;
 
   return (
     <div className="space-y-4">
@@ -155,8 +155,14 @@ export function FieldApp({ userId, projects }: { userId: string; projects: Field
   );
 }
 
-function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects: FieldProject[]; onClose: () => void }) {
+const STEPS = ["identification", "equipment", "work", "findings", "result"] as const;
+
+function DraftEditor({ draft, projects, online, pending, onClose }: { draft: LocalDraft; projects: FieldProject[]; online: boolean; pending: number; onClose: () => void }) {
   const t = useTranslations();
+  // Sur téléphone : une étape par écran (cibles 48 px, « Suivant ») ; sur grand écran : formulaire complet.
+  const [step, setStep] = useState(0);
+  const stepCls = (i: number) => (step === i ? "space-y-4" : "hidden space-y-4 md:block");
+  const go = (i: number) => { setStep(i); window.scrollTo({ top: 0 }); };
   const [p, setP] = useState<InterventionDraft>(draft.payload);
   const [photos, setPhotos] = useState<LocalPhoto[]>(draft.photos);
   const [code, setCode] = useState("");
@@ -183,7 +189,17 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
         <h2 className="font-semibold">{p.title || t("field.newDraft")}</h2>
         <Button variant="ghost" size="sm" onClick={onClose} aria-label={t("common.close")}><X className="h-4 w-4" aria-hidden /></Button>
       </div>
+      {!online && (
+        <div className="flex items-center gap-2 rounded-md bg-warn/15 px-3 py-2 text-sm text-warn" role="status">
+          <CloudOff className="h-4 w-4" aria-hidden />{t("field.offlineBanner", { n: pending })}
+        </div>
+      )}
+      <div className="space-y-1.5 md:hidden">
+        <p className="text-xs text-muted">{t("field.stepOf", { n: step + 1, total: STEPS.length })} · {t(`field.steps.${STEPS[step]}`)}</p>
+        <div className="h-1.5 overflow-hidden rounded bg-surface-2" aria-hidden><div className="h-full bg-accent transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+      </div>
       {errors.length > 0 && <Alert tone="danger">{t("field.invalid")} : {errors.map((e) => t(`fields.${e}`)).join(", ")}</Alert>}
+      <div className={stepCls(0)}>
       <Card className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className={`${lbl} sm:col-span-2`}><span className="font-medium">{t("fields.project_id")} *</span>
           <Select id="fd-project" value={p.project_id} onChange={(e) => { set("project_id", e.target.value); set("site_id", ""); }}>
@@ -205,7 +221,9 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
         <label className={lbl}><span className="font-medium">{t("fields.ended_on")}</span>
           <Input type="date" value={p.ended_on ?? ""} onChange={(e) => set("ended_on", e.target.value)} /></label>
       </Card>
+      </div>
 
+      <div className={stepCls(1)}>
       <Card className="space-y-2">
         <h3 className="text-sm font-semibold">{t("bio.itv.equipment")}</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -219,7 +237,9 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
           <span key={c} className="inline-flex items-center gap-1 rounded border border-border px-2 py-0.5 font-mono text-xs">{c}
             <button type="button" aria-label={`${t("common.remove")} ${c}`} onClick={() => set("equipment_codes", codes.filter((x) => x !== c))}><X className="h-3 w-3" aria-hidden /></button></span>))}</div>
       </Card>
+      </div>
 
+      <div className={stepCls(2)}>
       <Card className="space-y-2">
         <label className={lbl}><span className="font-medium">{t("fields.work_done")}</span>
           <Textarea id="fd-work" rows={4} value={p.work_done ?? ""} onChange={(e) => set("work_done", e.target.value)} /></label>
@@ -242,7 +262,9 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
             <Button size="sm" variant="ghost" onClick={() => del("measurements", i)}>{t("common.remove")}</Button>
           </div>))}
       </Card>
+      </div>
 
+      <div className={stepCls(3)}>
       <Card className="space-y-2">
         <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">{t("bio.itv.reservations")}</h3>
           <Button size="sm" variant="outline" onClick={() => set("reservations", [...list<Rsv>("reservations"), { title: "", is_blocking: false, equipment_code: "", action_required: "" }])}>{t("common.add")}</Button></div>
@@ -283,9 +305,20 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
             <Input className="h-8 w-48" placeholder={t("bio.itv.caption")} aria-label={t("bio.itv.caption")} value={ph.caption} onChange={(e) => setPhotos((x) => x.map((y) => (y.id === ph.id ? { ...y, caption: e.target.value } : y)))} />
             <Button size="sm" variant="ghost" onClick={() => setPhotos((x) => x.filter((y) => y.id !== ph.id))}>{t("common.remove")}</Button></li>))}</ul>
       </Card>
+      </div>
 
+      <div className={stepCls(4)}>
       <Card className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <label className={lbl}><span className="font-medium">{t("fields.result")}</span>
+        <fieldset className="sm:col-span-2 md:hidden">
+          <legend className="mb-2 text-sm font-medium">{t("fields.result")}</legend>
+          <div className="grid grid-cols-3 gap-2">
+            {INTERVENTION_RESULTS.map((r) => (
+              <button key={r} type="button" aria-pressed={p.result === r} onClick={() => set("result", r)}
+                className={`h-12 rounded-md border text-sm font-medium ${p.result === r ? "border-2 border-accent bg-accent/10" : "border-border bg-surface"}`}>{t(`field.resultShort.${r}`)}</button>
+            ))}
+          </div>
+        </fieldset>
+        <label className={`${lbl} hidden md:block`}><span className="font-medium">{t("fields.result")}</span>
           <Select id="fd-result" value={p.result ?? ""} onChange={(e) => set("result", e.target.value as InterventionDraft["result"])}><option value="">—</option>
             {INTERVENTION_RESULTS.map((r) => <option key={r} value={r}>{t(`enums.interventionResult.${r}`)}</option>)}</Select></label>
         <label className={lbl}><span className="font-medium">{t("fields.duration_hours")}</span>
@@ -300,8 +333,15 @@ function DraftEditor({ draft, projects, onClose }: { draft: LocalDraft; projects
         <ul className="text-xs text-muted">{(p.signatures ?? []).map((s, i) => <li key={i}>{s.signer_name} · {t(`enums.signerRole.${s.signer_role}`)}</li>)}</ul>
         <SignatureForm onSubmit={(s) => set("signatures", [...(p.signatures ?? []), { ...s, signed_at: new Date().toISOString() }])} />
       </Card>
+      </div>
 
-      <div className="sticky bottom-16 flex gap-2 bg-bg/90 py-2 md:bottom-0">
+      <div className="sticky bottom-16 flex gap-2 bg-bg/90 py-2 md:hidden">
+        {step > 0 && <Button variant="outline" className="h-12" onClick={() => go(step - 1)}>{t("field.previous")}</Button>}
+        {step < STEPS.length - 1
+          ? <Button className="h-12 flex-1 justify-center" onClick={() => go(step + 1)}>{t("field.next", { step: t(`field.steps.${STEPS[step + 1]}`) })}</Button>
+          : <Button className="h-12 flex-1 justify-center" onClick={save}>{t("field.saveDraft")}</Button>}
+      </div>
+      <div className="sticky bottom-0 hidden gap-2 bg-bg/90 py-2 md:flex">
         <Button onClick={save}>{t("field.saveDraft")}</Button>
         <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
       </div>

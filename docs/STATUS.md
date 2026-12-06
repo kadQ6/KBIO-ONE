@@ -181,6 +181,16 @@ _Dernière mise à jour : 2026-12-06 (décisions V1)_
 - Écran **Facture** (`/finance/invoices/[id]`, lien « Détail » depuis l'onglet Finances du projet) : en-tête, lignes, ajout / modification / suppression ; facture fournisseur : **Reprendre les lignes reçues de la commande** (quantités reçues non encore facturées, au prix de la commande) et contrôle par ligne (écart de prix, facturé au-delà du reçu).
 - Tests : db +3, unitaire +1, E2E finances étendu (facture client ventilée → en-tête 3 000 + 600 TVA ; facture fournisseur reprise de la commande). `npm test` 234/234, E2E 27/27 (après intégration des PR logo et Aujourd'hui), lint, typecheck, build OK.
 
+## Interfaces métier — livré (2026-12-06, branche `interfaces-metier`)
+Suite des maquettes « une identité, cinq interfaces métier » (design system K'BIO ONE).
+- **Planning des projets** (`/projects/planning`, lien depuis Projets) : frise des projets actifs (période début → fin), jalons (losange ; dépassé en rouge avec « dépassé de N j », atteint en vert), période entre un jalon et celui dont il dépend, ligne « aujourd'hui », santé du projet, échelle semaine / mois / trimestre, filtre entité. Rendu serveur sans script. Onglet **Planning** du projet : même frise au-dessus de la liste des jalons. Échelle testée (`src/lib/domain/gantt.ts`).
+- **Achats** (`/purchases`, nouvelle entrée de menu, `purchases.view`) : tableau type tableur de toutes les lignes de commande (tous projets, RLS), en-têtes figés, totaux HT par devise, filtres (texte, statut, projet, entité), export Excel (`/purchases/export`, mêmes filtres). **Édition en cellule** des demandes non approuvées (désignation, quantité, unité, PU, TVA) : double-clic, Entrée ou saisie directe ; Entrée valide et descend, Tab passe à la cellule suivante, Échap annule ; commandes approuvées figées (trigger existant). Action `updatePoLineCellAction` (capacité `purchases.edit`, validation par colonne).
+- **Synthèse direction** (Finances › Synthèse) : bandeau d'indicateurs par devise choisie (facturé, encaissé avec jauge, créances échues, trésorerie projets, pipeline pondéré, TVA à récupérer), graphique facturé / encaissé des 6 derniers mois (TTC, une devise, sans addition entre devises), colonne **Santé** des projets.
+- Collage d'un bloc copié depuis Excel (Ctrl/Cmd+V) à partir de la cellule active, sur les demandes modifiables ; cellules refusées comptées.
+- Alignement sur les maquettes : **Kanban** avec indicateurs (pipeline total et pondéré par devise, gagnées dans l'année + taux de transformation, relances en retard) et colonne **Gagnée** (carte → projet créé) ; **Achats** avec onglets Lignes de commande / **Factures fournisseurs** (HT, TVA, TTC, paiement, TVA récupérée, ligne en retard en rouge) et indicateurs (TVA à récupérer, factures à payer dont échues, taux EUR/DJF du jour) ; **Synthèse direction** : marge brute, **encaissements attendus** (factures à émettre, échéances, retards).
+- **Terrain sur téléphone** : une étape par écran (Intervention → Équipements → Travaux et mesures → Réserves et photos → Résultat et signature), barre de progression, bandeau « Hors connexion · N envois en attente », résultat en gros boutons (Conforme / Réserve / Non conforme), boutons 48 px « Suivant : … ». Sur grand écran, formulaire complet inchangé.
+- Tests : unit planning +3 ; E2E `interfaces.spec.ts` 3 (planning, achats : modification au clavier puis ligne figée après approbation + export, direction) ; lot 3 adapté (deux liens « Achats ») ; axe +2 pages (`/purchases`, `/projects/planning`). `npm test` 237/237, E2E 32/32 (+1 ignoré : messagerie ; dont mobile terrain par étapes), lint, typecheck, build OK.
+
 ## Décisions V1 du 2026-12-06 — livré (branche `decisions-v1`)
 Source : spécification « modèle de données et droits par rôle » validée par l'utilisateur (entités KBIO SARL, KBIO SAS ; RIAL TECH entité à part ; taux EUR/DJF saisi à la main ; factures clients légales émises par l'application ; commandes validées par la direction, seuil 0 ; TVA en retard après 1 mois ; hors ligne = formulaire + consultation équipements ; pas d'accès externes en V1).
 - Migration `0020_v1_decisions` (+ down testé) :
@@ -290,6 +300,6 @@ Source : spécification « modèle de données et droits par rôle » validée p
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Décisions V1 : relire la branche `decisions-v1`, puis redéployer sur le VPS (`deploy/install-vps.sh` applique la migration 0020). Ensuite : Planning (Gantt) et tableau achats éditable.
+Fusionner `interfaces-metier`, puis redéployer sur le VPS (`deploy/install-vps.sh`). Ensuite : numérotation légale des factures (après avis de l'expert-comptable).
 
 Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.

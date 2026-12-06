@@ -53,7 +53,23 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
             AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
             AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
           ORDER BY o.next_action_date NULLS LAST, o.updated_at DESC LIMIT 300`;
-        return { options, counts, pipeline, rows };
+        // Colonne « Gagnée » et indicateurs de l'année : gains, taux de transformation (gagnées / closes), relances en retard
+        const won = await tx`
+          SELECT o.id, o.title, o.currency, o.estimated_amount::float8 AS amount, o.project_id, p.code AS project_code, c.name AS client_name, le.code AS entity_code
+          FROM opportunities o JOIN legal_entities le ON le.id = o.legal_entity_id LEFT JOIN organizations c ON c.id = o.client_org_id LEFT JOIN projects p ON p.id = o.project_id
+          WHERE o.archived_at IS NULL AND o.stage = 'gagne'
+            AND EXISTS (SELECT 1 FROM opportunity_stage_history h WHERE h.opportunity_id = o.id AND h.to_stage = 'gagne' AND h.changed_at >= date_trunc('year', now()))
+            AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+          ORDER BY o.updated_at DESC LIMIT 50`;
+        const [stats] = await tx`
+          SELECT count(*) FILTER (WHERE x.to_stage = 'gagne')::int AS won, count(*)::int AS closed,
+                 (SELECT count(*)::int FROM opportunities o WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])
+                    AND o.next_action_date < current_date AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}) AS late
+          FROM (SELECT DISTINCT ON (h.opportunity_id) h.opportunity_id, h.to_stage FROM opportunity_stage_history h JOIN opportunities o ON o.id = h.opportunity_id
+                WHERE h.to_stage IN ('gagne','perdu','abandonne') AND h.changed_at >= date_trunc('year', now()) AND o.archived_at IS NULL
+                  AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+                ORDER BY h.opportunity_id, h.changed_at DESC) x`;
+        return { options, counts, pipeline, rows, won, stats };
       }
       const rows = await tx`
         SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount, o.probability, o.deadline, o.next_action, o.next_action_date,
@@ -138,8 +154,32 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               <FilterBar action="/business" q={sp.q} persistKey="business-kanban" hidden={{ layout: "kanban" }} selects={[
                 { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
               ]} />
-              {data.rows.length === 0 ? <EmptyState title={sp.q || entity ? t("resources.emptyFiltered") : t("business.emptyOpportunities")} /> : (
-                <OpportunityKanban stages={OPEN_STAGES} today={today} canEdit={canEdit} cards={data.rows.map((r): KanbanCard => ({
+              {(() => {
+                const st = (data as { stats?: Record<string, number> }).stats;
+                const won = ((data as { won?: Record<string, unknown>[] }).won ?? []);
+                const tile = (label: string, value: string, sub: string, tone?: string) => (
+                  <Card><p className="text-xs text-muted">{label}</p><p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone)}>{value}</p><p className="mt-1 text-xs text-muted">{sub}</p></Card>
+                );
+                const totals = data.pipeline.map((p) => money(p.total, p.currency)).join(" · ") || "—";
+                const weighted = data.pipeline.map((p) => money(p.weighted, p.currency)).join(" · ") || "—";
+                const openCount = data.pipeline.reduce((n, p) => n + Number(p.n), 0);
+                const closed = Number(st?.closed ?? 0), wonN = Number(st?.won ?? 0);
+                const rate = closed > 0 ? Math.round((wonN / closed) * 100) : null;
+                return (
+                  <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    {tile(t("business.kanban.kpi.total"), totals, t("business.kanban.kpi.totalSub", { count: openCount }))}
+                    {tile(t("business.kanban.kpi.weighted"), weighted, t("business.kanban.kpi.weightedSub"))}
+                    {tile(t("business.kanban.kpi.won", { year: today.slice(0, 4) }), String(won.length), rate === null ? t("business.kanban.kpi.noRate") : t("business.kanban.kpi.rate", { rate }))}
+                    {tile(t("business.kanban.kpi.late"), String(st?.late ?? 0), t("business.kanban.kpi.lateSub"), (st?.late ?? 0) > 0 ? "text-danger" : undefined)}
+                  </div>
+                );
+              })()}
+              {data.rows.length === 0 && ((data as { won?: unknown[] }).won ?? []).length === 0 ? <EmptyState title={sp.q || entity ? t("resources.emptyFiltered") : t("business.emptyOpportunities")} /> : (
+                <OpportunityKanban stages={OPEN_STAGES} today={today} canEdit={canEdit}
+                  won={((data as { won?: Record<string, unknown>[] }).won ?? []).map((w) => ({ id: String(w.id), title: String(w.title), currency: String(w.currency),
+                    amount: w.amount === null ? null : Number(w.amount), client: (w.client_name as string) ?? null, entity: String(w.entity_code),
+                    projectId: (w.project_id as string) ?? null, projectCode: (w.project_code as string) ?? null }))}
+                  cards={data.rows.map((r): KanbanCard => ({
                   id: String(r.id), title: String(r.title), stage: r.stage as OpportunityStage, currency: String(r.currency),
                   amount: r.amount === null ? null : Number(r.amount), probability: r.probability === null ? null : Number(r.probability),
                   client: (r.client_name as string) ?? null, entity: String(r.entity_code), nextAction: (r.next_action as string) ?? null,

@@ -52,7 +52,10 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t("projects.title")}
-        actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />} />
+        actions={<div className="flex flex-wrap items-center gap-3">
+          <Link href="/projects/planning" className="text-sm text-accent hover:underline">{t("planning.open")}</Link>
+          {canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />}
+        </div>} />
       <FilterBar action="/projects" q={sp.q} persistKey="projects" selects={[
         { name: "status", label: t("fields.status"), value: status ?? "", options: PROJECT_STATUSES.map((s) => ({ value: s, label: t(`enums.projectStatus.${s}`) })) },
         { name: "type", label: t("fields.project_type"), value: type ?? "", options: PROJECT_TYPES.map((s) => ({ value: s, label: t(`enums.projectType.${s}`) })) },

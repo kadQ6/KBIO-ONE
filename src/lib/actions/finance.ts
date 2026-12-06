@@ -16,7 +16,7 @@ const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const money = z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/)).refine((v) => Number(v) > 0);
 const forbidden = () => Object.assign(new Error("forbidden"), { code: "42501" });
-const refresh = () => { revalidatePath("/projects", "layout"); revalidatePath("/finance", "layout"); };
+const refresh = () => { revalidatePath("/projects", "layout"); revalidatePath("/finance", "layout"); revalidatePath("/purchases"); };
 
 async function run(fn: () => Promise<ActionState | void>): Promise<ActionState> {
   try {
@@ -38,6 +38,30 @@ export async function setPoStatusAction(poId: string, status: string): Promise<A
     const res = await dbAsCurrentUser((tx) => s === "envoyee"
       ? tx`UPDATE purchase_orders SET status = ${s}, ordered_on = coalesce(ordered_on, current_date) WHERE id = ${uuid.parse(poId)}`
       : tx`UPDATE purchase_orders SET status = ${s} WHERE id = ${uuid.parse(poId)}`);
+    if (res.count === 0) throw forbidden();
+  });
+}
+
+/* ---------------------------------------------------- Tableau achats : édition en cellule */
+
+const PO_LINE_CELLS = {
+  designation: z.string().trim().min(1).max(1000),
+  unit: z.string().trim().max(30).transform((v) => v || null),
+  quantity: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,4})?$/)).refine((v) => Number(v) > 0),
+  unit_price: z.string().trim().transform((v) => v.replace(/\s/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,4})?$/)),
+  tax_pct: z.string().trim().transform((v) => v.replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,4})?$/)).refine((v) => Number(v) <= 100),
+} as const;
+export type PoLineCell = keyof typeof PO_LINE_CELLS;
+
+/** Modifie une cellule d'une ligne de commande (demande non approuvée uniquement : contrôlé en base). */
+export async function updatePoLineCellAction(lineId: string, field: string, value: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("purchases.edit");
+    const f = z.enum(Object.keys(PO_LINE_CELLS) as [PoLineCell, ...PoLineCell[]]).parse(field);
+    const parsed = PO_LINE_CELLS[f].safeParse(value ?? "");
+    if (!parsed.success) return { error: "purchases.grid.invalid" };
+    const id = uuid.parse(lineId);
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE po_lines SET ${tx({ [f]: parsed.data })} WHERE id = ${id}`);
     if (res.count === 0) throw forbidden();
   });
 }

@@ -1,6 +1,8 @@
 import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
+import { Gantt, buildGanttRows } from "@/components/planning/gantt";
+import { ganttWindow } from "@/lib/domain/gantt";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
@@ -73,7 +75,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       q.activities = await tx`SELECT a.*, u.full_name AS author, s.name AS site_name FROM activities a LEFT JOIN users u ON u.id = a.created_by LEFT JOIN sites s ON s.id = a.site_id
         WHERE a.project_id = ${id} ORDER BY occurred_on DESC, a.created_at DESC LIMIT 100`;
     } else if (tab === "planning") {
-      q.milestones = await tx`SELECT m.*, u.full_name AS owner_name, dep.title AS depends_title FROM milestones m LEFT JOIN users u ON u.id = m.owner_id
+      q.milestones = await tx`SELECT m.*, m.due_date::text AS due_iso, m.achieved_on::text AS achieved_iso, dep.due_date::text AS depends_due, u.full_name AS owner_name, dep.title AS depends_title FROM milestones m LEFT JOIN users u ON u.id = m.owner_id
         LEFT JOIN milestones dep ON dep.id = m.depends_on WHERE m.project_id = ${id} ORDER BY m.due_date`;
     } else if (tab === "actions") {
       q.actions = await tx`SELECT a.*, u.full_name AS owner_name FROM actions a LEFT JOIN users u ON u.id = a.owner_id
@@ -250,6 +252,17 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       {tab === "planning" && (
         <>
           {canWrite && <div className="mb-3 flex justify-end"><CreateRecordButton kind="milestone" title={t("projects.newMilestone")} label={t("projects.newMilestone")} context={ctx} options={options} /></div>}
+          {(q.milestones ?? []).length > 0 && (() => {
+            const w = ganttWindow(today, "mois");
+            const dates = q.milestones!.map((m) => String(m.due_iso)).sort();
+            const from = dates[0]! < w.from ? dates[0]! : w.from;
+            const to = dates.at(-1)! > w.to ? dates.at(-1)! : w.to;
+            const rows = buildGanttRows([{ id, code: String(p.code), title: String(p.title), start_date: null, end_date: null }],
+              q.milestones!.map((m) => ({ id: String(m.id), project_id: id, title: String(m.title), due_date: String(m.due_iso), status: String(m.status),
+                achieved_on: (m.achieved_iso as string) ?? null, depends_due: (m.depends_due as string) ?? null })),
+              today, { late: (n) => t("planning.lateBy", { days: n }), health: (h) => t(`planning.health.${h}`), withProjects: false });
+            return <div className="mb-4"><Gantt rows={rows} from={from} to={to} zoom="mois" today={today} /></div>;
+          })()}
           {(q.milestones ?? []).length === 0 ? <EmptyState title={t("projects.milestonesEmpty")} /> : (
             <DataTable rows={q.milestones!} rowKey={(r) => String(r.id)}
               rowClassName={(r) => (isoDay(r.due_date) < today && !["atteint", "annule"].includes(String(r.status)) ? "bg-danger/5" : undefined)}
