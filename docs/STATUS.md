@@ -179,7 +179,7 @@ _Dernière mise à jour : 2026-12-05 (lot 7)_
 ## Factures détaillées en lignes — livré (2026-12-06)
 - Migration `0019_invoice_lines` (+ down testé) : `invoice_lines` (position, libellé, quantité, unité, PU, remise %, TVA %, ligne de commande liée) ; montants HT/TVA calculés en base. Dès qu'une facture a des lignes, son en-tête (HT, TVA, TTC) est recalculé à partir d'elles ; sans ligne, la saisie en en-tête reste possible. Lignes modifiables uniquement en brouillon ; une ligne de commande doit appartenir à la commande de la facture.
 - Écran **Facture** (`/finance/invoices/[id]`, lien « Détail » depuis l'onglet Finances du projet) : en-tête, lignes, ajout / modification / suppression ; facture fournisseur : **Reprendre les lignes reçues de la commande** (quantités reçues non encore facturées, au prix de la commande) et contrôle par ligne (écart de prix, facturé au-delà du reçu).
-- Tests : db +3, unitaire +1, E2E finances étendu (facture client ventilée → en-tête 3 000 + 600 TVA ; facture fournisseur reprise de la commande). `npm test` 225 passés / 7 ignorés, E2E 27/27, lint, typecheck, build OK.
+- Tests : db +3, unitaire +1, E2E finances étendu (facture client ventilée → en-tête 3 000 + 600 TVA ; facture fournisseur reprise de la commande). `npm test` 234/234, E2E 27/27 (après intégration des PR logo et Aujourd'hui), lint, typecheck, build OK.
 
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
