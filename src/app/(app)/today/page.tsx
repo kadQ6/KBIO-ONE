@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { can } from "@/lib/auth/permissions";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { daysBetween, prioritize, projectHealth, totalsByCurrency, type Health } from "@/lib/domain/today";
@@ -134,9 +134,28 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     return diff < 0 ? t("today.reason.msOverdue", { days: -diff }) : diff === 0 ? t("common.today") : t("common.inDays", { days: diff });
   };
   const showFinance = can(user.role, "finance.project");
-  const showBusiness = can(user.role, "business.view");
   const receivables = totalsByCurrency(data.overdue.map((i) => ({ currency: String(i.currency), amount: Number(i.open) })));
   const money = (amount: number, currency: string) => fmt.number(amount, { style: "currency", currency, maximumFractionDigits: 0 });
+
+  // Alertes : une seule liste, triée par gravité (réserves bloquantes, risques critiques, jalons dépassés, créances, TVA, commercial, maintenance, messagerie)
+  type AlertRow = { key: string; kind: string; href: string; code?: string; label: string; detail?: string; tone: "danger" | "warn" | "neutral"; risk?: number };
+  const alerts: AlertRow[] = [
+    ...data.reservations.map((r) => ({ key: `r-${r.id}`, kind: "reservation", href: `/projects/${r.project_id}?tab=risques`, code: String(r.code), label: String(r.title), tone: "danger" as const,
+      detail: t("common.since", { days: Math.max(0, daysBetween(new Date(String(r.created_at)).toISOString().slice(0, 10), today)) }) })),
+    ...data.risks.map((r) => ({ key: `k-${r.id}`, kind: "risk", href: `/projects/${r.project_id}?tab=risques`, code: String(r.code), label: String(r.title), tone: "danger" as const, risk: Number(r.criticity) })),
+    ...data.milestones.filter((m) => daysBetween(today, String(m.due_date)) < 0).map((m) => ({ key: `m-${m.id}`, kind: "milestone", href: `/projects/${m.project_id}?tab=planning`,
+      code: String(m.code), label: String(m.title), tone: "danger" as const, detail: `${d(m.due_date)} · ${when(String(m.due_date))}` })),
+    ...data.overdue.map((i) => ({ key: `i-${i.id}`, kind: "receivable", href: `/projects/${i.project_id}?tab=finances`, code: String(i.code), label: `${i.number} · ${i.org}`, tone: "danger" as const,
+      detail: `${fmt.number(Number(i.open), { style: "currency", currency: String(i.currency) })} · ${t("finance.receivables.daysLate", { n: daysBetween(String(i.due_date), today) })}` })),
+    ...data.vatLate.map((v) => ({ key: `v-${v.currency}`, kind: "vat", href: "/finance?view=tva", label: t("finance.vat.lateLine", { count: Number(v.n) }), tone: "warn" as const,
+      detail: fmt.number(Number(v.amount), { style: "currency", currency: String(v.currency) }) })),
+    ...data.bizDue.map((b) => ({ key: `b-${b.kind}-${b.id}`, kind: "business", href: `/business/opportunities/${b.opp_id}`, label: String(b.title),
+      tone: daysBetween(today, String(b.due)) < 0 ? "danger" as const : "neutral" as const, detail: `${t(`today.businessKind.${b.kind}`)} · ${d(b.due)} · ${when(String(b.due))}` })),
+    ...data.plansDue.map((m) => ({ key: `p-${m.id}`, kind: "maintenance", href: `/biomedical/equipment/${m.equipment_id}`, code: String(m.code), label: String(m.label), tone: "warn" as const, detail: d(m.next_due_on) })),
+    ...(data.inbox && Number(data.inbox.todo) > 0 ? [{ key: "inbox", kind: "inbox", href: "/inbox", label: t("today.inboxTodo", { n: Number(data.inbox.todo) }), tone: "neutral" as const }] : []),
+    ...(data.inbox?.conn_error ? [{ key: "mail", kind: "inbox", href: "/inbox/connection", label: t("today.mailError"), tone: "danger" as const }] : []),
+  ];
+  const alertCount = alerts.length;
 
   const healthDot: Record<Health, string> = { critique: "bg-danger", vigilance: "bg-warn", ok: "bg-ok" };
   const healthTone: Record<Health, "danger" | "warn" | "ok"> = { critique: "danger", vigilance: "warn", ok: "ok" };
@@ -156,17 +175,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           sub={t("today.kpi.prioritiesSub", { late })} />
         <Kpi href="#decisions" label={t("today.kpi.decisions")} value={decisions.length} tone={decisions.length > 0 ? "warn" : undefined}
           sub={t("today.kpi.decisionsSub")} />
+        <Kpi href="#alertes" label={t("today.kpi.alerts")} value={alertCount} tone={alertCount > 0 ? "danger" : undefined}
+          sub={showFinance && receivables.length > 0 ? t("today.kpi.alertsReceivables", { amounts: receivables.map((r) => money(r.amount, r.currency)).join(" · ") }) : t("today.kpi.alertsSub")} />
         <Kpi href="#portefeuille" label={t("today.kpi.watch")} value={watchCount} tone={portfolio.some((p) => p.health === "critique") ? "danger" : watchCount > 0 ? "warn" : undefined}
           sub={t("today.kpi.watchSub", { total: portfolio.length })} />
-        {showFinance ? (
-          <Kpi href="#creances" label={t("today.kpi.receivables")} value={data.overdue.length} tone={data.overdue.length > 0 ? "danger" : undefined}
-            sub={receivables.length === 0 ? t("today.kpi.receivablesNone") : receivables.map((r) => money(r.amount, r.currency)).join(" · ")} />
-        ) : showBusiness ? (
-          <Kpi href="#echeances" label={t("today.kpi.business")} value={data.bizDue.length} sub={t("today.kpi.businessSub")} />
-        ) : (
-          <Kpi href="#echeances" label={t("today.kpi.milestones")} value={data.milestones.length} tone={lateMs > 0 ? "danger" : undefined}
-            sub={t("today.kpi.milestonesSub", { late: lateMs })} />
-        )}
       </div>
 
       {/* Briefing déterministe, calculé à partir des données ci-dessous */}
@@ -174,15 +186,48 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         <h2 id="briefing-title" className="mb-2 text-sm font-semibold text-fg">{t("today.briefing")}</h2>
         <ul className="space-y-1 text-sm text-fg">
           <li>{late + soon > 0 ? t("today.briefingActions", { late, soon }) : t("today.briefingActionsNone")}</li>
-          <li>{nextMs ? t("today.briefingNext", { title: String(nextMs.title), project: String(nextMs.code), when: `${d(nextMs.due_date)}, ${when(String(nextMs.due_date))}` }) : t("today.briefingNextNone")}</li>
+          <li>{nextMs ? t("today.briefingNext", { title: String(nextMs.title), project: String(nextMs.code), when: `${d(nextMs.due_date)}, ${when(String(nextMs.due_date))}` }) : t("today.briefingNextNone")}
+            {lateMs > 0 ? <> {t("today.briefingLateMs", { count: lateMs })}</> : null}</li>
           <li>{data.reservations.length + data.risks.length + decisions.length > 0
             ? t("today.briefingBlocking", { reservations: data.reservations.length, risks: data.risks.length, decisions: decisions.length })
             : t("today.briefingBlockingNone")}</li>
         </ul>
       </section>
 
+      {/* Décisions et alertes : ce qui demande une intervention, avant les listes de suivi */}
+      <div className="mb-4 grid gap-4 lg:grid-cols-2">
+        <Section id="decisions" title={t("today.decisions")} count={decisions.length}>
+          {decisions.length === 0 ? <p className="text-sm text-muted">{t("today.decisionsEmpty")}</p> : (
+            <ul className="space-y-2.5 text-sm">
+              {decisions.map((x) => (
+                <li key={x.key} className="flex items-start justify-between gap-2">
+                  <Link href={x.href} className="text-fg hover:underline">{x.code ? <span className="font-mono text-xs text-muted">{x.code} </span> : null}{x.label}</Link>
+                  <Badge tone={x.kind === "authorization" ? "danger" : "warn"}>{t(`today.decisionKind.${x.kind}`)}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section id="alertes" title={t("today.alerts")} count={alertCount}>
+          {alerts.length === 0 ? <p className="text-sm text-muted">{t("today.alertsEmpty")}</p> : (
+            <ul className="space-y-2.5 text-sm">
+              {alerts.map((x) => (
+                <li key={x.key} className="flex items-start justify-between gap-2">
+                  <span className="min-w-0">
+                    <Link href={x.href} className="text-fg hover:underline">{x.code ? <span className="font-mono text-xs text-muted">{x.code} </span> : null}{x.label}</Link>
+                    {x.detail ? <span className={`block text-xs ${x.tone === "danger" ? "text-danger" : "text-muted"}`}>{x.detail}</span> : null}
+                  </span>
+                  {x.risk !== undefined ? <RiskBadge criticity={x.risk} /> : <Badge tone={x.tone}>{t(`today.alertKind.${x.kind}`)}</Badge>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+      </div>
+
       <div className="grid gap-4 xl:grid-cols-3">
-        <div className="space-y-4 xl:col-span-2">
+        <div className="xl:col-span-2">
           <Section id="actions" title={t("today.priorities")} count={priorities.length}>
             {priorities.length === 0 ? <p className="text-sm text-muted">{t("today.prioritiesEmpty")}</p> : (
               <ul className="divide-y divide-border">
@@ -206,26 +251,26 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Section>
+        </div>
 
+        <div className="space-y-4">
           <Section id="portefeuille" title={t("today.portfolio")} count={portfolio.length}>
             {portfolio.length === 0 ? <p className="text-sm text-muted">{t("today.portfolioEmpty")}</p> : (
               <ul className="divide-y divide-border text-sm">
                 {portfolio.map((p) => (
-                  <li key={p.id} className="grid gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto]">
-                    <div className="min-w-0">
-                      <Link href={`/projects/${p.id}`} className="flex items-center gap-2 font-medium text-fg hover:underline">
-                        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${healthDot[p.health]}`} aria-hidden />
-                        <span className="font-mono text-xs text-muted">{p.code}</span>
-                        <span className="truncate">{p.title}</span>
-                      </Link>
-                      <p className="mt-1 pl-[18px] text-xs text-muted">
-                        {t("today.nextMilestone")} : {p.next_ms_title
-                          ? <>{p.next_ms_title}{p.next_ms_due ? <> · <span className={daysBetween(today, p.next_ms_due) < 0 ? "text-danger" : ""}>{d(p.next_ms_due)} ({when(p.next_ms_due)})</span></> : null}</>
-                          : t("today.noMilestone")}
-                      </p>
-                      {p.reasons.length > 0 && <p className="mt-1 pl-[18px] text-xs text-warn">{p.reasons.join(" · ")}</p>}
-                    </div>
-                    <div className="flex flex-wrap items-start gap-1 pl-[18px] sm:pl-0">
+                  <li key={p.id} className="py-3 first:pt-0 last:pb-0">
+                    <Link href={`/projects/${p.id}`} className="flex items-center gap-2 font-medium text-fg hover:underline">
+                      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${healthDot[p.health]}`} aria-hidden />
+                      <span className="font-mono text-xs text-muted">{p.code}</span>
+                      <span className="truncate">{p.title}</span>
+                    </Link>
+                    <p className="mt-1 pl-[18px] text-xs text-muted">
+                      {t("today.nextMilestone")} : {p.next_ms_title
+                        ? <>{p.next_ms_title}{p.next_ms_due ? <> · <span className={daysBetween(today, p.next_ms_due) < 0 ? "text-danger" : ""}>{d(p.next_ms_due)} ({when(p.next_ms_due)})</span></> : null}</>
+                        : t("today.noMilestone")}
+                    </p>
+                    {p.reasons.length > 0 && <p className="mt-1 pl-[18px] text-xs text-warn">{p.reasons.join(" · ")}</p>}
+                    <div className="mt-1 flex flex-wrap gap-1 pl-[18px]">
                       <StatusBadge kind="projectStatus" value={p.status} />
                       <Badge tone={healthTone[p.health]}>{t(`today.health.${p.health}`)}</Badge>
                     </div>
@@ -234,120 +279,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
               </ul>
             )}
           </Section>
-        </div>
 
-        <div className="space-y-4">
-          <Section id="decisions" title={t("today.decisions")} count={decisions.length}>
-            {decisions.length === 0 ? <p className="text-sm text-muted">{t("today.decisionsEmpty")}</p> : (
-              <ul className="space-y-2.5 text-sm">
-                {decisions.map((x) => (
-                  <li key={x.key}>
-                    <Link href={x.href} className="text-fg hover:underline">{x.code ? <span className="font-mono text-xs text-muted">{x.code} </span> : null}{x.label}</Link>
-                    <span className="mt-0.5 block"><Badge tone={x.kind === "authorization" ? "danger" : "warn"}>{t(`today.decisionKind.${x.kind}`)}</Badge></span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          <Section id="vigilance" title={t("today.vigilance")} count={data.reservations.length + data.risks.length}>
-            {data.reservations.length + data.risks.length === 0 ? <p className="text-sm text-muted">{t("today.vigilanceEmpty")}</p> : (
-              <ul className="space-y-2.5 text-sm">
-                {data.reservations.map((r) => (
-                  <li key={`r-${r.id}`}><Link href={`/projects/${r.project_id}?tab=risques`} className="text-fg hover:underline">
-                    <span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.title)}</Link>
-                    <span className="mt-0.5 flex items-center gap-1 text-xs text-muted"><Badge tone="danger">{t("today.reservationTag")}</Badge>
-                      {t("common.since", { days: Math.max(0, daysBetween(new Date(String(r.created_at)).toISOString().slice(0, 10), today)) })}</span></li>
-                ))}
-                {data.risks.map((r) => (
-                  <li key={`k-${r.id}`} className="flex items-start justify-between gap-2">
-                    <Link href={`/projects/${r.project_id}?tab=risques`} className="text-fg hover:underline"><span className="font-mono text-xs text-muted">{String(r.code)}</span> {String(r.title)}</Link>
-                    <RiskBadge criticity={Number(r.criticity)} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Section>
-
-          <Section id="echeances" title={t("today.milestones")} count={data.milestones.length}>
-            {data.milestones.length === 0 ? <p className="text-sm text-muted">{t("today.milestonesEmpty")}</p> : (
-              <ul className="space-y-2.5 text-sm">
-                {data.milestones.map((m) => {
-                  const diff = daysBetween(today, String(m.due_date));
-                  return (
-                    <li key={String(m.id)}>
-                      <Link href={`/projects/${m.project_id}?tab=planning`} className="text-fg hover:underline"><span className="font-mono text-xs text-muted">{String(m.code)}</span> {String(m.title)}</Link>
-                      <span className={`block text-xs ${diff < 0 ? "text-danger" : "text-muted"}`}>{d(m.due_date)} · {when(String(m.due_date))}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Section>
-
-          {showFinance && (
-            <Section id="creances" title={t("finance.kpi.receivableDue")} count={data.overdue.length}>
-              {data.overdue.length === 0 ? <p className="text-sm text-muted">{t("finance.receivables.empty")}</p> : (
-                <ul className="space-y-2.5 text-sm">
-                  {data.overdue.map((i) => (
-                    <li key={String(i.id)}><Link href={`/projects/${i.project_id}?tab=finances`} className="text-fg hover:underline">
-                      <span className="font-mono text-xs text-muted">{String(i.code)}</span> {String(i.number)} · {String(i.org)}</Link>
-                      <span className="block text-xs text-danger">{fmt.number(Number(i.open), { style: "currency", currency: String(i.currency) })} · {t("finance.receivables.daysLate", { n: daysBetween(String(i.due_date), today) })}</span></li>
-                  ))}
-                </ul>
-              )}
-            </Section>
-          )}
-
-          {data.vatLate.length > 0 && (
-            <Section id="tva" title={t("finance.vat.lateTitle")} count={data.vatLate.reduce((n, v) => n + Number(v.n), 0)}>
-              <ul className="space-y-2.5 text-sm">
-                {data.vatLate.map((v) => (
-                  <li key={String(v.currency)}><Link href="/finance?view=tva" className="text-fg hover:underline">
-                    {t("finance.vat.lateLine", { count: Number(v.n) })}</Link>
-                    <span className="block text-xs text-danger">{fmt.number(Number(v.amount), { style: "currency", currency: String(v.currency) })}</span></li>
-                ))}
-              </ul>
-            </Section>
-          )}
-
-          {showBusiness && (
-            <Section title={t("today.business")} count={data.bizDue.length}>
-              {data.bizDue.length === 0 ? <p className="text-sm text-muted">{t("today.businessEmpty")}</p> : (
-                <ul className="space-y-2.5 text-sm">
-                  {data.bizDue.map((b) => {
-                    const due = String(b.due), diff = daysBetween(today, due);
-                    return (
-                      <li key={`${b.kind}-${b.id}`}><Link href={`/business/opportunities/${b.opp_id}`} className="text-fg hover:underline">{String(b.title)}</Link>
-                        <span className={`block text-xs ${diff < 0 ? "text-danger" : "text-muted"}`}>{t(`today.businessKind.${b.kind}`)} · {d(due)} · {when(due)}</span></li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Section>
-          )}
-
-          {data.inbox && (Number(data.inbox.todo) > 0 || data.inbox.conn_error) && (
-            <Section title={t("today.inbox")} count={Number(data.inbox.todo)}>
-              <p className="text-sm"><Link href="/inbox" className="text-accent hover:underline">{t("today.inboxTodo", { n: Number(data.inbox.todo) })}</Link></p>
-              {data.inbox.conn_error ? <p className="mt-1 text-xs text-danger"><Link href="/inbox/connection" className="hover:underline">{t("today.mailError")}</Link></p> : null}
-            </Section>
-          )}
-
-          {data.plansDue.length > 0 && (
-            <Section title={t("today.maintenanceOverdue")} count={data.plansDue.length}>
-              <ul className="space-y-2.5 text-sm">
-                {data.plansDue.map((m) => (
-                  <li key={String(m.id)}><Link href={`/biomedical/equipment/${m.equipment_id}`} className="text-fg hover:underline">
-                    <span className="font-mono text-xs text-muted">{String(m.code)}</span> {String(m.label)}</Link>
-                    <span className="block text-xs text-danger">{d(m.next_due_on)}</span></li>
-                ))}
-              </ul>
-            </Section>
-          )}
-
-          <Section title={t("favorites.title")} count={data.favorites.length}>
-            {data.favorites.length === 0 ? <p className="text-sm text-muted">{t("favorites.empty")}</p> : (
+          {data.favorites.length > 0 && (
+            <Section title={t("favorites.title")} count={data.favorites.length}>
               <ul className="space-y-1.5 text-sm">
                 {data.favorites.map((f) => (
                   <li key={`${f.kind}-${f.id}`}><Link href={f.href} className="text-fg hover:underline">
@@ -355,10 +289,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                     <span className="ml-1 text-xs text-muted">· {t(`favorites.kind.${f.kind}`)}</span></li>
                 ))}
               </ul>
-            )}
-          </Section>
-
-          <Alert tone="info">{t("today.agendaPending")}</Alert>
+            </Section>
+          )}
         </div>
       </div>
     </div>

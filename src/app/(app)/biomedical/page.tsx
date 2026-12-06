@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { EquipmentImport } from "@/components/biomedical/bio-client";
+import { ViewTabs } from "@/components/ui/view-tabs";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
@@ -14,11 +15,14 @@ import { CRITICALITIES, EQUIPMENT_STATUSES, INTERVENTION_STATUSES, INTERVENTION_
 import { loadBases, loadParc } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn, isoDay } from "@/lib/utils";
+import { isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Biomédical" };
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
-const VIEWS = ["bases", "parc", "interventions", "maintenance", "stock"] as const;
+const VIEWS = ["parc", "bases", "stock", "interventions", "maintenance", "qualification"] as const;
+/** Trois rubriques : Inventaire (parc, bases GMAO, stock), Interventions (réalisées, préventif planifié), Qualification (MES, contrôles, autorisations). */
+const GROUPS = { inventaire: ["parc", "bases", "stock"], interventions: ["interventions", "maintenance"], qualification: ["qualification"] } as const;
+type Group = keyof typeof GROUPS;
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
 
 export default async function BiomedicalPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -26,7 +30,8 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const view = pick(sp.view, VIEWS) ?? (sp.new === "equipment" ? "parc" : "bases");
+  const view = pick(sp.view, VIEWS) ?? "parc";
+  const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly string[]).includes(view))!;
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const site = sp.site && /^[0-9a-f-]{36}$/.test(sp.site) ? sp.site : null;
@@ -45,7 +50,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
       const rows = await loadParc(tx, { base, q: tsq, status, crit, site, limit: PAGE_SIZE + 1, offset: off });
       return { options, rows, filters: { status, crit, base } };
     }
-    if (view === "interventions") {
+    if (view === "interventions" || view === "qualification") {
       const status = pick(sp.status, INTERVENTION_STATUSES), type = pick(sp.type, INTERVENTION_TYPES);
       const rows = await tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, p.code AS project_code, s.name AS site_name,
           (SELECT count(*)::int FROM intervention_equipment ie WHERE ie.intervention_id = i.id) AS n_eq
@@ -53,6 +58,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
         WHERE ${tsq ? tx`i.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
           AND ${status ? tx`i.status = ${status}` : tx`i.status <> 'annulee'`} AND ${type ? tx`${type} = ANY(i.types)` : tx`true`}
           AND ${site ? tx`i.site_id = ${site}` : tx`true`}
+          AND ${view === "qualification" ? tx`(i.types && ARRAY['mes','controle'] OR i.authorization_status <> 'non_demandee')` : tx`true`}
         ORDER BY (i.status = 'terminee') DESC, i.started_on DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
       return { options, rows, filters: { status, type } };
     }
@@ -78,7 +84,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
       <a href="/biomedical/export" className="text-sm text-accent hover:underline">{t("bio.equipment.export")}</a>
       <CreateRecordButton kind="equipment" title={t("bio.equipment.new")} label={t("bio.equipment.new")} options={data.options} defaultOpen={sp.new === "equipment"} />
     </div>)
-    : view === "interventions" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
+    : view === "interventions" || view === "qualification" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
         defaults={{ started_on: today }} defaultOpen={sp.new === "intervention"} />)
       : view === "stock" ? (canEdit && <div className="flex gap-2">
           <CreateRecordButton kind="stockMovement" title={t("bio.stock.movement")} label={t("bio.stock.movement")} variant="outline" options={data.options} defaults={{ moved_on: today, kind: "entree" }} />
@@ -88,14 +94,9 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader title={t("bio.title")} actions={actions} />
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("bio.title")}>
-        {VIEWS.map((v) => (
-          <Link key={v} href={`/biomedical?view=${v}`} aria-current={view === v ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {t(`bio.views.${v}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("bio.title")} current={group}
+        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: t(`bio.groups.${g}`), href: `/biomedical?view=${GROUPS[g][0]}` }))}
+        sub={{ current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`bio.views.${v}`), href: `/biomedical?view=${v}` })) }} />
 
       {view === "bases" && (() => {
         const b = (data as { bases?: Awaited<ReturnType<typeof loadBases>> }).bases!;
@@ -148,12 +149,13 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
         </>
       )}
 
-      {view === "interventions" && (
+      {(view === "interventions" || view === "qualification") && (
         <>
-          <FilterBar action="/biomedical" q={sp.q} persistKey="bio-itv" hidden={{ view: "interventions" }} selects={[
+          {view === "qualification" && <p className="mb-3 text-sm text-muted">{t("bio.qualificationHint")}</p>}
+          <FilterBar action="/biomedical" q={sp.q} persistKey={`bio-${view}`} hidden={{ view }} selects={[
             siteSel,
             { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: INTERVENTION_STATUSES.map((s) => ({ value: s, label: t(`enums.interventionStatus.${s}`) })) },
-            { name: "type", label: t("fields.types"), value: (data.filters as { type?: string }).type ?? "", options: INTERVENTION_TYPES.map((s) => ({ value: s, label: t(`enums.interventionType.${s}`) })) },
+            { name: "type", label: t("fields.types"), value: (data.filters as { type?: string }).type ?? "", options: INTERVENTION_TYPES.filter((s) => view !== "qualification" || s === "mes" || s === "controle").map((s) => ({ value: s, label: t(`enums.interventionType.${s}`) })) },
           ]} />
           {list.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
@@ -168,7 +170,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
                 {r.authorization_status !== "non_demandee" ? <StatusBadge kind="authorizationStatus" value={String(r.authorization_status)} /> : null}</span> },
             ]} />
           )}
-          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view: "interventions", q: sp.q, site: site ?? undefined, status: sp.status, type: sp.type }} />
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/biomedical" params={{ view, q: sp.q, site: site ?? undefined, status: sp.status, type: sp.type }} />
         </>
       )}
 

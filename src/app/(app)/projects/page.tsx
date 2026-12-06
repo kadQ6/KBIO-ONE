@@ -4,8 +4,10 @@ import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton } from "@/components/records/record-panel";
-import { StatusBadge } from "@/components/status-badges";
-import { EmptyState, PageHeader } from "@/components/ui/feedback";
+import { RiskBadge, StatusBadge } from "@/components/status-badges";
+import { PROJECT_VIEWS, ProjectTabs, type ProjectView } from "@/components/projects/project-tabs";
+import { TodayActionControls } from "@/app/(app)/today/today-client";
+import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -14,7 +16,8 @@ import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 
 export const metadata = { title: "Projets" };
-type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string };
+type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string; view?: string; project?: string; kind?: string; owner?: string };
+const ACTIVITY_KINDS = ["note", "evenement", "decision", "reunion", "visite", "incident", "livraison"] as const;
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("projects.view");
@@ -27,6 +30,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const type = (PROJECT_TYPES as readonly string[]).includes(sp.type ?? "") ? sp.type! : null;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canCreate = can(user.role, "projects.create");
+  const view: ProjectView = (PROJECT_VIEWS as readonly string[]).includes(sp.view ?? "") && sp.view !== "planning" ? (sp.view as ProjectView) : "portefeuille";
+  if (view === "journal" || view === "actions" || view === "risques") return <CrossProjectView view={view} sp={sp} userId={user.userId} />;
 
   const { rows, options } = await dbAsCurrentUser(async (tx) => ({
     options: await loadOptions(tx, canCreate ? ["entities", "organizations", "users"] : ["entities"]),
@@ -52,10 +57,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t("projects.title")}
-        actions={<div className="flex flex-wrap items-center gap-3">
-          <Link href="/projects/planning" className="text-sm text-accent hover:underline">{t("planning.open")}</Link>
-          {canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />}
-        </div>} />
+        actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />} />
+      <ProjectTabs current="portefeuille" />
       <FilterBar action="/projects" q={sp.q} persistKey="projects" selects={[
         { name: "status", label: t("fields.status"), value: status ?? "", options: PROJECT_STATUSES.map((s) => ({ value: s, label: t(`enums.projectStatus.${s}`) })) },
         { name: "type", label: t("fields.project_type"), value: type ?? "", options: PROJECT_TYPES.map((s) => ({ value: s, label: t(`enums.projectType.${s}`) })) },
@@ -80,6 +83,133 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         ]} />
       )}
       <Pagination page={page} hasMore={rows.length > PAGE_SIZE} basePath="/projects" params={{ q: sp.q, status: status ?? undefined, type: type ?? undefined, entity: entity ?? undefined }} />
+    </>
+  );
+}
+
+/** Vues transverses (tous les projets visibles, RLS) : journal de bord, actions ouvertes, risques et réserves. */
+async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectView, "portefeuille" | "planning">; sp: SP; userId: string }) {
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const page = pageParam(sp.page);
+  const tsq = sp.q ? toPrefixQuery(sp.q) : null;
+  const project = sp.project && /^[0-9a-f-]{36}$/.test(sp.project) ? sp.project : null;
+  const kind = (ACTIVITY_KINDS as readonly string[]).includes(sp.kind ?? "") ? sp.kind! : null;
+  const mine = sp.owner === "me";
+  const today = new Date().toISOString().slice(0, 10);
+  const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
+  const off = (page - 1) * PAGE_SIZE;
+
+  const data = await dbAsCurrentUser(async (tx) => {
+    const options = await loadOptions(tx, ["projects", "users"]);
+    if (view === "journal") {
+      const rows = await tx`SELECT a.id, a.kind, a.occurred_on::text AS occurred_on, a.title, left(a.body, 280) AS body, a.decided_by,
+          p.id AS project_id, p.code, s.name AS site_name, u.full_name AS author
+        FROM activities a JOIN projects p ON p.id = a.project_id LEFT JOIN sites s ON s.id = a.site_id LEFT JOIN users u ON u.id = a.created_by
+        WHERE p.archived_at IS NULL AND ${tsq ? tx`a.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${project ? tx`a.project_id = ${project}` : tx`true`} AND ${kind ? tx`a.kind = ${kind}` : tx`true`}
+        ORDER BY a.occurred_on DESC, a.created_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+      return { options, rows, reservations: [] as Record<string, unknown>[] };
+    }
+    if (view === "actions") {
+      const rows = await tx`SELECT a.id, a.title, a.status, a.priority, a.due_date::text AS due_date, a.project_id, a.version, a.owner_id, a.description,
+          a.blocked_reason, a.external_url, a.source_activity_id, p.code AS project_code, u.full_name AS owner_name
+        FROM actions a LEFT JOIN projects p ON p.id = a.project_id LEFT JOIN users u ON u.id = a.owner_id
+        WHERE a.status IN ('a_faire','en_cours','bloquee') AND ${tsq ? tx`a.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${project ? tx`a.project_id = ${project}` : tx`true`} AND ${mine ? tx`a.owner_id = ${userId}` : tx`true`}
+        ORDER BY a.due_date NULLS LAST, a.priority DESC, a.created_at LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
+      return { options, rows, reservations: [] as Record<string, unknown>[] };
+    }
+    const rows = await tx`SELECT r.id, r.title, r.probability, r.impact, r.criticity, r.mitigation, r.status, r.due_date::text AS due_date,
+        p.id AS project_id, p.code, u.full_name AS owner_name
+      FROM risks r JOIN projects p ON p.id = r.project_id LEFT JOIN users u ON u.id = r.owner_id
+      WHERE r.status <> 'clos' AND p.status NOT IN ('cloture_final','annule') AND ${project ? tx`r.project_id = ${project}` : tx`true`}
+        AND ${sp.q ? tx`app.norm(r.title) LIKE app.norm(${"%" + sp.q + "%"})` : tx`true`}
+      ORDER BY r.criticity DESC, r.due_date NULLS LAST LIMIT 200`;
+    const reservations = await tx`SELECT x.id, x.title, x.is_blocking, x.status, x.action_required, x.created_at, p.id AS project_id, p.code, s.name AS site_name
+      FROM reservations x JOIN projects p ON p.id = x.project_id LEFT JOIN sites s ON s.id = x.site_id
+      WHERE x.status <> 'levee' AND ${project ? tx`x.project_id = ${project}` : tx`true`}
+        AND ${sp.q ? tx`app.norm(x.title) LIKE app.norm(${"%" + sp.q + "%"})` : tx`true`}
+      ORDER BY x.is_blocking DESC, x.created_at LIMIT 200`;
+    return { options, rows, reservations };
+  });
+  const list = view === "risques" ? data.rows : data.rows.slice(0, PAGE_SIZE);
+  const projectSel = { name: "project", label: t("fields.project_id"), value: project ?? "", options: data.options.projects ?? [] };
+  const prj = (r: Record<string, unknown>, tab: string) => r.project_id
+    ? <Link href={`/projects/${r.project_id}?tab=${tab}`} className="font-mono text-xs text-accent hover:underline">{String(r.code ?? r.project_code)}</Link>
+    : <span className="text-muted">—</span>;
+
+  return (
+    <>
+      <PageHeader title={t("projects.title")} description={t(`projects.viewsHint.${view}`)} />
+      <ProjectTabs current={view} />
+      <FilterBar action="/projects" q={sp.q} persistKey={`projects-${view}`} hidden={{ view }} selects={[
+        projectSel,
+        ...(view === "journal" ? [{ name: "kind", label: t("fields.kind"), value: kind ?? "", options: ACTIVITY_KINDS.map((k) => ({ value: k, label: t(`enums.activityKind.${k}`) })) }] : []),
+        ...(view === "actions" ? [{ name: "owner", label: t("fields.owner_id"), value: mine ? "me" : "", options: [{ value: "me", label: t("projects.mine") }] }] : []),
+      ]} />
+
+      {view === "journal" && (list.length === 0 ? <EmptyState title={t("projects.journalEmpty")} /> : (
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface text-sm">
+          {list.map((a) => (
+            <li key={String(a.id)} className="space-y-1 p-3">
+              <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                <span>{d(a.occurred_on)}</span>{prj(a, "journal")}
+                <Badge tone={a.kind === "decision" ? "info" : a.kind === "incident" ? "danger" : "neutral"}>{t(`enums.activityKind.${a.kind}`)}</Badge>
+                {a.site_name ? <span>· {String(a.site_name)}</span> : null}{a.author ? <span>· {String(a.author)}</span> : null}
+              </p>
+              {a.title ? <p className="font-medium text-fg">{String(a.title)}</p> : null}
+              <p className="whitespace-pre-line text-fg/90">{String(a.body)}</p>
+            </li>
+          ))}
+        </ul>
+      ))}
+
+      {view === "actions" && (list.length === 0 ? <EmptyState title={t("projects.actionsEmpty")} /> : (
+        <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+          { key: "title", header: t("fields.title"), render: (r) => <span className="font-medium">{String(r.title)}
+            {r.status === "bloquee" && <span className="ml-1"><Badge tone="danger">{t("enums.actionStatus.bloquee")}</Badge></span>}</span> },
+          { key: "prj", header: t("fields.project_id"), render: (r) => prj(r, "actions") },
+          { key: "owner", header: t("fields.owner_id"), hideOnMobile: true, render: (r) => (r.owner_name as string) ?? "—" },
+          { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => <span className={r.due_date && String(r.due_date) < today ? "text-danger" : undefined}>{d(r.due_date)}</span> },
+          { key: "prio", header: t("fields.priority"), hideOnMobile: true, render: (r) => t(`enums.priority.${r.priority}`) },
+          { key: "do", header: "", render: (r) => <TodayActionControls action={r} options={data.options} /> },
+        ]} />
+      ))}
+
+      {view === "risques" && (
+        <div className="space-y-6">
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">{t("projects.risks")} ({list.length})</h2>
+            {list.length === 0 ? <EmptyState title={t("projects.risksEmpty")} /> : (
+              <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+                { key: "crit", header: t("fields.criticity"), render: (r) => <RiskBadge criticity={Number(r.criticity)} /> },
+                { key: "title", header: t("fields.title"), render: (r) => <span className="font-medium">{String(r.title)}
+                  {r.mitigation ? <span className="block text-xs font-normal text-muted">{String(r.mitigation)}</span> : null}</span> },
+                { key: "prj", header: t("fields.project_id"), render: (r) => prj(r, "risques") },
+                { key: "owner", header: t("fields.owner_id"), hideOnMobile: true, render: (r) => (r.owner_name as string) ?? "—" },
+                { key: "due", header: t("fields.due_date"), hideOnMobile: true, render: (r) => d(r.due_date) },
+                { key: "status", header: t("fields.status"), render: (r) => t(`enums.riskStatus.${r.status}`) },
+              ]} />
+            )}
+          </section>
+          <section>
+            <h2 className="mb-2 text-sm font-semibold">{t("projects.reservations")} ({data.reservations.length})</h2>
+            {data.reservations.length === 0 ? <EmptyState title={t("projects.reservationsEmpty")} /> : (
+              <DataTable rows={data.reservations} rowKey={(r) => String(r.id)} columns={[
+                { key: "title", header: t("fields.title"), render: (r) => <span className="font-medium">{String(r.title)}
+                  {r.is_blocking ? <span className="ml-1"><Badge tone="danger">{t("today.reservationTag")}</Badge></span> : null}</span> },
+                { key: "prj", header: t("fields.project_id"), render: (r) => prj(r, "risques") },
+                { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => (r.site_name as string) ?? "—" },
+                { key: "act", header: t("fields.action_required"), hideOnMobile: true, render: (r) => (r.action_required as string) ?? "—" },
+                { key: "status", header: t("fields.status"), render: (r) => t(`enums.reservationStatus.${r.status}`) },
+              ]} />
+            )}
+          </section>
+        </div>
+      )}
+      {view !== "risques" && <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/projects"
+        params={{ view, q: sp.q, project: project ?? undefined, kind: kind ?? undefined, owner: mine ? "me" : undefined }} />}
     </>
   );
 }

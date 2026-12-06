@@ -281,7 +281,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
               </form>
               {editable && <AutoMatchButton oppId={id} />}
               <a href={`/business/opportunities/${id}/export?type=comparison&ccy=${target}`} className={btn}>{t("business.compare.export")}</a>
-              <Link href="/business?view=fx" className="text-sm text-accent hover:underline">{t("business.compare.addFx")}</Link>
+              <Link href="/purchases?view=fx" className="text-sm text-accent hover:underline">{t("business.compare.addFx")}</Link>
             </div>
             {cmp.summaries.filter((s) => !s.rate).map((s) => (
               <Alert key={s.quote.id} tone="warn">{s.quote.supplier_name} : {t("business.compare.missingRate", { from: s.quote.currency, to: target })}</Alert>

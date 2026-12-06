@@ -61,7 +61,7 @@ test.describe("interfaces métier", () => {
     await page.fill("dialog[open] #f-poLine-unit_price", "150");
     await submit(page);
 
-    await page.goto(`/purchases?q=PG-${id}`);
+    await page.goto(`/purchases?view=commandes&q=PG-${id}`);
     const row = page.getByRole("row").filter({ hasText: "Aspirateur de mucosités" });
     await expect(row).toContainText(/300,00/);
     await row.getByRole("button", { name: /^Qté/ }).focus();
@@ -76,7 +76,7 @@ test.describe("interfaces métier", () => {
     await page.goto(achatsUrl);
     await page.getByRole("button", { name: "Approuver", exact: true }).first().click();
     await page.waitForLoadState("networkidle");
-    await page.goto(`/purchases?q=PG-${id}`);
+    await page.goto(`/purchases?view=commandes&q=PG-${id}`);
     const locked = page.getByRole("row").filter({ hasText: "Aspirateur de mucosités" });
     await expect(locked).toContainText(/600,00/);
     await expect(locked.getByRole("button", { name: /^Qté/ })).toHaveCount(0);

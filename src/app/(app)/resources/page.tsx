@@ -7,17 +7,18 @@ import { CreateRecordButton, EditRecordTrigger } from "@/components/records/reco
 import { ArchiveToggle } from "@/components/records/archive-toggle";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
+import { getFormatter } from "next-intl/server";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { ORG_KINDS } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn } from "@/lib/utils";
+import { ViewTabs } from "@/components/ui/view-tabs";
 import { LocationsPanel } from "./locations-panel";
 import { HrTab, loadHrTab } from "./hr-tab";
 
 export const metadata = { title: "Ressources" };
-type Tab = "organizations" | "contacts" | "sites" | "hr";
+type Tab = "organizations" | "contacts" | "sites" | "hr" | "documents";
 type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string; month?: string; from?: string; to?: string };
 const monthParam = (v: string | undefined, fallback: string) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : fallback);
 
@@ -25,7 +26,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const user = await requirePage("resources.view");
   const sp = await searchParams;
   const hrView = can(user.role, "hr.view");
-  const tab: Tab = sp.tab === "contacts" || sp.tab === "sites" || (sp.tab === "hr" && hrView) ? sp.tab : "organizations";
+  const tab: Tab = sp.tab === "contacts" || sp.tab === "sites" || sp.tab === "documents" || (sp.tab === "hr" && hrView) ? sp.tab : "organizations";
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const archived = sp.archived === "1";
@@ -33,20 +34,55 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const t = await getTranslations();
   const canEdit = can(user.role, "resources.edit");
   const offset = (page - 1) * PAGE_SIZE;
-  const tabs: { key: Tab; label: string }[] = [
-    { key: "organizations", label: t("resources.organizations") },
-    { key: "contacts", label: t("resources.contacts") },
-    { key: "sites", label: t("resources.sites") },
-    ...(hrView ? [{ key: "hr" as const, label: t("hr.title") }] : []),
-  ];
+  // Trois rubriques : Annuaire (organisations, contacts, sites), Équipes (RH), Documents (pièces de tous les projets visibles)
+  const annuaire: Tab[] = ["organizations", "contacts", "sites"];
+  const group = annuaire.includes(tab) ? "annuaire" : tab === "hr" ? "equipes" : "documents";
   const tabNav = (
-    <nav className="mb-4 flex gap-1 border-b border-border" aria-label={t("resources.title")}>
-      {tabs.map((x) => (
-        <Link key={x.key} href={`/resources?tab=${x.key}`} aria-current={tab === x.key ? "page" : undefined}
-          className={cn("border-b-2 px-3 py-2 text-sm", tab === x.key ? "border-accent font-medium" : "border-transparent hover:border-border")}>{x.label}</Link>
-      ))}
-    </nav>
+    <ViewTabs label={t("resources.title")} current={group}
+      tabs={[
+        { key: "annuaire", label: t("resources.groups.annuaire"), href: "/resources?tab=organizations" },
+        ...(hrView ? [{ key: "equipes", label: t("resources.groups.equipes"), href: "/resources?tab=hr" }] : []),
+        { key: "documents", label: t("resources.groups.documents"), href: "/resources?tab=documents" },
+      ]}
+      sub={group === "annuaire" ? { current: tab, tabs: annuaire.map((k) => ({ key: k, label: t(`resources.${k}`), href: `/resources?tab=${k}` })) } : undefined} />
   );
+
+  if (tab === "documents") {
+    const fmt = await getFormatter();
+    const like = sp.q?.trim() ? `%${sp.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+    const docs = await dbAsCurrentUser((tx) => tx`
+      SELECT * FROM (
+        SELECT 'piece' AS kind, a.document_id::text AS id, a.filename AS title, coalesce(i.subject, i.sender) AS detail, i.received_at AS at, p.id AS project_id, p.code
+          FROM inbox_attachments a JOIN inbox_items i ON i.id = a.inbox_item_id JOIN projects p ON p.id = i.project_id
+          WHERE i.status = 'rattache' AND a.document_id IS NOT NULL
+        UNION ALL
+        SELECT 'pv', r.document_id::text, iv.code || ' · PV ' || r.report_no, iv.title, r.created_at, p.id, p.code
+          FROM intervention_reports r JOIN interventions iv ON iv.id = r.intervention_id JOIN projects p ON p.id = iv.project_id
+        UNION ALL
+        SELECT 'lien', l.url, l.title, l.provider, l.created_at, p.id, p.code
+          FROM external_links l JOIN projects p ON p.id = l.project_id
+      ) d WHERE ${like ? tx`(d.title ILIKE ${like} OR d.detail ILIKE ${like} OR d.code ILIKE ${like})` : tx`true`}
+      ORDER BY d.at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${offset}`);
+    const list = docs.slice(0, PAGE_SIZE);
+    return (
+      <>
+        <PageHeader title={t("resources.title")} description={t("resources.documentsHint")} />
+        {tabNav}
+        <FilterBar action="/resources" q={sp.q} persistKey="resources-documents" hidden={{ tab: "documents" }} />
+        {list.length === 0 ? <EmptyState title={t("resources.documentsEmpty")} /> : (
+          <DataTable rows={list} rowKey={(r) => `${r.kind}-${r.id}`} columns={[
+            { key: "title", header: t("fields.title"), render: (r) => (
+              <a href={r.kind === "lien" ? String(r.id) : `/documents/${r.id}`} {...(r.kind === "lien" ? { target: "_blank", rel: "noopener noreferrer" } : {})} className="font-medium text-accent hover:underline">
+                {String(r.title)}<span className="block text-xs font-normal text-muted">{String(r.detail ?? "")}</span></a>) },
+            { key: "kind", header: t("fields.kind"), render: (r) => <Badge tone={r.kind === "pv" ? "info" : "neutral"}>{t(`resources.docKind.${r.kind}`)}</Badge> },
+            { key: "prj", header: t("fields.project_id"), render: (r) => <Link href={`/projects/${r.project_id}?tab=documents`} className="font-mono text-xs text-accent hover:underline">{String(r.code)}</Link> },
+            { key: "at", header: t("common.date"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => fmt.dateTime(new Date(String(r.at)), { dateStyle: "medium" }) },
+          ]} />
+        )}
+        <Pagination page={page} hasMore={docs.length > PAGE_SIZE} basePath="/resources" params={{ tab: "documents", q: sp.q }} />
+      </>
+    );
+  }
 
   if (tab === "hr") {
     const now = new Date().toISOString().slice(0, 7);

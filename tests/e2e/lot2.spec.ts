@@ -31,7 +31,7 @@ test.describe("recette 1 — business (lot 2)", () => {
     await createOrg(page, supB, "Fournisseur");
 
     // Taux USD→EUR daté (aucune addition de devises sans taux)
-    await page.goto("/business?view=fx");
+    await page.goto("/purchases?view=fx");
     await page.getByRole("button", { name: "Nouveau taux" }).click();
     await page.fill("dialog[open] #f-fxRate-base_currency", "USD");
     await page.fill("dialog[open] #f-fxRate-quote_currency", "EUR");

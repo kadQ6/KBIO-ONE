@@ -17,7 +17,7 @@
     "expand": "Déplier le menu",
     "more": "Plus",
     "mainNav": "Navigation principale",
-    "assistant": "Assistant IA",
+    "assistant": "Assistant",
     "purchases": "Achats"
   },
   "shell": {
@@ -119,7 +119,8 @@
     "confirmDelete": "Supprimer définitivement cet élément ?",
     "copy": "Copier",
     "copied": "Copié",
-    "download": "Télécharger"
+    "download": "Télécharger",
+    "date": "Date"
   },
   "pending": {
     "title": "Module {module}",
@@ -664,7 +665,7 @@
       "preventive": "Maintenance préventive",
       "corrective": "Maintenance corrective",
       "formation": "Formation",
-      "controle": "Contrôle / qualification"
+      "controle": "Qualification / contrôle"
     },
     "interventionResult": {
       "conforme": "Conforme",
@@ -872,7 +873,19 @@
     "emptySites": "Aucun site.",
     "emptyFiltered": "Aucun résultat pour ces filtres.",
     "linkedContacts": "Contacts",
-    "linkedSites": "Sites"
+    "linkedSites": "Sites",
+    "groups": {
+      "annuaire": "Annuaire",
+      "equipes": "Équipes",
+      "documents": "Documents"
+    },
+    "documentsHint": "Pièces reçues, PV d'intervention et liens Drive/Asana de tous les projets visibles.",
+    "documentsEmpty": "Aucun document rattaché à un projet.",
+    "docKind": {
+      "piece": "Pièce reçue",
+      "pv": "PV",
+      "lien": "Lien externe"
+    }
   },
   "projects": {
     "title": "Projets",
@@ -932,7 +945,20 @@
     "purchasesTab": {
       "readOnly": "Lecture seule."
     },
-    "createRiskFrom": "Créer un risque"
+    "createRiskFrom": "Créer un risque",
+    "views": {
+      "portefeuille": "Portefeuille",
+      "planning": "Planning",
+      "journal": "Journal de bord",
+      "actions": "Actions",
+      "risques": "Risques"
+    },
+    "viewsHint": {
+      "journal": "Derniers événements, décisions et visites de tous les projets visibles.",
+      "actions": "Actions ouvertes de tous les projets, de la plus urgente à la moins urgente.",
+      "risques": "Risques ouverts et réserves non levées, du plus critique au moins critique."
+    },
+    "mine": "Mes actions"
   },
   "today": {
     "title": "Aujourd'hui",
@@ -988,7 +1014,10 @@
       "business": "Échéances commerciales",
       "businessSub": "sous 14 jours",
       "milestones": "Jalons sous 14 jours",
-      "milestonesSub": "dont {late} dépassé(s)"
+      "milestonesSub": "dont {late} dépassé(s)",
+      "alerts": "Alertes",
+      "alertsSub": "retards, réserves, échéances",
+      "alertsReceivables": "dont créances échues : {amounts}"
     },
     "briefing": "Briefing du jour",
     "briefingActions": "{late} action(s) en retard et {soon} à échéance sous 7 jours.",
@@ -1017,7 +1046,20 @@
     "vigilance": "Points de vigilance",
     "vigilanceEmpty": "Aucune réserve bloquante ni risque critique ouvert.",
     "reservationTag": "Réserve bloquante",
-    "due": "Échéances"
+    "due": "Échéances",
+    "alerts": "Alertes",
+    "alertsEmpty": "Aucune alerte : pas de retard, de réserve bloquante ni d'échéance dépassée.",
+    "alertKind": {
+      "reservation": "Réserve bloquante",
+      "risk": "Risque critique",
+      "milestone": "Jalon dépassé",
+      "receivable": "Créance échue",
+      "vat": "TVA en retard",
+      "business": "Commercial",
+      "maintenance": "Maintenance",
+      "inbox": "Inbox"
+    },
+    "briefingLateMs": "{count, plural, one {# jalon dépassé.} other {# jalons dépassés.}}"
   },
   "search": {
     "title": "Recherche",
@@ -1201,19 +1243,33 @@
         "late": "Relances en retard",
         "lateSub": "prochaine action dépassée"
       }
-    }
+    },
+    "views": {
+      "pipeline": "Pipeline",
+      "prospects": "Prospects & appels d'offres",
+      "consultations": "Consultations",
+      "offres": "Offres"
+    },
+    "consultationsAll": "Afficher aussi les clôturées",
+    "consultationsEmpty": "Aucune consultation fournisseur en cours.",
+    "consultationReplies": "Réponses",
+    "consultationQuotes": "Devis reçus",
+    "offersEmpty": "Aucune offre en préparation.",
+    "offerVersion": "Version",
+    "offerMargin": "Marge"
   },
   "finance": {
     "title": "Finances",
     "missingRate": "Taux de change manquant pour cette devise et cette date : ajoutez un taux daté (Business → Taux de change).",
     "views": {
-      "synthese": "Synthèse",
-      "creances": "Créances",
-      "fournisseurs": "Fournisseurs",
+      "synthese": "Rentabilité par projet",
+      "creances": "Créances échues",
+      "fournisseurs": "Fournisseurs à payer",
       "paiements": "Paiements",
       "banque": "Banque",
       "clotures": "Clôtures",
-      "tva": "TVA à récupérer"
+      "tva": "TVA à récupérer",
+      "tresorerie": "Vue d'ensemble"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1426,16 +1482,24 @@
       "collected": "Encaissé",
       "max": "Échelle : {amount} au plus haut",
       "aria": "Facturé et encaissé par mois en {currency} : {detail}"
+    },
+    "groups": {
+      "tresorerie": "Trésorerie",
+      "facturation": "Facturation",
+      "rentabilite": "Rentabilité",
+      "tresorerieHint": "Trésorerie = argent réellement encaissé et décaissé. La marge est suivie à part, dans Rentabilité.",
+      "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement."
     }
   },
   "bio": {
     "title": "Biomédical",
     "views": {
-      "parc": "Parc global",
+      "parc": "Parc",
       "interventions": "Interventions",
       "maintenance": "Maintenance",
       "stock": "Stock",
-      "bases": "Bases GMAO"
+      "bases": "Bases GMAO",
+      "qualification": "Mises en service et contrôles"
     },
     "equipment": {
       "new": "Nouvel équipement",
@@ -1576,7 +1640,13 @@
       "resultRequired": "Renseignez le résultat technique avant de terminer.",
       "unknownCode": "Code équipement inconnu.",
       "badImage": "Image attendue (JPEG, PNG ou WebP, 10 Mo max)."
-    }
+    },
+    "groups": {
+      "inventaire": "Inventaire",
+      "interventions": "Interventions",
+      "qualification": "Qualification"
+    },
+    "qualificationHint": "Mises en service, contrôles de qualification et autorisations d'exploitation : résultat technique, validation qualité et décision clinique restent trois décisions distinctes."
   },
   "field": {
     "title": "Terrain",
@@ -2418,7 +2488,7 @@
   },
   "purchases": {
     "title": "Achats",
-    "description": "Toutes les lignes de commande, tous projets",
+    "description": "Comparer les devis, passer et suivre les commandes, connaître ses fournisseurs",
     "export": "Exporter .xlsx",
     "totalHt": "Total HT ({currency})",
     "lines": "Lignes",
@@ -2445,8 +2515,10 @@
       "pasteErrors": "{failed} cellule(s) sur {total} refusée(s) (valeur invalide ou ligne figée)."
     },
     "views": {
-      "lignes": "Lignes de commande",
-      "factures": "Factures fournisseurs"
+      "comparateur": "Comparateur de devis",
+      "commandes": "Commandes",
+      "fournisseurs": "Fournisseurs",
+      "fx": "Taux de change"
     },
     "kpi": {
       "vatLink": "Voir la TVA à récupérer",
@@ -2454,13 +2526,54 @@
       "toPayLate": "{n, plural, =0 {aucune échue} one {dont # échue} other {dont # échues}}",
       "fx": "Taux EUR/DJF du jour",
       "fxSub": "saisi le {date}, utilisé pour les contre-valeurs",
-      "fxMissing": "Aucun taux saisi : saisir le taux du jour"
+      "fxMissing": "Aucun taux saisi : saisir le taux du jour",
+      "toApprove": "Commandes à approuver",
+      "toApproveSub": "validation direction requise",
+      "openOrders": "Commandes en cours",
+      "invoicesLink": "Factures fournisseurs et paiements (Finances)"
     },
     "invoicesEmpty": "Aucune facture fournisseur.",
     "payment": "Paiement",
     "paid": "Payée",
     "toPay": "À payer",
     "vatRecovered": "TVA récupérée",
-    "vatLate": "Délai dépassé"
+    "vatLate": "Délai dépassé",
+    "compare": {
+      "title": "Comparateur de devis",
+      "item": "Poste",
+      "best": "Moins-disant",
+      "rows": {
+        "acquisition_amount": "Acquisition HT",
+        "transport_amount": "Transport",
+        "options_amount": "Options retenues"
+      },
+      "acquisitionHint": "Vide = somme des lignes hors options",
+      "fromLines": "Lignes : {amount}",
+      "reset": "revenir au calcul",
+      "transportIncluded": "Transport inclus au devis",
+      "optionsProposed": "Options proposées : {amount}",
+      "total": "Total rendu (devise du devis)",
+      "converted": "Contre-valeur en {currency}",
+      "noRate": "Taux {from}/{to} manquant",
+      "gap": "Écart au moins-disant",
+      "conditions": "Conditions",
+      "leadTime": "Délai {n} j",
+      "warranty": "Garantie {n} mois",
+      "invalid": "Montant invalide (nombre positif, 2 décimales max.)",
+      "empty": "Aucun devis fournisseur reçu. Les devis se saisissent ou s'importent dans l'opportunité (onglet Devis).",
+      "consultations": "Consultations avec devis",
+      "quotes": "{n, plural, one {# devis} other {# devis}}",
+      "target": "Devise de comparaison",
+      "detail": "Comparatif ligne à ligne",
+      "help": "Modifiez directement l'acquisition, le transport et les options : totaux et écarts se recalculent immédiatement, l'enregistrement se fait en quittant la cellule (Entrée valide, Échap annule). Les taux de change viennent de Achats › Taux de change."
+    },
+    "suppliers": {
+      "empty": "Aucun fournisseur.",
+      "orders": "Commandes",
+      "open": "En cours",
+      "ordered": "Commandé HT",
+      "quotes": "Devis",
+      "last": "Dernière commande"
+    }
   }
 }

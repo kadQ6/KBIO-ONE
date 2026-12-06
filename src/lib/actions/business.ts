@@ -374,3 +374,28 @@ export async function validateProposalVersionAction(versionId: string): Promise<
     return mapError(e);
   }
 }
+
+/* ------------------------------------------------- Comparateur d'achats */
+
+const QUOTE_COST_FIELDS = ["acquisition_amount", "transport_amount", "options_amount"] as const;
+
+/** Achats › Comparateur : acquisition (vide = calcul depuis les lignes), transport, options retenues d'un devis fournisseur. */
+export async function updateQuoteCostAction(quoteId: string, field: string, value: string | null): Promise<ActionState> {
+  try {
+    await requireCapability("business.edit");
+    const f = z.enum(QUOTE_COST_FIELDS).parse(field);
+    const id = uuid.parse(quoteId);
+    let amount: string | null = null; // chaîne : colonne numeric (pas d'arrondi flottant)
+    if (value !== null) {
+      const s = value.replace(/[\s  ]/g, "").replace(",", ".");
+      if (!/^\d+(\.\d{1,2})?$/.test(s === "" ? "0" : s)) return { error: "purchases.compare.invalid" };
+      amount = s === "" ? "0" : s;
+    } else if (f !== "acquisition_amount") return { error: "purchases.compare.invalid" };
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE supplier_quotes SET ${tx({ [f]: amount })} WHERE id = ${id}`);
+    if (res.count === 0) return { error: "errors.forbidden" };
+    revalidatePath("/purchases");
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}

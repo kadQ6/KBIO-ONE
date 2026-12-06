@@ -30,9 +30,9 @@ Principes : un référentiel commun ; une information saisie une fois ; projet c
 - Préférer un monolithe modulaire. Ne pas introduire microservices, agents multiples ou infrastructure complexe sans besoin mesuré.
 
 ## 3. Navigation et UX
-Menu principal : Aujourd'hui | Business | Projets | Biomédical | Finances | Ressources. Recherche globale et bouton `+ Nouveau` persistants. Inbox et assistant accessibles depuis chaque écran. Paramètres réservés aux rôles habilités.
+Menu principal (décision utilisateur 2026-12-06) : Aujourd'hui | Business | Projets | Biomédical | Achats | Finances | Terrain | Ressources | Inbox | Assistant. Paramètres à part, réservés aux rôles habilités. Recherche globale et bouton `+ Nouveau` persistants. Sous-rubriques : voir `docs/AUDIT-2026-12-06.md` §1. Onglets de vue : composant unique `ViewTabs`.
 
-Routes indicatives : `/today`, `/business`, `/projects`, `/projects/[id]`, `/biomedical`, `/finance`, `/resources`, `/inbox`, `/field`, `/settings`.
+Routes : `/today`, `/business`, `/projects`, `/projects/[id]`, `/biomedical`, `/purchases`, `/finance`, `/field`, `/resources`, `/inbox`, `/assistant`, `/settings`.
 
 Design : professionnel, sobre, bleu nuit / accent pétrole, fond clair, mode sombre optionnel ; typographie lisible, densité adaptée aux tableaux ; couleur réservée aux statuts. Sidebar repliable desktop ; navigation mobile courte. Favoris, vues enregistrées, filtres persistants (entité, pays, projet, période), listes/tableaux par défaut, Kanban/agenda si utiles. Détails en panneau latéral pour éviter les changements de page. États vide, chargement, erreur, hors ligne, succès explicites. Actions clavier, focus, contraste WCAG AA.
 

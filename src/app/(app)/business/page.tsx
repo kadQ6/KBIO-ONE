@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ViewTabs } from "@/components/ui/view-tabs";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
@@ -17,28 +19,30 @@ import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Business" };
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
-const VIEWS = ["opportunities", "tenders", "fx"] as const;
+const VIEWS = ["pipeline", "prospects", "consultations", "offres"] as const;
+/** Anciennes adresses conservées (favoris, liens). Les taux de change sont dans Achats › Taux de change. */
+const LEGACY: Record<string, (typeof VIEWS)[number]> = { opportunities: "pipeline", tenders: "prospects" };
 
 export default async function BusinessPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("business.view");
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const view = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : "opportunities";
+  if (sp.view === "fx") redirect("/purchases?view=fx");
+  const view = LEGACY[sp.view ?? ""] ?? ((VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : "pipeline");
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const stage = (OPPORTUNITY_STAGES as readonly string[]).includes(sp.stage ?? "") ? sp.stage! : null;
   const tstatus = (TENDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canEdit = can(user.role, "business.edit");
-  const kanban = view === "opportunities" && sp.layout === "kanban";
+  const kanban = view === "pipeline" && sp.layout !== "list";
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy, maximumFractionDigits: 0 });
 
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, canEdit ? ["entities", "organizations", "users", "opportunities"] : ["entities"]);
-    if (view === "opportunities") {
-      const counts = await tx<{ stage: string; n: number }[]>`SELECT stage::text, count(*)::int AS n FROM opportunities WHERE archived_at IS NULL GROUP BY stage`;
+    if (view === "pipeline") {
       const pipeline = await tx<{ currency: string; total: string; weighted: string; n: number }[]>`
         SELECT currency, sum(estimated_amount)::text AS total, sum(estimated_amount * coalesce(probability, 0) / 100)::text AS weighted, count(*)::int AS n
         FROM opportunities WHERE archived_at IS NULL AND stage = ANY(${OPEN_STAGES}::app.opportunity_stage[]) AND estimated_amount IS NOT NULL
@@ -69,7 +73,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
                 WHERE h.to_stage IN ('gagne','perdu','abandonne') AND h.changed_at >= date_trunc('year', now()) AND o.archived_at IS NULL
                   AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
                 ORDER BY h.opportunity_id, h.changed_at DESC) x`;
-        return { options, counts, pipeline, rows, won, stats };
+        return { options, pipeline, rows, won, stats };
       }
       const rows = await tx`
         SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount, o.probability, o.deadline, o.next_action, o.next_action_date,
@@ -82,9 +86,32 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
         ORDER BY o.next_action_date NULLS LAST, o.deadline NULLS LAST, o.updated_at DESC
         LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
-      return { options, counts, pipeline, rows };
+      return { options, pipeline, rows };
     }
-    if (view === "tenders") {
+    if (view === "consultations") {
+      // Consultations fournisseurs de toutes les opportunités : envois, réponses, relances
+      const rows = await tx`SELECT r.id, r.title, r.lot, r.status, r.due_date, o.id AS opp_id, o.title AS opp_title,
+          (SELECT count(*)::int FROM rfq_suppliers s WHERE s.rfq_id = r.id) AS n_sup,
+          (SELECT count(*)::int FROM rfq_suppliers s WHERE s.rfq_id = r.id AND s.status = 'repondu') AS n_rep,
+          (SELECT count(*)::int FROM supplier_quotes q WHERE q.rfq_id = r.id) AS n_quotes
+        FROM rfqs r JOIN opportunities o ON o.id = r.opportunity_id
+        WHERE o.archived_at IS NULL AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${sp.status === "all" ? tx`true` : tx`r.status <> 'cloturee'`} AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+        ORDER BY (r.status = 'envoyee') DESC, r.due_date NULLS LAST, r.created_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
+      return { options, pipeline: [], rows };
+    }
+    if (view === "offres") {
+      // Offres : dernière version de chaque proposition commerciale
+      const rows = await tx`SELECT pr.id, o.id AS opp_id, o.title AS opp_title, o.stage::text AS stage, o.deadline, c.name AS client_name,
+          v.version_no, v.status, v.currency, v.total_price, v.total_cost, v.validated_at
+        FROM proposals pr JOIN opportunities o ON o.id = pr.opportunity_id LEFT JOIN organizations c ON c.id = o.client_org_id
+        LEFT JOIN LATERAL (SELECT * FROM proposal_versions x WHERE x.proposal_id = pr.id ORDER BY x.version_no DESC LIMIT 1) v ON true
+        WHERE o.archived_at IS NULL AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+          AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+        ORDER BY (o.stage IN ('gagne','perdu','abandonne')), o.deadline NULLS LAST, pr.updated_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
+      return { options, pipeline: [], rows };
+    }
+    if (view === "prospects") {
       const rows = await tx`
         SELECT t.*, b.name AS buyer_name, o.title AS opportunity_title FROM tenders t
         LEFT JOIN organizations b ON b.id = t.buyer_org_id LEFT JOIN opportunities o ON o.id = t.opportunity_id
@@ -92,42 +119,25 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           AND ${tsq ? tx`t.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
           AND ${tstatus ? tx`t.status = ${tstatus}` : tx`t.status <> 'ecarte'`}
         ORDER BY t.deadline NULLS LAST, t.created_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
-      return { options, counts: [], pipeline: [], rows };
+      return { options, pipeline: [], rows };
     }
-    const rows = await tx`SELECT * FROM fx_rates ORDER BY rate_date DESC, base_currency, quote_currency LIMIT 200`;
-    return { options, counts: [], pipeline: [], rows };
+    return { options, pipeline: [], rows: [] as Record<string, unknown>[] };
   });
   const list = data.rows.slice(0, PAGE_SIZE);
-  const count = (s: string) => data.counts.find((c) => c.stage === s)?.n ?? 0;
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <>
       <PageHeader title={t("business.title")} actions={canEdit && (
-        view === "tenders" ? <CreateRecordButton kind="tender" title={t("business.newTender")} label={t("business.newTender")} options={data.options} />
-          : view === "fx" ? <CreateRecordButton kind="fxRate" title={t("business.fx.new")} label={t("business.fx.new")} />
-            : <CreateRecordButton kind="opportunity" title={t("business.newOpportunity")} label={t("business.newOpportunity")} options={data.options} defaultOpen={sp.new === "1"} />
+        view === "prospects" ? <CreateRecordButton kind="tender" title={t("business.newTender")} label={t("business.newTender")} options={data.options} />
+          : <CreateRecordButton kind="opportunity" title={t("business.newOpportunity")} label={t("business.newOpportunity")} options={data.options} defaultOpen={sp.new === "1"} />
       )} />
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("business.title")}>
-        {VIEWS.map((v) => (
-          <Link key={v} href={`/business?view=${v}`} aria-current={view === v ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {v === "fx" ? t("business.fx.title") : t(`business.${v}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("business.title")} current={view}
+        tabs={VIEWS.map((v) => ({ key: v, label: t(`business.views.${v}`), href: `/business?view=${v}` }))} />
 
-      {view === "opportunities" && (
+      {view === "pipeline" && (
         <>
-          <div className="mb-4 flex flex-wrap gap-1.5" aria-label={t("business.pipeline")}>
-            {OPPORTUNITY_STAGES.map((s) => (
-              <Link key={s} href={`/business?stage=${s}`} aria-current={stage === s ? "true" : undefined}
-                className={cn("rounded-full border px-2.5 py-1 text-xs", stage === s ? "border-accent bg-accent/10" : "border-border hover:bg-surface-2")}>
-                {t(`enums.opportunityStage.${s}`)} <span className="font-semibold">{count(s)}</span>
-              </Link>
-            ))}
-          </div>
-          {data.pipeline.length > 0 && (
+          {!kanban && data.pipeline.length > 0 && (
             <Card className="mb-4">
               <p className="mb-2 text-xs text-muted">{t("business.byCurrency")}</p>
               <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
@@ -142,7 +152,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           )}
           <div className="mb-3 flex gap-1 text-sm" role="group" aria-label={t("business.kanban.layout")}>
             {(["list", "kanban"] as const).map((l) => (
-              <Link key={l} href={`/business?layout=${l}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}${entity ? `&entity=${entity}` : ""}`}
+              <Link key={l} href={`/business?view=pipeline&layout=${l}${sp.q ? `&q=${encodeURIComponent(sp.q)}` : ""}${entity ? `&entity=${entity}` : ""}`}
                 aria-current={(kanban ? "kanban" : "list") === l ? "page" : undefined}
                 className={cn("rounded-md border px-3 py-1", (kanban ? "kanban" : "list") === l ? "border-accent bg-accent/10 font-medium" : "border-border hover:bg-surface-2")}>
                 {t(`business.kanban.${l}`)}
@@ -151,7 +161,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           </div>
           {kanban ? (
             <>
-              <FilterBar action="/business" q={sp.q} persistKey="business-kanban" hidden={{ layout: "kanban" }} selects={[
+              <FilterBar action="/business" q={sp.q} persistKey="business-kanban" hidden={{ view: "pipeline" }} selects={[
                 { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
               ]} />
               {(() => {
@@ -188,7 +198,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               )}
             </>
           ) : (<>
-          <FilterBar action="/business" q={sp.q} persistKey="business" selects={[
+          <FilterBar action="/business" q={sp.q} persistKey="business" hidden={{ view: "pipeline", layout: "list" }} selects={[
             { name: "stage", label: t("fields.stage"), value: stage ?? "", options: OPPORTUNITY_STAGES.map((s) => ({ value: s, label: t(`enums.opportunityStage.${s}`) })) },
             { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
           ]} />
@@ -207,14 +217,14 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               { key: "owner", header: t("fields.owner_id"), hideOnMobile: true, render: (r) => String(r.owner_name ?? "—") },
             ]} />
           )}
-          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ q: sp.q, stage: stage ?? undefined, entity: entity ?? undefined }} />
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "pipeline", layout: "list", q: sp.q, stage: stage ?? undefined, entity: entity ?? undefined }} />
           </>)}
         </>
       )}
 
-      {view === "tenders" && (
+      {view === "prospects" && (
         <>
-          <FilterBar action="/business" q={sp.q} persistKey="tenders" hidden={{ view: "tenders" }} selects={[
+          <FilterBar action="/business" q={sp.q} persistKey="tenders" hidden={{ view: "prospects" }} selects={[
             { name: "status", label: t("fields.status"), value: tstatus ?? "", options: TENDER_STATUSES.map((s) => ({ value: s, label: t(`enums.tenderStatus.${s}`) })) },
           ]} />
           {list.length === 0 ? <EmptyState title={t("business.emptyTenders")} /> : (
@@ -230,17 +240,53 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               { key: "src", header: "", hideOnMobile: true, render: (r) => r.source_url ? <a href={String(r.source_url)} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">↗</a> : null },
             ]} />
           )}
-          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "tenders", q: sp.q, status: tstatus ?? undefined }} />
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "prospects", q: sp.q, status: tstatus ?? undefined }} />
         </>
       )}
 
-      {view === "fx" && (list.length === 0 ? <EmptyState title={t("business.fx.empty")} /> : (
-        <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
-          { key: "date", header: t("fields.rate_date"), className: "whitespace-nowrap", render: (r) => d(r.rate_date) },
-          { key: "pair", header: `${t("fields.base_currency")} → ${t("fields.quote_currency")}`, className: "font-mono", render: (r) => `1 ${r.base_currency} = ${Number(r.rate)} ${r.quote_currency}` },
-          { key: "src", header: t("fields.source"), render: (r) => String(r.source) },
-        ]} />
-      ))}
+      {view === "consultations" && (
+        <>
+          <FilterBar action="/business" q={sp.q} persistKey="business-consultations" hidden={{ view: "consultations" }} selects={[
+            { name: "status", label: t("fields.status"), value: sp.status === "all" ? "all" : "", options: [{ value: "all", label: t("business.consultationsAll") }] },
+            { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
+          ]} />
+          {list.length === 0 ? <EmptyState title={t("business.consultationsEmpty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "title", header: t("fields.title"), render: (r) => (
+                <Link href={`/business/opportunities/${r.opp_id}?tab=consultation`} className="font-medium hover:underline">{String(r.title)}{r.lot ? ` · ${r.lot}` : ""}
+                  <span className="block text-xs font-normal text-muted">{String(r.opp_title)}</span></Link>) },
+              { key: "status", header: t("fields.status"), render: (r) => <StatusBadge kind="rfqStatus" value={String(r.status)} /> },
+              { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => <span className={r.status === "envoyee" && r.due_date && String(r.due_date).slice(0, 10) < today ? "text-danger" : undefined}>{d(r.due_date)}</span> },
+              { key: "rep", header: t("business.consultationReplies"), className: "text-right whitespace-nowrap", render: (r) => `${r.n_rep} / ${r.n_sup}` },
+              { key: "quotes", header: t("business.consultationQuotes"), hideOnMobile: true, className: "text-right", render: (r) => Number(r.n_quotes) > 0
+                ? <Link href={`/purchases?view=comparateur&opp=${r.opp_id}`} className="text-accent hover:underline">{String(r.n_quotes)}</Link> : "0" },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "consultations", q: sp.q, status: sp.status === "all" ? "all" : undefined, entity: entity ?? undefined }} />
+        </>
+      )}
+
+      {view === "offres" && (
+        <>
+          <FilterBar action="/business" q={sp.q} persistKey="business-offres" hidden={{ view: "offres" }} selects={[
+            { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
+          ]} />
+          {list.length === 0 ? <EmptyState title={t("business.offersEmpty")} /> : (
+            <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
+              { key: "title", header: t("fields.title"), render: (r) => (
+                <Link href={`/business/opportunities/${r.opp_id}?tab=offre`} className="font-medium hover:underline">{String(r.opp_title)}
+                  <span className="block text-xs font-normal text-muted">{String(r.client_name ?? "—")}</span></Link>) },
+              { key: "stage", header: t("fields.stage"), render: (r) => <StatusBadge kind="opportunityStage" value={String(r.stage)} /> },
+              { key: "v", header: t("business.offerVersion"), render: (r) => r.version_no ? <>V{String(r.version_no)} · {t(`enums.proposalStatus.${r.status}`)}</> : "—" },
+              { key: "price", header: t("fields.total"), className: "text-right whitespace-nowrap", render: (r) => r.total_price ? money(r.total_price, String(r.currency)) : "—" },
+              { key: "margin", header: t("business.offerMargin"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: (r) => r.total_price && r.total_cost && Number(r.total_price) > 0
+                ? `${fmt.number(((Number(r.total_price) - Number(r.total_cost)) / Number(r.total_price)) * 100, { maximumFractionDigits: 1 })} %` : "—" },
+              { key: "deadline", header: t("fields.deadline"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => d(r.deadline) },
+            ]} />
+          )}
+          <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "offres", q: sp.q, entity: entity ?? undefined }} />
+        </>
+      )}
     </>
   );
 }

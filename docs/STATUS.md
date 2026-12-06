@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-06 (décisions V1)_
+_Dernière mise à jour : 2026-12-06 (audit et organisation en dix pages)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -205,6 +205,18 @@ Source : spécification « modèle de données et droits par rôle » validée p
 - Fiche projet › Synthèse : les sites rattachés s'affichent en étiquettes ; un gestionnaire du projet (admin, direction, chef de projet responsable) peut **rattacher** un site existant ou le **retirer** (projet non clôturé). Même donnée que l'onglet Sites des bases GMAO ; les listes de sites du projet (journal, réserves, interventions) se limitent aux sites rattachés dès qu'il y en a au moins un.
 - Tests : db +1 (gestionnaire seul, autre espace invisible) ; E2E lot 1 étendu (création du site, rattachement, retrait). `npm test` 235 passés / 7 ignorés (messagerie : serveurs locaux), E2E 28/28 (+1 ignoré), lint, typecheck, build OK.
 
+## Audit et organisation en dix pages — livré (2026-12-06, branche `audit-dix-pages`)
+Détail des écarts, doublons et décisions : `docs/AUDIT-2026-12-06.md`.
+- Menu : dix pages dans l'ordre validé (Achats indépendant, Terrain/Inbox/Assistant dans le menu principal), Paramètres à part. Composant d'onglets unique `ViewTabs` (un ou deux niveaux) utilisé par Business, Projets, Biomédical, Achats, Finances, Ressources.
+- Aujourd'hui : Briefing → Décisions attendues + **Alertes** (liste unique triée : réserves, risques, jalons dépassés, créances, TVA, commercial, maintenance, Inbox) → Actions → Portefeuille ; chiffre clé « Alertes » ; bloc Jalons supprimé (doublon du portefeuille) ; favoris masqués si vides ; message « Agenda lot 5 » retiré.
+- Business : Pipeline (Kanban par défaut), Prospects & appels d'offres, **Consultations** et **Offres** transverses ; anciennes adresses (`view=opportunities|tenders|fx`) conservées/redirigées.
+- Projets : onglets Portefeuille, Planning, **Journal de bord**, **Actions** (Fait / +1 j / +7 j / Modifier), **Risques** (risques + réserves), tous projets sous RLS.
+- Achats : **Comparateur de devis** (migration `0021_quote_costs` + down testé : `acquisition_amount` nullable = calcul depuis les lignes, `transport_amount`, `options_amount` ; recalcul immédiat côté client par `rankCosts`, enregistrement en quittant la cellule, contre-valeur par taux daté), Commandes (grille existante), **Fournisseurs**, **Taux de change** (seul endroit). Factures fournisseurs retirées d'Achats (doublon de Finances).
+- Finances : Trésorerie (vue d'ensemble, paiements, banque) / Facturation (créances, fournisseurs, TVA, clôtures) / Rentabilité (contrats, engagements, marge) — indicateurs de trésorerie et de marge séparés.
+- Biomédical : Inventaire (parc par défaut, bases GMAO, stock) / Interventions (réalisées, maintenance) / **Qualification** (MES, contrôles, autorisations). Type `controle` libellé « Qualification / contrôle ».
+- Ressources : Annuaire (organisations, contacts, sites) / Équipes (RH) / **Documents** (pièces Inbox rattachées, PV, liens externes).
+- Tests : unit comparateur +3, db `quote-costs` +1 ; E2E adaptés (adresses Achats/taux, axe +13 pages). `npm test` 242 passés / 7 ignorés, lint, typecheck, build OK ; captures de toutes les pages sur base fictive. E2E complets non relancés dans cette session.
+
 ## Restes connus lot 7 (non bloquants)
 - Thème sombre non couvert par le scan d'accessibilité automatisé.
 
@@ -300,6 +312,6 @@ Source : spécification « modèle de données et droits par rôle » validée p
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Fusionner `interfaces-metier`, puis redéployer sur le VPS (`deploy/install-vps.sh`). Ensuite : numérotation légale des factures (après avis de l'expert-comptable).
+Fusionner `audit-dix-pages`, puis redéployer sur le VPS (`deploy/install-vps.sh` ; la migration 0021 s'applique au démarrage). Ensuite : numérotation légale des factures (après avis de l'expert-comptable).
 
 Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.

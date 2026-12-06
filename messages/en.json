@@ -17,7 +17,7 @@
     "expand": "Expand menu",
     "more": "More",
     "mainNav": "Main navigation",
-    "assistant": "AI assistant",
+    "assistant": "Assistant",
     "purchases": "Purchasing"
   },
   "shell": {
@@ -119,7 +119,8 @@
     "confirmDelete": "Delete this item permanently?",
     "copy": "Copy",
     "copied": "Copied",
-    "download": "Download"
+    "download": "Download",
+    "date": "Date"
   },
   "pending": {
     "title": "{module} module",
@@ -664,7 +665,7 @@
       "preventive": "Preventive maintenance",
       "corrective": "Corrective maintenance",
       "formation": "Training",
-      "controle": "Testing / qualification"
+      "controle": "Qualification / check"
     },
     "interventionResult": {
       "conforme": "Compliant",
@@ -872,7 +873,19 @@
     "emptySites": "No sites.",
     "emptyFiltered": "No results for these filters.",
     "linkedContacts": "Contacts",
-    "linkedSites": "Sites"
+    "linkedSites": "Sites",
+    "groups": {
+      "annuaire": "Directory",
+      "equipes": "Teams",
+      "documents": "Documents"
+    },
+    "documentsHint": "Received files, intervention reports and Drive/Asana links across visible projects.",
+    "documentsEmpty": "No document attached to a project.",
+    "docKind": {
+      "piece": "Received file",
+      "pv": "Report",
+      "lien": "External link"
+    }
   },
   "projects": {
     "title": "Projects",
@@ -932,7 +945,20 @@
     "purchasesTab": {
       "readOnly": "Read only."
     },
-    "createRiskFrom": "Create a risk"
+    "createRiskFrom": "Create a risk",
+    "views": {
+      "portefeuille": "Portfolio",
+      "planning": "Planning",
+      "journal": "Logbook",
+      "actions": "Actions",
+      "risques": "Risks"
+    },
+    "viewsHint": {
+      "journal": "Latest events, decisions and visits across visible projects.",
+      "actions": "Open actions across projects, most urgent first.",
+      "risques": "Open risks and unlifted reservations, most critical first."
+    },
+    "mine": "My actions"
   },
   "today": {
     "title": "Today",
@@ -988,7 +1014,10 @@
       "business": "Commercial deadlines",
       "businessSub": "within 14 days",
       "milestones": "Milestones within 14 days",
-      "milestonesSub": "{late} overdue"
+      "milestonesSub": "{late} overdue",
+      "alerts": "Alerts",
+      "alertsSub": "delays, reservations, due dates",
+      "alertsReceivables": "incl. overdue receivables: {amounts}"
     },
     "briefing": "Today's briefing",
     "briefingActions": "{late} overdue action(s) and {soon} due within 7 days.",
@@ -1017,7 +1046,20 @@
     "vigilance": "Points of attention",
     "vigilanceEmpty": "No open blocking reservation or critical risk.",
     "reservationTag": "Blocking reservation",
-    "due": "Deadlines"
+    "due": "Deadlines",
+    "alerts": "Alerts",
+    "alertsEmpty": "No alerts: no delay, blocking reservation or missed due date.",
+    "alertKind": {
+      "reservation": "Blocking reservation",
+      "risk": "Critical risk",
+      "milestone": "Missed milestone",
+      "receivable": "Overdue receivable",
+      "vat": "Late VAT",
+      "business": "Sales",
+      "maintenance": "Maintenance",
+      "inbox": "Inbox"
+    },
+    "briefingLateMs": "{count, plural, one {# missed milestone.} other {# missed milestones.}}"
   },
   "search": {
     "title": "Search",
@@ -1201,19 +1243,33 @@
         "late": "Overdue follow-ups",
         "lateSub": "next action overdue"
       }
-    }
+    },
+    "views": {
+      "pipeline": "Pipeline",
+      "prospects": "Prospects & tenders",
+      "consultations": "Supplier requests",
+      "offres": "Offers"
+    },
+    "consultationsAll": "Include closed",
+    "consultationsEmpty": "No supplier request in progress.",
+    "consultationReplies": "Replies",
+    "consultationQuotes": "Quotes received",
+    "offersEmpty": "No offer in preparation.",
+    "offerVersion": "Version",
+    "offerMargin": "Margin"
   },
   "finance": {
     "title": "Finance",
     "missingRate": "Missing exchange rate for this currency and date: add a dated rate (Business → Exchange rates).",
     "views": {
-      "synthese": "Overview",
-      "creances": "Receivables",
-      "fournisseurs": "Suppliers",
+      "synthese": "Profitability by project",
+      "creances": "Overdue receivables",
+      "fournisseurs": "Supplier invoices to pay",
       "paiements": "Payments",
       "banque": "Bank",
       "clotures": "Period close",
-      "tva": "VAT to recover"
+      "tva": "VAT to recover",
+      "tresorerie": "Overview"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1426,16 +1482,24 @@
       "collected": "Collected",
       "max": "Scale: {amount} at the top",
       "aria": "Invoiced and collected per month in {currency}: {detail}"
+    },
+    "groups": {
+      "tresorerie": "Cash",
+      "facturation": "Invoicing",
+      "rentabilite": "Profitability",
+      "tresorerieHint": "Cash = money actually received and paid out. Margin is tracked separately, under Profitability.",
+      "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates."
     }
   },
   "bio": {
     "title": "Biomedical",
     "views": {
-      "parc": "All equipment",
+      "parc": "Equipment",
       "interventions": "Interventions",
       "maintenance": "Maintenance",
       "stock": "Stock",
-      "bases": "CMMS bases"
+      "bases": "CMMS bases",
+      "qualification": "Commissioning and checks"
     },
     "equipment": {
       "new": "New equipment",
@@ -1576,7 +1640,13 @@
       "resultRequired": "Enter the technical result before completing.",
       "unknownCode": "Unknown equipment code.",
       "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max)."
-    }
+    },
+    "groups": {
+      "inventaire": "Inventory",
+      "interventions": "Interventions",
+      "qualification": "Qualification"
+    },
+    "qualificationHint": "Commissioning, qualification checks and clinical use authorisations: technical result, quality validation and clinical decision remain three separate decisions."
   },
   "field": {
     "title": "Field",
@@ -2418,7 +2488,7 @@
   },
   "purchases": {
     "title": "Purchasing",
-    "description": "All order lines, all projects",
+    "description": "Compare quotes, place and track orders, know your suppliers",
     "export": "Export .xlsx",
     "totalHt": "Total excl. VAT ({currency})",
     "lines": "Lines",
@@ -2445,8 +2515,10 @@
       "pasteErrors": "{failed} of {total} cell(s) rejected (invalid value or locked line)."
     },
     "views": {
-      "lignes": "Order lines",
-      "factures": "Supplier invoices"
+      "comparateur": "Quote comparator",
+      "commandes": "Orders",
+      "fournisseurs": "Suppliers",
+      "fx": "Exchange rates"
     },
     "kpi": {
       "vatLink": "See VAT to recover",
@@ -2454,13 +2526,54 @@
       "toPayLate": "{n, plural, =0 {none overdue} one {# overdue} other {# overdue}}",
       "fx": "Today's EUR/DJF rate",
       "fxSub": "entered on {date}, used for conversions",
-      "fxMissing": "No rate entered: enter today's rate"
+      "fxMissing": "No rate entered: enter today's rate",
+      "toApprove": "Orders to approve",
+      "toApproveSub": "management approval required",
+      "openOrders": "Orders in progress",
+      "invoicesLink": "Supplier invoices and payments (Finance)"
     },
     "invoicesEmpty": "No supplier invoice.",
     "payment": "Payment",
     "paid": "Paid",
     "toPay": "To pay",
     "vatRecovered": "VAT recovered",
-    "vatLate": "Overdue"
+    "vatLate": "Overdue",
+    "compare": {
+      "title": "Quote comparator",
+      "item": "Item",
+      "best": "Lowest",
+      "rows": {
+        "acquisition_amount": "Acquisition (excl. tax)",
+        "transport_amount": "Transport",
+        "options_amount": "Selected options"
+      },
+      "acquisitionHint": "Empty = sum of non-option lines",
+      "fromLines": "Lines: {amount}",
+      "reset": "back to computed",
+      "transportIncluded": "Transport included in quote",
+      "optionsProposed": "Options offered: {amount}",
+      "total": "Landed total (quote currency)",
+      "converted": "Equivalent in {currency}",
+      "noRate": "Missing {from}/{to} rate",
+      "gap": "Gap to lowest",
+      "conditions": "Terms",
+      "leadTime": "{n} d lead time",
+      "warranty": "{n} months warranty",
+      "invalid": "Invalid amount (positive number, max 2 decimals)",
+      "empty": "No supplier quote yet. Quotes are entered or imported in the opportunity (Quotes tab).",
+      "consultations": "Requests with quotes",
+      "quotes": "{n, plural, one {# quote} other {# quotes}}",
+      "target": "Comparison currency",
+      "detail": "Line-by-line comparison",
+      "help": "Edit acquisition, transport and options directly: totals and gaps update instantly and are saved when you leave the cell (Enter saves, Esc cancels). Exchange rates come from Purchasing › Exchange rates."
+    },
+    "suppliers": {
+      "empty": "No supplier.",
+      "orders": "Orders",
+      "open": "In progress",
+      "ordered": "Ordered (excl. tax)",
+      "quotes": "Quotes",
+      "last": "Last order"
+    }
   }
 }

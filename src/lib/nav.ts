@@ -8,17 +8,18 @@ export interface NavItem {
   group: "main" | "secondary";
 }
 
+/** Les dix pages, dans l'ordre métier validé (2026-12-06) ; Paramètres à part. */
 export const NAV: NavItem[] = [
   { key: "today", href: "/today", icon: "sun", group: "main" },
   { key: "business", href: "/business", icon: "briefcase", capability: "business.view", group: "main" },
   { key: "projects", href: "/projects", icon: "folder", capability: "projects.view", group: "main" },
-  { key: "purchases", href: "/purchases", icon: "cart", capability: "purchases.view", group: "main" },
   { key: "biomedical", href: "/biomedical", icon: "stethoscope", capability: "biomedical.view", group: "main" },
+  { key: "purchases", href: "/purchases", icon: "cart", capability: "purchases.view", group: "main" },
   { key: "finance", href: "/finance", icon: "wallet", capability: "finance.view", group: "main" },
+  { key: "field", href: "/field", icon: "wrench", capability: "field.use", group: "main" },
   { key: "resources", href: "/resources", icon: "users", capability: "resources.view", group: "main" },
-  { key: "inbox", href: "/inbox", icon: "inbox", capability: "inbox.use", group: "secondary" },
-  { key: "field", href: "/field", icon: "wrench", capability: "field.use", group: "secondary" },
-  { key: "assistant", href: "/assistant", icon: "sparkles", capability: "projects.view", group: "secondary" },
+  { key: "inbox", href: "/inbox", icon: "inbox", capability: "inbox.use", group: "main" },
+  { key: "assistant", href: "/assistant", icon: "sparkles", capability: "projects.view", group: "main" },
   { key: "settings", href: "/settings", icon: "settings", capability: "settings.manage", group: "secondary" },
 ];
 

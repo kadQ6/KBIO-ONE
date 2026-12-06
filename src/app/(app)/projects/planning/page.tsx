@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Gantt, buildGanttRows } from "@/components/planning/gantt";
+import { ProjectTabs } from "@/components/projects/project-tabs";
 import { EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -50,8 +51,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t("planning.title")} description={t("planning.summary", { projects: data.projects.length, late: lateCount })}
-        actions={<Link href="/projects" className="text-sm text-accent hover:underline">{t("planning.backToList")}</Link>} />
+      <PageHeader title={t("projects.title")} description={t("planning.summary", { projects: data.projects.length, late: lateCount })} />
+      <ProjectTabs current="planning" />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex overflow-hidden rounded-md border border-border text-sm" role="group" aria-label={t("planning.zoom")}>
           {GANTT_ZOOMS.map((z) => (

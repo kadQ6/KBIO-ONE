@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
+import { ViewTabs } from "@/components/ui/view-tabs";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { BillingChart } from "@/components/finance/billing-chart";
 import { projectHealth } from "@/lib/domain/today";
@@ -16,8 +17,11 @@ import { loadOptions } from "@/lib/queries/options";
 import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Finances" };
-const VIEWS = ["synthese", "creances", "fournisseurs", "tva", "paiements", "banque", "clotures"] as const;
+const VIEWS = ["tresorerie", "paiements", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
 type View = (typeof VIEWS)[number];
+/** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
+const GROUPS = { tresorerie: ["tresorerie", "paiements", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
+type Group = keyof typeof GROUPS;
 type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -26,7 +30,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const t = await getTranslations();
   const fmt = await getFormatter();
   const lang = (await getLocale()) === "en" ? "en" : "fr";
-  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "synthese";
+  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tresorerie";
+  const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly View[]).includes(view))!;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canEdit = can(user.role, "finance.edit");
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
@@ -37,7 +42,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     const options = await loadOptions(tx, ["entities", "organizations", "bankAccounts"]);
     const r: Record<string, Record<string, unknown>[]> = {};
     let fin: Awaited<ReturnType<typeof loadFinance>> = new Map();
-    if (view === "synthese") {
+    if (view === "synthese" || view === "tresorerie") {
       r.projects = await tx`SELECT p.id, p.code, p.title, p.currency, p.status, le.code AS entity_code FROM projects p JOIN legal_entities le ON le.id = p.legal_entity_id
         WHERE p.archived_at IS NULL AND p.status <> 'annule' AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.code LIMIT 300`;
       fin = await loadFinance(tx, r.projects.map((p) => String(p.id)));
@@ -134,16 +139,11 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("finance.export")}</button>
         </form>
       } />
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("finance.title")}>
-        {VIEWS.map((v) => (
-          <Link key={v} href={`/finance?view=${v}${entity ? `&entity=${entity}` : ""}`} aria-current={view === v ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {t(`finance.views.${v}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("finance.title")} current={group}
+        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: t(`finance.groups.${g}`), href: `/finance?view=${GROUPS[g][0]}${entity ? `&entity=${entity}` : ""}` }))}
+        sub={{ current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />
 
-      {view === "synthese" && (() => {
+      {(view === "synthese" || view === "tresorerie") && (() => {
         const rows = (r.projects ?? []).map((p) => ({ p, f: fin.get(String(p.id))! })).filter((x) => x.f);
         const active = rows.filter(({ f }) => !f.contracted.isZero() || !f.committed.isZero() || !f.invoiced.isZero() || f.budget);
         const byCcy = new Map<string, Record<string, Decimal>>();
@@ -163,6 +163,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         const marginRate = mRev.isZero() ? null : mSum.div(mRev).mul(100).toNumber();
         const expected = (r.expected ?? []).filter((x) => x.currency === ccy).slice(0, 6);
         const collectedPct = k && !k.invoiced!.isZero() ? Math.min(100, k.collected!.div(k.invoiced!).mul(100).toNumber()) : null;
+        const cols = view === "tresorerie" ? ["collected", "payableOpen", "receivableDue", "treasury"] : ["contracted", "invoiced", "committed"];
         const tile = (label: string, val: string, sub?: React.ReactNode, tone?: string) => (
           <Card><p className="text-xs text-muted">{label}</p><p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone)}>{val}</p>{sub ? <div className="mt-1 text-xs text-muted">{sub}</div> : null}</Card>
         );
@@ -173,23 +174,31 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <section className="mb-4 space-y-4" aria-label={t("finance.direction.title")}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="text-xs text-muted">{t("finance.direction.currency")}</span>
-                  {ccys.map((c) => <Link key={c} href={`/finance?view=synthese&ccy=${c}${entity ? `&entity=${entity}` : ""}`} aria-current={c === ccy ? "page" : undefined}
+                  {ccys.map((c) => <Link key={c} href={`/finance?view=${view}&ccy=${c}${entity ? `&entity=${entity}` : ""}`} aria-current={c === ccy ? "page" : undefined}
                     className={cn("rounded-full border px-2.5 py-0.5 text-xs", c === ccy ? "border-accent bg-accent/10 font-medium" : "border-border hover:bg-surface-2")}>{c}</Link>)}
                 </div>
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-                  {tile(t("finance.kpi.invoiced"), money(k.invoiced!.toString(), ccy))}
-                  {tile(t("finance.kpi.collected"), money(k.collected!.toString(), ccy), collectedPct !== null
-                    ? <><div className="h-1.5 overflow-hidden rounded bg-surface-2"><div className="h-full bg-accent" style={{ width: `${collectedPct}%` }} /></div><span>{t("finance.direction.collectedPct", { pct: fmt.number(collectedPct, { maximumFractionDigits: 0 }) })}</span></> : undefined)}
-                  {tile(t("finance.kpi.receivableDue"), money(k.receivableDue!.toString(), ccy), undefined, k.receivableDue!.gt(0) ? "text-danger" : undefined)}
-                  {tile(t("finance.kpi.treasury"), money(k.treasury!.toString(), ccy), t("finance.direction.treasuryHint"), k.treasury!.isNegative() ? "text-danger" : undefined)}
-                  {tile(t("finance.direction.margin"), marginRate === null ? "—" : `${fmt.number(marginRate, { maximumFractionDigits: 1 })} %`,
-                    marginRate === null ? t("finance.direction.marginNone") : t("finance.direction.marginSub", { amount: money(mSum.toString(), ccy) }))}
-                  {tile(t("finance.vat.title"), vat ? money(String(vat.amount), ccy) : money("0", ccy), <Link href="/finance?view=tva" className="text-accent hover:underline">{t("finance.views.tva")}</Link>, vat ? "text-warn" : undefined)}
-                </div>
-                {months.length > 0 && (
+                {view === "tresorerie" ? (
+                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    {tile(t("finance.kpi.collected"), money(k.collected!.toString(), ccy), collectedPct !== null
+                      ? <><div className="h-1.5 overflow-hidden rounded bg-surface-2"><div className="h-full bg-accent" style={{ width: `${collectedPct}%` }} /></div><span>{t("finance.direction.collectedPct", { pct: fmt.number(collectedPct, { maximumFractionDigits: 0 }) })}</span></> : undefined)}
+                    {tile(t("finance.kpi.receivableDue"), money(k.receivableDue!.toString(), ccy), <Link href="/finance?view=creances" className="text-accent hover:underline">{t("finance.views.creances")}</Link>, k.receivableDue!.gt(0) ? "text-danger" : undefined)}
+                    {tile(t("finance.kpi.treasury"), money(k.treasury!.toString(), ccy), t("finance.direction.treasuryHint"), k.treasury!.isNegative() ? "text-danger" : undefined)}
+                    {tile(t("finance.vat.title"), vat ? money(String(vat.amount), ccy) : money("0", ccy), <Link href="/finance?view=tva" className="text-accent hover:underline">{t("finance.views.tva")}</Link>, vat ? "text-warn" : undefined)}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                    {tile(t("finance.kpi.contracted"), money(k.contracted!.toString(), ccy))}
+                    {tile(t("finance.kpi.invoiced"), money(k.invoiced!.toString(), ccy))}
+                    {tile(t("finance.kpi.committed"), money(k.committed!.toString(), ccy))}
+                    {tile(t("finance.direction.margin"), marginRate === null ? "—" : `${fmt.number(marginRate, { maximumFractionDigits: 1 })} %`,
+                      marginRate === null ? t("finance.direction.marginNone") : t("finance.direction.marginSub", { amount: money(mSum.toString(), ccy) }))}
+                  </div>
+                )}
+                <p className="text-xs text-muted">{t(view === "tresorerie" ? "finance.groups.tresorerieHint" : "finance.groups.rentabiliteHint")}</p>
+                {view === "tresorerie" && months.length > 0 && (
                   <Card><p className="mb-2 text-sm font-medium">{t("finance.chart.title", { currency: ccy })}</p><BillingChart months={months} currency={ccy} /></Card>
                 )}
-                <Card>
+                {view === "tresorerie" && <Card>
                   <p className="mb-3 text-sm font-medium">{t("finance.direction.expected")}</p>
                   {expected.length === 0 ? <p className="text-sm text-muted">{t("finance.direction.expectedEmpty")}</p> : (
                     <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -207,7 +216,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                       })}
                     </ul>
                   )}
-                </Card>
+                </Card>}
               </section>
             )}
             {byCcy.size > 0 && (
@@ -216,26 +225,34 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="text-left text-xs text-muted"><tr><th className="py-1 pr-3">{t("fields.currency")}</th>
-                      {["contracted", "invoiced", "collected", "committed", "payableOpen", "receivableDue", "treasury"].map((k) => <th key={k} className="py-1 pr-3 text-right">{t(`finance.kpi.${k}`)}</th>)}</tr></thead>
+                      {cols.map((k) => <th key={k} className="py-1 pr-3 text-right">{t(`finance.kpi.${k}`)}</th>)}</tr></thead>
                     <tbody>{[...byCcy.entries()].map(([ccy, c]) => (
                       <tr key={ccy} className="border-t border-border"><td className="py-1 pr-3 font-medium">{ccy}</td>
-                        {["contracted", "invoiced", "collected", "committed", "payableOpen", "receivableDue", "treasury"].map((k) => <td key={k} className={cn("py-1 pr-3 text-right", k === "receivableDue" && c[k]!.gt(0) && "text-danger")}>{money(c[k]!.toString(), ccy)}</td>)}
+                        {cols.map((k) => <td key={k} className={cn("py-1 pr-3 text-right", k === "receivableDue" && c[k]!.gt(0) && "text-danger")}>{money(c[k]!.toString(), ccy)}</td>)}
                       </tr>))}</tbody>
                   </table>
                 </div>
               </Card>
             )}
-            {active.length === 0 ? <EmptyState title={t("finance.projectsEmpty")} /> : (
+            {view === "synthese" && (active.length === 0 ? <EmptyState title={t("finance.projectsEmpty")} /> : (
               <DataTable rows={active} rowKey={(x) => String(x.p.id)} rowClassName={(x) => (x.f.overBudget ? "bg-danger/5" : undefined)} columns={[
                 { key: "p", header: t("projects.title"), render: ({ p }) => <Link href={`/projects/${p.id}?tab=finances`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}<span className="block text-xs text-muted">{String(p.entity_code)} · {String(p.currency)}</span></Link> },
                 { key: "c", header: t("finance.kpi.contracted"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.contracted.toString(), String(p.currency)) },
                 { key: "i", header: t("finance.kpi.invoiced"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.invoiced.toString(), String(p.currency)) },
                 { key: "e", header: t("finance.kpi.committed"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.overBudget ? "text-danger" : undefined}>{money(f.committed.toString(), String(p.currency))}{f.budget ? <span className="block text-xs text-muted">/ {money(f.budget.toString(), String(p.currency))}</span> : null}</span> },
-                { key: "t", header: t("finance.kpi.treasury"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.treasury.isNegative() ? "text-danger" : undefined}>{money(f.treasury.toString(), String(p.currency))}</span> },
-                { key: "r", header: t("finance.kpi.receivableDue"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.receivableDue.gt(0) ? "text-danger" : undefined}>{money(f.receivableDue.toString(), String(p.currency))}</span> },
                 { key: "m", header: t("finance.kpi.margin"), className: "text-right whitespace-nowrap", render: ({ p, f }) => f.margin ? <>{money(f.margin.toString(), String(p.currency))}<span className="block text-xs text-muted">{fmt.number(f.marginRate!.mul(100).toNumber(), { maximumFractionDigits: 1 })} %</span></> : "—" },
                 { key: "h", header: t("finance.direction.health"), render: ({ p }) => { const h = health.get(String(p.id)) ?? "ok";
                   return <Badge tone={h === "critique" ? "danger" : h === "vigilance" ? "warn" : "ok"}>{t(`planning.health.${h}`)}</Badge>; } },
+              ]} />
+            ))}
+            {view === "tresorerie" && active.length === 0 && <EmptyState title={t("finance.projectsEmpty")} />}
+            {view === "tresorerie" && active.length > 0 && (
+              <DataTable rows={active} rowKey={(x) => String(x.p.id)} columns={[
+                { key: "p", header: t("projects.title"), render: ({ p }) => <Link href={`/projects/${p.id}?tab=finances`} className="hover:underline"><span className="font-mono text-xs text-muted">{String(p.code)}</span> {String(p.title)}<span className="block text-xs text-muted">{String(p.entity_code)} · {String(p.currency)}</span></Link> },
+                { key: "col", header: t("finance.kpi.collected"), className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.collected.toString(), String(p.currency)) },
+                { key: "pay", header: t("finance.kpi.payableOpen"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => money(f.payableOpen.toString(), String(p.currency)) },
+                { key: "r", header: t("finance.kpi.receivableDue"), hideOnMobile: true, className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.receivableDue.gt(0) ? "text-danger" : undefined}>{money(f.receivableDue.toString(), String(p.currency))}</span> },
+                { key: "t", header: t("finance.kpi.treasury"), className: "text-right whitespace-nowrap", render: ({ p, f }) => <span className={f.treasury.isNegative() ? "text-danger" : undefined}>{money(f.treasury.toString(), String(p.currency))}</span> },
               ]} />
             )}
           </>

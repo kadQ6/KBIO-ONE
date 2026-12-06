@@ -29,7 +29,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
     await createOrg(page, sup, "Fournisseur");
 
     // Taux USD→EUR daté (même valeur 0,9 pour tous les tests : un doublon de date est sans effet)
-    await page.goto("/business?view=fx");
+    await page.goto("/purchases?view=fx");
     await page.getByRole("button", { name: "Nouveau taux" }).click();
     await page.fill("dialog[open] #f-fxRate-base_currency", "USD");
     await page.fill("dialog[open] #f-fxRate-quote_currency", "EUR");
