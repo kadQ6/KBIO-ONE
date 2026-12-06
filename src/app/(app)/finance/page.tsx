@@ -52,6 +52,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       r.pipeline = can(user.role, "business.view") ? await tx`SELECT currency, sum(estimated_amount * coalesce(probability, 0) / 100)::float8 AS weighted, count(*)::int AS n
         FROM opportunities WHERE archived_at IS NULL AND stage IN ('detecte','qualifie','go_nogo','consultation','chiffrage','offre_envoyee','negociation') AND estimated_amount IS NOT NULL
           AND ${entity ? tx`legal_entity_id = ${entity}` : tx`true`} GROUP BY currency` : [];
+      r.expected = await tx`SELECT i.id, i.number, i.status, i.currency, i.due_date::text AS due_date, i.amount_ht::float8 AS ht, p.code AS project_code, p.id AS project_id, o.name AS client,
+          (i.amount_ttc - coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0))::float8 AS open
+        FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
+        WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status IN ('brouillon','validee') AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
+          AND (i.status = 'brouillon' OR i.amount_ttc > coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0))
+        ORDER BY (i.status = 'brouillon') DESC, i.due_date NULLS LAST LIMIT 40`;
       r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM invoices i JOIN projects p ON p.id = i.project_id LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
         WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0 AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
           AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} GROUP BY i.currency`;
@@ -150,9 +156,12 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         const ccy = sp.ccy && byCcy.has(sp.ccy) ? sp.ccy : ([...byCcy.entries()].sort((a, b) => b[1].invoiced!.cmp(a[1].invoiced!))[0]?.[0] ?? null);
         const k = ccy ? byCcy.get(ccy)! : null;
         const months = ccy ? (r.months ?? []).filter((m) => m.currency === ccy).map((m) => ({ month: String(m.month), invoiced: Number(m.invoiced), collected: Number(m.collected) })) : [];
-        const pipe = (r.pipeline ?? []).find((x) => x.currency === ccy);
         const vat = (r.vatOpen ?? []).find((x) => x.currency === ccy);
         const health = new Map((r.health ?? []).map((h) => [String(h.id), projectHealth({ status: String(h.status), blocking: Number(h.blocking), late_ms: Number(h.late_ms), crit_risks: Number(h.crit_risks) })]));
+        let mSum = D(0), mRev = D(0);
+        for (const { p, f } of active) if (String(p.currency) === ccy && f.margin) { mSum = mSum.plus(f.margin); mRev = mRev.plus(f.contracted); }
+        const marginRate = mRev.isZero() ? null : mSum.div(mRev).mul(100).toNumber();
+        const expected = (r.expected ?? []).filter((x) => x.currency === ccy).slice(0, 6);
         const collectedPct = k && !k.invoiced!.isZero() ? Math.min(100, k.collected!.div(k.invoiced!).mul(100).toNumber()) : null;
         const tile = (label: string, val: string, sub?: React.ReactNode, tone?: string) => (
           <Card><p className="text-xs text-muted">{label}</p><p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone)}>{val}</p>{sub ? <div className="mt-1 text-xs text-muted">{sub}</div> : null}</Card>
@@ -173,12 +182,32 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                     ? <><div className="h-1.5 overflow-hidden rounded bg-surface-2"><div className="h-full bg-accent" style={{ width: `${collectedPct}%` }} /></div><span>{t("finance.direction.collectedPct", { pct: fmt.number(collectedPct, { maximumFractionDigits: 0 }) })}</span></> : undefined)}
                   {tile(t("finance.kpi.receivableDue"), money(k.receivableDue!.toString(), ccy), undefined, k.receivableDue!.gt(0) ? "text-danger" : undefined)}
                   {tile(t("finance.kpi.treasury"), money(k.treasury!.toString(), ccy), t("finance.direction.treasuryHint"), k.treasury!.isNegative() ? "text-danger" : undefined)}
-                  {tile(t("finance.direction.pipeline"), pipe ? money(String(pipe.weighted), ccy) : "—", pipe ? t("business.openCount", { count: Number(pipe.n) }) : t("finance.direction.noPipeline"))}
+                  {tile(t("finance.direction.margin"), marginRate === null ? "—" : `${fmt.number(marginRate, { maximumFractionDigits: 1 })} %`,
+                    marginRate === null ? t("finance.direction.marginNone") : t("finance.direction.marginSub", { amount: money(mSum.toString(), ccy) }))}
                   {tile(t("finance.vat.title"), vat ? money(String(vat.amount), ccy) : money("0", ccy), <Link href="/finance?view=tva" className="text-accent hover:underline">{t("finance.views.tva")}</Link>, vat ? "text-warn" : undefined)}
                 </div>
                 {months.length > 0 && (
                   <Card><p className="mb-2 text-sm font-medium">{t("finance.chart.title", { currency: ccy })}</p><BillingChart months={months} currency={ccy} /></Card>
                 )}
+                <Card>
+                  <p className="mb-3 text-sm font-medium">{t("finance.direction.expected")}</p>
+                  {expected.length === 0 ? <p className="text-sm text-muted">{t("finance.direction.expectedEmpty")}</p> : (
+                    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {expected.map((x) => {
+                        const late = x.status === "validee" && x.due_date && String(x.due_date) < today;
+                        return (
+                          <li key={String(x.id)} className="space-y-1">
+                            <Link href={`/finance/invoices/${x.id}`} className="block font-mono text-xs text-muted hover:underline">{String(x.project_code)} · {String(x.number)}</Link>
+                            <p className="text-lg font-semibold tabular-nums">{money(String(x.status === "brouillon" ? x.ht : x.open), ccy)}{x.status === "brouillon" ? " HT" : ""}</p>
+                            <Badge tone={x.status === "brouillon" ? "warn" : late ? "danger" : "neutral"}>
+                              {x.status === "brouillon" ? t("finance.direction.toIssue") : late ? t("finance.direction.lateSince", { date: d(x.due_date) }) : x.due_date ? t("finance.direction.dueOn", { date: d(x.due_date) }) : t("finance.direction.noDue")}
+                            </Badge>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </Card>
               </section>
             )}
             {byCcy.size > 0 && (
