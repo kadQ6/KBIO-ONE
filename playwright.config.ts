@@ -9,6 +9,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3100",
     trace: "off",
+    // Fuseau fixe : l'application affiche les dates dans le fuseau de l'appareil (cookie kbio_tz)
+    timezoneId: "Europe/Paris",
     launchOptions: process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {},
   },
   projects: [
