@@ -14,6 +14,8 @@ grep -rqs "sites-enabled" /etc/nginx/nginx.conf || { echo "nginx n'inclut pas si
 
 # 1. Code (dépôt public) et secrets générés sur le serveur (jamais affichés)
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone --depth 1 https://github.com/kadQ6/KBIO-ONE.git "$DIR"; fi
+# Toujours exécuter la version du dépôt qui vient d'être récupérée (une copie ancienne de ce script ne reste pas figée)
+if [ "${KBIO_REEXEC:-}" != 1 ] && ! cmp -s "$0" "$DIR/deploy/install-vps.sh"; then KBIO_REEXEC=1 exec bash "$DIR/deploy/install-vps.sh"; fi
 cd "$DIR/deploy"
 if [ ! -f .env ]; then
   umask 077
@@ -51,6 +53,11 @@ echo -n "Démarrage"
 for _ in $(seq 90); do curl -fsS http://127.0.0.1:41380/api/health >/dev/null 2>&1 && break; echo -n "."; sleep 2; done; echo
 curl -fsS http://127.0.0.1:41380/api/health || { echo "L'application ne répond pas : docker compose logs app"; exit 1; }
 echo
+
+# 3 bis. Sauvegarde nocturne (03:20 UTC, 14 jours gardés dans /var/backups/kbio-one) ; fichier propre à K'BIO ONE
+CRON=/etc/cron.d/kbio-one-sauvegarde
+LINE="20 3 * * * root bash $DIR/deploy/backup-vps.sh >>/var/log/kbio-one-sauvegarde.log 2>&1"
+if [ "$(cat "$CRON" 2>/dev/null)" != "$LINE" ]; then printf '%s\n' "$LINE" > "$CRON"; chmod 644 "$CRON"; echo "Sauvegarde nocturne programmée ($CRON)."; fi
 
 # 4. Site nginx (nouveau fichier uniquement), vérifié avant rechargement
 if [ ! -f "$SITE" ]; then
