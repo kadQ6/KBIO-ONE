@@ -337,3 +337,6 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - Le code projet accepte toutes les formes (minuscules, espaces, accents, ponctuation, ex. « Novair - Som ») ; plus de mise en majuscules automatique. Contraintes restantes : non vide, 100 caractères max, unique par espace.
 - Migration `0023_free_project_code` (+ down, NOT VALID pour conserver les codes libres existants) ; validation Zod (`defs.ts`) et outil IA `code_projet` (recherche insensible à la casse) alignés.
 - Code auto `ENTITÉ-AAAA-NNN` inchangé si le champ est laissé vide. Autres codes (entités, équipements, outillage) non modifiés.
+
+## Comparateur de devis — recette E2E (2026-12-07)
+- `tests/e2e/comparator.spec.ts` : deux devis EUR importés → moins-disant affiché ; transport saisi → moins-disant et écart recalculés, enregistrés (persistent au rechargement) ; montant invalide refusé ; acquisition forcée puis « revenir au calcul » ; profil lecture sans cellule modifiable. 1/1.
