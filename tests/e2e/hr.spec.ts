@@ -44,7 +44,9 @@ test.describe("RH projets (Ressources)", () => {
 
     // Sur-affectation refusée (total > 100 % sur le mois)
     await page.getByRole("button", { name: "Affecter à un projet" }).click();
-    const other = await form.locator("select option").nth(2).getAttribute("value");
+    // Nécessite un second projet (absent d'une base neuve) : contrôle sauté sinon
+    const options = form.locator("select option");
+    const other = (await options.count()) > 2 ? await options.nth(2).getAttribute("value") : null;
     if (other && other !== opt) {
       await form.locator("select").selectOption(other);
       await form.getByLabel("% du temps").fill("60");

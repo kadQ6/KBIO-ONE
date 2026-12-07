@@ -13,7 +13,7 @@ test.describe("GMAO par projet", () => {
     await login(page, "cdp@exemple.test");
 
     // Bases GMAO → base du projet
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=bases");
     await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
     await expect(page.getByRole("heading", { name: `GMAO — ${PROJECT}` })).toBeVisible();
     const base = page.url().split("?")[0]!;
@@ -110,7 +110,7 @@ test.describe("GMAO — référentiels d'intervention", () => {
     const code = `ECME-${id}`;
     page.on("dialog", (d) => void d.accept());
     await login(page, "cdp@exemple.test");
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=bases");
     await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
     await page.waitForURL(/\/biomedical\/bases\//);
     const base = page.url().split("?")[0]!;
@@ -214,7 +214,7 @@ test.describe("GMAO — logistique (stock par base, accessoires, atelier)", () =
     const ref = `P-${id}`;
     page.on("dialog", (d) => void d.accept());
     await login(page, "cdp@exemple.test");
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=bases");
     await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
     await page.waitForURL(/\/biomedical\/bases\//);
     const base = page.url().split("?")[0]!;
@@ -324,7 +324,7 @@ test.describe("GMAO — documentation technique et indicateurs complémentaires"
     const id = uniq();
     const maker = `[FICTIF] Fabricant ${id}`;
     await login(page, "cdp@exemple.test");
-    await page.goto("/biomedical");
+    await page.goto("/biomedical?view=bases");
     await page.getByRole("link", { name: new RegExp(PROJECT) }).first().click();
     await page.waitForURL(/\/biomedical\/bases\//);
     const base = page.url().split("?")[0]!;
