@@ -29,6 +29,7 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Période clôturée/, "finance.err.periodClosed"],
   [/Budget validé immuable/, "finance.err.budgetLocked"],
   [/Facture validée immuable|Facture validée : suppression/, "finance.err.invoiceLocked"],
+  [/Numéro de facture fournisseur obligatoire/, "finance.invoices.numberRequired"],
   [/annulation impossible/, "finance.err.cannotCancel"],
   [/lignes figées|fournisseur, devise et taux figés/, "finance.err.poLocked"],
   [/Approbation réservée/, "finance.err.approvalRole"],

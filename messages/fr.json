@@ -1352,7 +1352,11 @@
         "issues": "{n} ligne(s) en écart avec la commande (prix ou quantité reçue) : vérifier avant validation.",
         "detail": "Détail ({n})",
         "detailEmpty": "Détail"
-      }
+      },
+      "numberHint": "Facture client : laisser vide, le numéro légal (FA-…, avoir AV-…) est attribué à la validation ; une saisie est gardée comme référence provisoire. Facture fournisseur : numéro du fournisseur, obligatoire.",
+      "numberRequired": "Numéro de facture fournisseur obligatoire.",
+      "draftRef": "réf. provisoire {ref}",
+      "provisional": "Numéro attribué à la validation"
     },
     "expenses": {
       "title": "Notes de frais",

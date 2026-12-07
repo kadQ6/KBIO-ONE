@@ -97,7 +97,7 @@ export function RecordForm({ kind, initial, context, options = {}, onDone, onCan
             <input key={f.name} type="hidden" name={f.name} value={value(f)} />
           ) : (
             <Field key={f.name} label={label(f) + (f.required ? " *" : "")} htmlFor={`f-${kind}-${f.name}`} error={fe[f.name]}
-              hint={f.type === "tags" ? t("common.commaSeparated") : undefined} className={cn(f.full && "sm:col-span-2")}>
+              hint={f.hint ? t(f.hint) : f.type === "tags" ? t("common.commaSeparated") : undefined} className={cn(f.full && "sm:col-span-2")}>
               {control(f)}
             </Field>
           ),

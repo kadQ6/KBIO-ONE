@@ -147,6 +147,10 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
       await expect(row.getByText("Validée")).toBeVisible();
     }
 
+    // Numérotation légale : la facture client reçoit son numéro à la validation, la saisie reste en référence provisoire
+    const legal = (await page.getByRole("row").filter({ hasText: `FC-${id}` }).textContent())!.match(/FA-DEMO-FR-\d{4}-\d{5}/)![0];
+    await expect(page.getByRole("row").filter({ hasText: `FC-${id}` })).toContainText(`réf. provisoire FC-${id}`);
+
     // Paiement partiel fournisseur 400 USD
     await page.getByRole("button", { name: "Enregistrer un paiement" }).last().click();
     await page.locator("dialog[open] input[inputmode=decimal]").fill("400");
@@ -182,8 +186,8 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
 
     // Créance visible dans Finances, brouillon de relance (aucun envoi)
     await page.goto("/finance?view=creances");
-    await expect(page.getByRole("link", { name: new RegExp(`FC-${id}`) })).toBeVisible();
-    await expect(page.locator("textarea[aria-label='Brouillon de relance']", { hasText: `FC-${id}` })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: new RegExp(legal) })).toBeVisible();
+    await expect(page.locator("textarea[aria-label='Brouillon de relance']", { hasText: legal })).toHaveCount(1);
 
     // Banque : compte USD, import d'un relevé, rapprochement avec le paiement
     await page.goto("/finance?view=banque");

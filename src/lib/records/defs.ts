@@ -56,6 +56,8 @@ export interface FieldSpec {
   defaultValue?: string;
   /** Champ masqué (contexte) */
   hidden?: boolean;
+  /** Aide sous le champ (clé i18n) */
+  hint?: string;
 }
 
 export interface RecordDef {
@@ -509,7 +511,7 @@ export const RECORD_DEFS = {
     capability: "finance.edit",
     schema: z.object({
       project_id: reqId, direction: z.enum(["client", "fournisseur"]), kind: z.enum(["facture", "avoir"]), credited_invoice_id: id,
-      org_id: reqId, po_id: id, number: req(100), issue_date: reqDate, due_date: date, currency, amount_ht: optDec().transform((v) => v ?? "0"), tax_amount: optDec().transform((v) => v ?? "0"),
+      org_id: reqId, po_id: id, number: txt(100), issue_date: reqDate, due_date: date, currency, amount_ht: optDec().transform((v) => v ?? "0"), tax_amount: optDec().transform((v) => v ?? "0"),
       notes: txt(5000),
     }),
     fields: [
@@ -519,7 +521,7 @@ export const RECORD_DEFS = {
       { name: "credited_invoice_id", type: "text", hidden: true },
       { name: "org_id", type: "select", source: "organizations", required: true, full: true },
       { name: "po_id", type: "select", source: "pos", full: true },
-      { name: "number", type: "text", required: true }, { name: "currency", type: "text", max: 3, required: true },
+      { name: "number", type: "text", hint: "finance.invoices.numberHint" }, { name: "currency", type: "text", max: 3, required: true },
       { name: "issue_date", type: "date", required: true }, { name: "due_date", type: "date" },
       { name: "amount_ht", type: "text", defaultValue: "0" }, { name: "tax_amount", type: "text", defaultValue: "0" },
       { name: "notes", type: "textarea", full: true },

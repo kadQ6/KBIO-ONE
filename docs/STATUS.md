@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-07 (code projet libre)_
+_Dernière mise à jour : 2026-12-07 (numérotation légale des factures)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -320,7 +320,7 @@ Détail des écarts, doublons et décisions : `docs/AUDIT-2026-12-06.md`.
 - Clé API Anthropic non fournie : IA testée uniquement contre un faux serveur local.
 
 ## Prochaine tâche
-Fusionner `audit-dix-pages`, puis redéployer sur le VPS (`deploy/install-vps.sh` ; la migration 0021 s'applique au démarrage). Ensuite : numérotation légale des factures (après avis de l'expert-comptable).
+Fusionner `audit-dix-pages`, puis redéployer sur le VPS (`deploy/install-vps.sh` ; la migration 0021 s'applique au démarrage). Numérotation légale des factures : livrée (règle standard, à confirmer par l'expert-comptable, voir plus bas).
 
 Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + bucket S3 privé UE et identifiants. Ensuite : essais réels Hostinger et Anthropic par l'utilisateur.
 
@@ -348,3 +348,9 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 
 ## Comparateur de devis — recette E2E (2026-12-07)
 - `tests/e2e/comparator.spec.ts` : deux devis EUR importés → moins-disant affiché ; transport saisi → moins-disant et écart recalculés, enregistrés (persistent au rechargement) ; montant invalide refusé ; acquisition forcée puis « revenir au calcul » ; profil lecture sans cellule modifiable. 1/1.
+
+## Numérotation légale des factures clients — livré (2026-12-07)
+- Migration `0025_invoice_numbering` (+ down testé) : numéro attribué à la validation, série continue par entité, par type et par année d'émission : `FA-<ENTITÉ>-<AAAA>-00001`, avoirs `AV-<ENTITÉ>-<AAAA>-00001`. Ni trou (brouillon supprimé ou validation échouée : aucun numéro consommé) ni doublon (validations concurrentes sérialisées), numéro figé une fois validé ; annulation = numéro conservé.
+- Brouillon client : numéro vide → `PROV-…` ; une référence saisie est gardée (« réf. provisoire ») après validation. Factures fournisseurs : numéro du fournisseur, obligatoire. Les factures clients déjà validées gardent leur numéro.
+- À confirmer avec l'expert-comptable (réglable) : format et préfixes ; série annuelle (sinon continue) ; date d'émission antérieure à la dernière facture numérotée aujourd'hui acceptée (option : l'imposer ≥, ou = date de validation).
+- Tests : db `invoice-numbering` 5/5 (séquence, référence conservée, immuabilité, pas de trou après suppression ou échec, séries par année/entité/avoir, numéro déjà porté jamais réattribué, 6 validations concurrentes → 1..6, fournisseur, droits sur les compteurs) ; E2E lot 3 adapté (numéro légal dans les créances et la relance).

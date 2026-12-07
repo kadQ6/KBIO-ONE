@@ -64,6 +64,8 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
             : <span className="font-medium">{String(i.number)}</span>}
           <span className="block text-xs text-muted">{String(i.org_name)}{i.po_ref ? ` · ${i.po_ref}` : direction === "fournisseur" && i.kind === "facture" ? "" : ""}
             {i.credited_number ? ` · ${t("finance.invoices.credit")} → ${i.credited_number}` : ""}</span>
+          {i.draft_number ? <span className="block text-xs text-muted">{t("finance.invoices.draftRef", { ref: String(i.draft_number) })}</span>
+            : i.status === "brouillon" && String(i.number).startsWith("PROV-") ? <span className="block text-xs text-muted">{t("finance.invoices.provisional")}</span> : null}
           <a href={`/finance/invoices/${i.id}`} className="block text-xs text-accent hover:underline">
             {Number(i.line_count) > 0 ? t("finance.invoices.lines.detail", { n: Number(i.line_count) }) : t("finance.invoices.lines.detailEmpty")}</a>
           {direction === "fournisseur" && !i.po_id && i.kind === "facture" ? <Badge tone="warn">{t("finance.invoices.outsidePo")}</Badge> : null}

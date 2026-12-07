@@ -1352,7 +1352,11 @@
         "issues": "{n} line(s) differ from the order (price or received quantity): check before validating.",
         "detail": "Detail ({n})",
         "detailEmpty": "Detail"
-      }
+      },
+      "numberHint": "Client invoice: leave empty, the legal number (FA-…, credit note AV-…) is assigned on validation; any entry is kept as a provisional reference. Supplier invoice: the supplier's number, required.",
+      "numberRequired": "Supplier invoice number is required.",
+      "draftRef": "provisional ref. {ref}",
+      "provisional": "Number assigned on validation"
     },
     "expenses": {
       "title": "Expense claims",

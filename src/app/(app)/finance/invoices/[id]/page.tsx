@@ -54,7 +54,9 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       <PageHeader title={`${t(inv.direction === "client" ? "finance.invoices.client" : "finance.invoices.supplier")} ${inv.number}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><StatusBadge kind="invoiceStatus" value={String(inv.status)} />
           {inv.kind === "avoir" ? <Badge tone="info">{t("enums.invoiceKind.avoir")}</Badge> : null}
-          <span>{[inv.org_name, inv.po_ref ? `${t("fields.po_id")} ${inv.po_ref}` : null].filter(Boolean).join(" · ")}</span></span>}
+          <span>{[inv.org_name, inv.po_ref ? `${t("fields.po_id")} ${inv.po_ref}` : null,
+            inv.draft_number ? t("finance.invoices.draftRef", { ref: String(inv.draft_number) }) : null,
+            inv.status === "brouillon" && String(inv.number).startsWith("PROV-") ? t("finance.invoices.provisional") : null].filter(Boolean).join(" · ")}</span></span>}
         actions={can(user.role, "finance.edit") ? <span className="inline-flex flex-wrap gap-2">
           {edit && <EditRecordTrigger kind="invoice" title={String(inv.number)} initial={inv} context={{ project_id: String(inv.project_id), direction: String(inv.direction) }} options={data.options}
             className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>}
