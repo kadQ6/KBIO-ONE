@@ -15,7 +15,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { OPEN_STAGES, OPPORTUNITY_STAGES, TENDER_STATUSES, type OpportunityStage } from "@/lib/domain/business";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Business" };
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
@@ -256,7 +256,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
                 <Link href={`/business/opportunities/${r.opp_id}?tab=consultation`} className="font-medium hover:underline">{String(r.title)}{r.lot ? ` · ${r.lot}` : ""}
                   <span className="block text-xs font-normal text-muted">{String(r.opp_title)}</span></Link>) },
               { key: "status", header: t("fields.status"), render: (r) => <StatusBadge kind="rfqStatus" value={String(r.status)} /> },
-              { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => <span className={r.status === "envoyee" && r.due_date && String(r.due_date).slice(0, 10) < today ? "text-danger" : undefined}>{d(r.due_date)}</span> },
+              { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => <span className={r.status === "envoyee" && r.due_date && isoDay(r.due_date) < today ? "text-danger" : undefined}>{d(r.due_date)}</span> },
               { key: "rep", header: t("business.consultationReplies"), className: "text-right whitespace-nowrap", render: (r) => `${r.n_rep} / ${r.n_sup}` },
               { key: "quotes", header: t("business.consultationQuotes"), hideOnMobile: true, className: "text-right", render: (r) => Number(r.n_quotes) > 0
                 ? <Link href={`/purchases?view=comparateur&opp=${r.opp_id}`} className="text-accent hover:underline">{String(r.n_quotes)}</Link> : "0" },

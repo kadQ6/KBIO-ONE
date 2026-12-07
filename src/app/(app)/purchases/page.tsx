@@ -8,7 +8,7 @@ import { Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { ViewTabs } from "@/components/ui/view-tabs";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton } from "@/components/records/record-panel";
-import { cn } from "@/lib/utils";
+import { cn, isoDay } from "@/lib/utils";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -162,7 +162,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           {can(user.role, "business.edit") || can(user.role, "finance.edit") ? <div className="mb-3 flex justify-end"><CreateRecordButton kind="fxRate" title={t("business.fx.new")} label={t("business.fx.new")} /></div> : null}
           {data.fx.length === 0 ? <EmptyState title={t("business.fx.empty")} /> : (
             <DataTable rows={data.fx} rowKey={(x) => String(x.id)} columns={[
-              { key: "date", header: t("fields.rate_date"), className: "whitespace-nowrap", render: (x) => fmt.dateTime(new Date(`${String(x.rate_date).slice(0, 10)}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) },
+              { key: "date", header: t("fields.rate_date"), className: "whitespace-nowrap", render: (x) => fmt.dateTime(new Date(`${isoDay(x.rate_date)}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) },
               { key: "pair", header: `${t("fields.base_currency")} → ${t("fields.quote_currency")}`, className: "font-mono", render: (x) => `1 ${x.base_currency} = ${Number(x.rate)} ${x.quote_currency}` },
               { key: "src", header: t("fields.source"), render: (x) => String(x.source) },
             ]} />
