@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-06 (audit et organisation en dix pages)_
+_Dernière mise à jour : 2026-12-07 (code projet libre)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -332,3 +332,8 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - **Frise (planning)** : libellés dans leur colonne (2 lignes, texte complet au survol), mention « dépassé de N j » sous le libellé, graduations espacées (10 libellés au plus), zoom adapté à la durée (trimestres au-delà de 13 mois), marge autour des jalons extrêmes.
 - Tests : db paie +2, unit frise +2, E2E `payroll.spec.ts` (saisie erronée → requalification → paie soldée ; organisation hors annuaire ; technicien sans accès). `npm test` 254/254 ; E2E 33/34 (planning : limite de 100 projets, antérieure, voir plus haut) ; lint, typecheck, build OK.
 - Planning global : jusqu'à 200 projets, total réel dans l'en-tête, avertissement au-delà (plus aucun projet masqué en silence). E2E interfaces + lot 7 (dont accessibilité) : 8/8.
+
+## Code projet libre — livré (2026-12-07, retour utilisateur)
+- Le code projet accepte toutes les formes (minuscules, espaces, accents, ponctuation, ex. « Novair - Som ») ; plus de mise en majuscules automatique. Contraintes restantes : non vide, 100 caractères max, unique par espace.
+- Migration `0023_free_project_code` (+ down, NOT VALID pour conserver les codes libres existants) ; validation Zod (`defs.ts`) et outil IA `code_projet` (recherche insensible à la casse) alignés.
+- Code auto `ENTITÉ-AAAA-NNN` inchangé si le champ est laissé vide. Autres codes (entités, équipements, outillage) non modifiés.

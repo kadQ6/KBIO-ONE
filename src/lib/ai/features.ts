@@ -96,7 +96,7 @@ export async function summarizeReport(ctx: DbContext, reportId: string): Promise
 // ---------------------------------------------------------------------------
 export interface ActionProposal { project_id: string; project_code: string; title: string; due_date: string | null; priority: number; reason: string }
 
-const codeArg = z.object({ code_projet: z.string().trim().min(3).max(40) });
+const codeArg = z.object({ code_projet: z.string().trim().min(1).max(100) });
 const TOOL_DEFS = {
   rechercher: { schema: z.object({ texte: z.string().trim().min(2).max(100) }), description: "Recherche des projets, actions, risques et entrées de journal par mots-clés ou code.",
     props: { texte: { type: "string", description: "Mots-clés ou code (ex. KFR-2026-001)" } } },

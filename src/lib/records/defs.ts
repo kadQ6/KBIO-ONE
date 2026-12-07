@@ -131,7 +131,7 @@ export const RECORD_DEFS = {
     table: "projects",
     capability: "projects.create",
     schema: z.object({
-      code: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_.-]{1,39}$/).nullish().or(z.literal("")).transform((v) => v || null),
+      code: z.string().trim().max(100).nullish().or(z.literal("")).transform((v) => v || null), // code libre (casse, espaces, accents) — décision 2026-12-07
       title: req(300), legal_entity_id: reqId, client_org_id: id, project_type: z.enum(PROJECT_TYPES), country,
       manager_id: id, start_date: date, end_date: date, currency: currency.nullish().or(z.literal("")).transform((v) => v || null),
       contract_ref: txt(200), description: txt(10000), apply_template: z.boolean().default(false),
