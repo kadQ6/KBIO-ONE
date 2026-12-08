@@ -15,7 +15,7 @@ const TONE_SOFT: Record<Tone, string> = {
 
 export function Panel({ title, link, id, children, className }: { title: string; link?: { href: string; label: string }; id?: string; children: React.ReactNode; className?: string }) {
   return (
-    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className={cn("scroll-mt-20 rounded-2xl border border-border bg-surface p-4 sm:p-5", className)}>
+    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className={cn("min-w-0 scroll-mt-20 rounded-2xl border border-border bg-surface p-4 sm:p-5", className)}>
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 id={id ? `${id}-title` : undefined} className="text-base font-semibold text-fg">{title}</h2>
         {link && <Link href={link.href} className="text-sm font-medium text-accent hover:underline">{link.label}</Link>}

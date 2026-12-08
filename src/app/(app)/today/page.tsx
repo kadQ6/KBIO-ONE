@@ -492,7 +492,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       </div>
 
       <div className={`grid gap-4 ${showFinance ? "lg:grid-cols-5" : ""}`}>
-        <div className={showFinance ? "lg:col-span-3" : ""}>
+        <div className={showFinance ? "min-w-0 lg:col-span-3" : "min-w-0"}>
           <Suspense fallback={<Card><Skeleton className="h-32 w-full" /></Card>}>
             <NextDays items={dayItems} today={today} timeZone={timeZone} userId={user.userId} tenantId={user.tenantId} />
           </Suspense>
