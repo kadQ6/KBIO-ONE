@@ -3135,5 +3135,26 @@
     "byTypeSub": "Actions ouvertes uniquement ; Inbox : vos éléments. Le journal de projet est aussi cherché.",
     "filterByType": "Filtrer les résultats par type",
     "all": "Tout"
+  },
+  "agendaDash": {
+    "today": "Aujourd'hui",
+    "notConnected": "agenda non connecté",
+    "next": "prochain : {when} · {title}",
+    "noNext": "aucun autre rendez-vous à venir",
+    "week": "7 prochains jours",
+    "weekSub": "rendez-vous, y compris journées entières",
+    "weekChart": "Rendez-vous par jour sur les 7 prochains jours",
+    "booked": "Temps réservé (7 j)",
+    "bookedSub": "hors {n} journée(s) entière(s)",
+    "connection": "Connexion",
+    "conn": {
+      "ok": "Connecté",
+      "error": "En erreur",
+      "none": "Non connecté"
+    },
+    "readAt": "lu le {date}",
+    "lastOk": "dernière lecture réussie le {date}",
+    "connectHint": "ajoutez l'adresse iCal ci-dessous",
+    "fix": "à corriger"
   }
 }

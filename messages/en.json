@@ -3135,5 +3135,26 @@
     "byTypeSub": "Open actions only; Inbox: your items. Project logs are searched too.",
     "filterByType": "Filter results by type",
     "all": "All"
+  },
+  "agendaDash": {
+    "today": "Today",
+    "notConnected": "calendar not connected",
+    "next": "next: {when} · {title}",
+    "noNext": "no other upcoming event",
+    "week": "Next 7 days",
+    "weekSub": "events, including all-day",
+    "weekChart": "Events per day over the next 7 days",
+    "booked": "Booked time (7 d)",
+    "bookedSub": "excluding {n} all-day event(s)",
+    "connection": "Connection",
+    "conn": {
+      "ok": "Connected",
+      "error": "In error",
+      "none": "Not connected"
+    },
+    "readAt": "read on {date}",
+    "lastOk": "last successful read on {date}",
+    "connectHint": "add the iCal address below",
+    "fix": "to fix"
   }
 }

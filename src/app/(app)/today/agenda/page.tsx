@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AgendaDays } from "@/components/agenda/agenda-card";
+import { AgendaTiles } from "@/components/agenda/agenda-dashboard";
 import { CalendarConnectionForm, DisconnectCalendarButton, RefreshCalendarButton } from "@/components/agenda/agenda-client";
 import { StatusBadge } from "@/components/status-badges";
 import { Alert, Card, PageHeader } from "@/components/ui/feedback";
@@ -26,6 +27,7 @@ export default async function AgendaPage() {
       <PageHeader title={t("agenda.pageTitle")} description={t("agenda.pageHint")} />
       <p className="mb-4 text-sm"><Link href="/today" className="text-accent hover:underline">← {t("today.title")}</Link></p>
       {!secretKey() && <Alert tone="danger" className="mb-4">{t("agenda.err.noKey")}</Alert>}
+      <AgendaTiles agenda={agenda} connStatus={conn ? String(conn.status) : null} lastSuccessAt={conn?.last_success_at ? String(conn.last_success_at) : null} />
       <div className="grid gap-4 xl:grid-cols-5">
         <Card className="space-y-4 xl:col-span-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
