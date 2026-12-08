@@ -98,3 +98,4 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 - `src/app/(app)/today/page.tsx` : une seule lecture de données (RLS) pour les deux vues (`?vue=tout`). Calculs purs dans `src/lib/domain/today.ts` (`weekStart`, `monthBounds`, `lastMonths`, `trendPct`, `agingBucket`, `mainCurrency`).
 - Briques visuelles sans logique métier : `src/components/today/dashboard.tsx` ; frise 14 jours (agenda chargé en Suspense) : `today/next-days.tsx`.
 - Règle SQL : sur les tables à RLS `project_ok`, filtrer dans une CTE `MATERIALIZED` avant de joindre `projects` pour éviter une boucle imbriquée coûteuse.
+- Tableaux de bord des rubriques : `business/dashboard.tsx`, `components/projects/projects-dashboard.tsx`, `biomedical/dashboard-view.tsx` (+ `components/biomedical/bio-dashboard.tsx`), `purchases/dashboard.tsx`, `finance/finance-dashboard.tsx` ; briques communes `components/today/dashboard.tsx` ; i18n `<module>Dash.*`.

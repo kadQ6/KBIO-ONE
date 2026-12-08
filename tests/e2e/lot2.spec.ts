@@ -44,7 +44,7 @@ test.describe("recette 1 — business (lot 2)", () => {
     await expect(page.locator("dialog[open]")).toHaveCount(0);
 
     // Opportunité
-    await page.goto("/business");
+    await page.goto("/business?view=pipeline");
     await page.getByRole("button", { name: "Nouvelle opportunité" }).click();
     await page.fill("#f-opportunity-title", `[FICTIF] Opportunité ${id}`);
     await page.selectOption("#f-opportunity-legal_entity_id", { label: "DEMO-FR — [FICTIF] Démo Ingénierie France" });

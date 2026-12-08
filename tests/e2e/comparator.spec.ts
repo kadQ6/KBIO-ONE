@@ -25,7 +25,7 @@ test.describe("Achats — comparateur de devis", () => {
     await createOrg(page, supA, "Fournisseur");
     await createOrg(page, supB, "Fournisseur");
 
-    await page.goto("/business");
+    await page.goto("/business?view=pipeline");
     await page.getByRole("button", { name: "Nouvelle opportunité" }).click();
     await page.fill("#f-opportunity-title", `[FICTIF] Consultation ${id}`);
     await page.selectOption("#f-opportunity-legal_entity_id", { label: "DEMO-FR — [FICTIF] Démo Ingénierie France" });

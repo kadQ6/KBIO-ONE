@@ -13,7 +13,7 @@ test.describe("décisions V1 (2026-12-06)", () => {
   test("pipeline en Kanban : probabilité par défaut, changement d'étape depuis la carte", async ({ page }) => {
     const id = uniq();
     await login(page, "cdp@exemple.test");
-    await page.goto("/business");
+    await page.goto("/business?view=pipeline");
     await page.getByRole("button", { name: "Nouvelle opportunité" }).click();
     await page.fill("#f-opportunity-title", `[FICTIF] Kanban ${id}`);
     await page.selectOption("#f-opportunity-legal_entity_id", { label: ENTITY });

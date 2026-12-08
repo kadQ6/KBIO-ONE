@@ -16,12 +16,13 @@ import { loadBases, loadParc } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { isoDay } from "@/lib/utils";
+import { BioDashboard } from "./dashboard-view";
 
 export const metadata = { title: "Biomédical" };
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
-const VIEWS = ["parc", "bases", "stock", "interventions", "maintenance", "qualification"] as const;
-/** Trois rubriques : Inventaire (parc, bases GMAO, stock), Interventions (réalisées, préventif planifié), Qualification (MES, contrôles, autorisations). */
-const GROUPS = { inventaire: ["parc", "bases", "stock"], interventions: ["interventions", "maintenance"], qualification: ["qualification"] } as const;
+const VIEWS = ["tableau", "parc", "bases", "stock", "interventions", "maintenance", "qualification"] as const;
+/** Tableau de bord (par défaut), puis trois rubriques : Inventaire (parc, bases GMAO, stock), Interventions (réalisées, préventif planifié), Qualification (MES, contrôles, autorisations). */
+const GROUPS = { tableau: ["tableau"], inventaire: ["parc", "bases", "stock"], interventions: ["interventions", "maintenance"], qualification: ["qualification"] } as const;
 type Group = keyof typeof GROUPS;
 const pick = <T extends string>(v: string | undefined, list: readonly T[]) => ((list as readonly string[]).includes(v ?? "") ? (v as T) : null);
 
@@ -30,7 +31,8 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const view = pick(sp.view, VIEWS) ?? "parc";
+  // Sans vue : tableau de bord ; une recherche ou un filtre de parc sans vue explicite garde le parc
+  const view = pick(sp.view, VIEWS) ?? (sp.q || sp.status || sp.crit || sp.base || sp.site ? "parc" : "tableau");
   const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly string[]).includes(view))!;
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
@@ -43,6 +45,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
 
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["sites", "organizations", "locations", "projects", "parts"]);
+    if (view === "tableau") return { options, rows: [] as Record<string, unknown>[], filters: {} };
     if (view === "bases") return { options, rows: [] as Record<string, unknown>[], filters: {}, bases: await loadBases(tx) };
     if (view === "parc") {
       const status = pick(sp.status, EQUIPMENT_STATUSES), crit = pick(sp.crit, CRITICALITIES);
@@ -79,7 +82,9 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const list = data.rows.slice(0, PAGE_SIZE);
   const siteSel = { name: "site", label: t("fields.site_id"), value: site ?? "", options: data.options.sites ?? [] };
 
-  const actions = view === "parc" ? (canEdit && <div className="flex flex-wrap items-center gap-2">
+  const actions = view === "tableau" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
+      defaults={{ started_on: today }} defaultOpen={sp.new === "intervention"} />)
+    : view === "parc" ? (canEdit && <div className="flex flex-wrap items-center gap-2">
       <EquipmentImport organizations={data.options.organizations ?? []} sites={data.options.sites ?? []} projects={data.options.projects ?? []} />
       <a href="/biomedical/export" className="text-sm text-accent hover:underline">{t("bio.equipment.export")}</a>
       <CreateRecordButton kind="equipment" title={t("bio.equipment.new")} label={t("bio.equipment.new")} options={data.options} defaultOpen={sp.new === "equipment"} />
@@ -95,8 +100,10 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
     <>
       <PageHeader title={t("bio.title")} actions={actions} />
       <ViewTabs label={t("bio.title")} current={group}
-        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: t(`bio.groups.${g}`), href: `/biomedical?view=${GROUPS[g][0]}` }))}
-        sub={{ current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`bio.views.${v}`), href: `/biomedical?view=${v}` })) }} />
+        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("biomedicalDash.tab") : t(`bio.groups.${g}`), href: g === "tableau" ? "/biomedical" : `/biomedical?view=${GROUPS[g][0]}` }))}
+        {...(group === "tableau" ? {} : { sub: { current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`bio.views.${v}`), href: `/biomedical?view=${v}` })) } })} />
+
+      {view === "tableau" && <BioDashboard role={user.role} />}
 
       {view === "bases" && (() => {
         const b = (data as { bases?: Awaited<ReturnType<typeof loadBases>> }).bases!;

@@ -16,10 +16,11 @@ import { OPEN_STAGES, OPPORTUNITY_STAGES, TENDER_STATUSES, type OpportunityStage
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
+import { BusinessDashboard } from "./dashboard";
 
 export const metadata = { title: "Business" };
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
-const VIEWS = ["pipeline", "prospects", "consultations", "offres"] as const;
+const VIEWS = ["tableau", "pipeline", "prospects", "consultations", "offres"] as const;
 /** Anciennes adresses conservées (favoris, liens). Les taux de change sont dans Achats › Taux de change. */
 const LEGACY: Record<string, (typeof VIEWS)[number]> = { opportunities: "pipeline", tenders: "prospects" };
 
@@ -29,7 +30,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const t = await getTranslations();
   const fmt = await getFormatter();
   if (sp.view === "fx") redirect("/purchases?view=fx");
-  const view = LEGACY[sp.view ?? ""] ?? ((VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : "pipeline");
+  const view = LEGACY[sp.view ?? ""] ?? ((VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : "tableau");
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const stage = (OPPORTUNITY_STAGES as readonly string[]).includes(sp.stage ?? "") ? sp.stage! : null;
@@ -133,7 +134,9 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           : <CreateRecordButton kind="opportunity" title={t("business.newOpportunity")} label={t("business.newOpportunity")} options={data.options} defaultOpen={sp.new === "1"} />
       )} />
       <ViewTabs label={t("business.title")} current={view}
-        tabs={VIEWS.map((v) => ({ key: v, label: t(`business.views.${v}`), href: `/business?view=${v}` }))} />
+        tabs={VIEWS.map((v) => ({ key: v, label: v === "tableau" ? t("businessDash.tab") : t(`business.views.${v}`), href: v === "tableau" ? "/business" : `/business?view=${v}` }))} />
+
+      {view === "tableau" && <BusinessDashboard />}
 
       {view === "pipeline" && (
         <>

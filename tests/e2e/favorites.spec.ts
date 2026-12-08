@@ -39,7 +39,7 @@ test.describe("favoris et vues enregistrées", () => {
     await expect(page.locator("select[name=status]")).toHaveValue("actif");
     // privée : invisible pour un autre utilisateur
     await login(page, "direction@exemple.test");
-    await page.goto("/projects");
+    await page.goto("/projects?view=liste");
     await expect(page.getByRole("link", { name: `En cours ${id}` })).toHaveCount(0);
     await login(page, "cdp@exemple.test");
     await page.goto("/projects?reset=1");

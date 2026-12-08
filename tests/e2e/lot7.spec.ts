@@ -52,7 +52,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     await page.context().clearCookies();
     found.push(...(await axe(page, "/login")));
     await login(page, "admin@exemple.test");
-    for (const url of ["/today", "/today?vue=tout", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
+    for (const url of ["/today", "/today?vue=tout", "/projects?view=liste", "/business?view=pipeline", "/purchases?view=comparateur", "/finance?view=tresorerie", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
       `/projects/${ids.project}?tab=documents`, "/business", "/business?layout=list", "/business?view=consultations", "/business?view=offres", "/finance", "/finance?view=synthese", "/finance?view=tva", "/purchases", "/purchases?view=commandes", "/purchases?view=fournisseurs", "/projects?view=journal", "/projects?view=actions", "/projects?view=risques", "/biomedical?view=qualification", "/resources?tab=documents", "/projects/planning", "/biomedical", "/biomedical?view=parc",
       `/biomedical/bases/${ids.project}`, `/biomedical/bases/${ids.project}?tab=planning`, `/biomedical/bases/${ids.project}?tab=demandes`,
       `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, `/biomedical/bases/${ids.project}?tab=referentiels`, `/biomedical/bases/${ids.project}?tab=stock`, `/biomedical/bases/${ids.project}?tab=atelier`, `/biomedical/bases/${ids.project}?tab=documents`, "/inbox", "/resources", "/resources?tab=hr", "/search?q=bloc", "/assistant",
@@ -106,7 +106,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     if (ids.document) expect((await page.request.get(`/documents/${ids.document}`)).status()).toBe(404);
     await page.goto("/search?q=bloc%20op%C3%A9ratoire");
     await expect(page.getByText(PROJECT)).toHaveCount(0);
-    await page.goto("/projects");
+    await page.goto("/projects?view=liste");
     await expect(page.getByText(PROJECT)).toHaveCount(0);
     const xlsx = await page.request.get("/finance/export?from=2000-01-01&to=2100-01-01");
     if (xlsx.status() === 200) expect((await xlsx.body()).includes(Buffer.from(PROJECT))).toBe(false);

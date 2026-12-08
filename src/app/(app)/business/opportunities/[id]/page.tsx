@@ -84,7 +84,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted"><Link href="/business" className="hover:underline">{t("business.opportunities")}</Link></p>
+          <p className="text-xs text-muted"><Link href="/business?view=pipeline" className="hover:underline">{t("business.opportunities")}</Link></p>
           <div className="flex flex-wrap items-center gap-3"><h1 className="mt-1 text-xl font-semibold tracking-tight">{String(o.title)}</h1><FavoriteButton kind="opportunity" id={id} initial={fav} /></div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <StatusBadge kind="opportunityStage" value={String(o.stage)} />

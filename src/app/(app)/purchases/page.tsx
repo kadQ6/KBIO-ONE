@@ -17,6 +17,7 @@ import { D, Decimal, findRate } from "@/lib/domain/money";
 import { loadOptions } from "@/lib/queries/options";
 import { loadComparisonData } from "@/lib/queries/business";
 import { PURCHASE_GRID_STATUSES, loadPurchaseLines, parseGridFilters } from "@/lib/queries/purchases";
+import { PurchasesDashboard } from "./dashboard";
 
 export const metadata = { title: "Achats" };
 type SP = { q?: string; status?: string; project?: string; entity?: string; view?: string; opp?: string; ccy?: string };
@@ -35,7 +36,19 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const f = parseGridFilters(sp);
   const canEdit = can(user.role, "purchases.edit");
   if (sp.view === "factures") redirect("/finance?view=fournisseurs");
-  const view: View = sp.view === "lignes" ? "commandes" : (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "comparateur";
+  const view: View | "tableau" = sp.view === "lignes" ? "commandes" : (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tableau";
+  const tabs = [{ key: "tableau", label: t("purchasesDash.tab"), href: "/purchases" },
+    ...VIEWS.map((v) => ({ key: v, label: t(`purchases.views.${v}`), href: `/purchases?view=${v}` }))];
+  // Tableau de bord (vue par défaut) : données propres, chargées par le composant
+  if (view === "tableau") {
+    return (
+      <>
+        <PageHeader title={t("purchases.title")} description={t("purchases.description")} />
+        <ViewTabs label={t("purchases.title")} current={view} tabs={tabs} />
+        <PurchasesDashboard role={user.role} />
+      </>
+    );
+  }
   const opp = sp.opp && /^[0-9a-f-]{36}$/.test(sp.opp) ? sp.opp : null;
   const today = new Date().toISOString().slice(0, 10);
   const like = f.q ? `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
@@ -119,8 +132,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
           </div>
         );
       })()}
-      <ViewTabs label={t("purchases.title")} current={view}
-        tabs={VIEWS.map((v) => ({ key: v, label: t(`purchases.views.${v}`), href: `/purchases?view=${v}` }))} />
+      <ViewTabs label={t("purchases.title")} current={view} tabs={tabs} />
 
       {view === "comparateur" && (
         <>

@@ -14,13 +14,14 @@ import { dunningDraft, invoiceOpen, suggestReconciliations, vatIsLate, vatLateFr
 import { D, Decimal } from "@/lib/domain/money";
 import { loadFinance } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
+import { FinanceDashboard } from "./finance-dashboard";
 import { cn, isoDay } from "@/lib/utils";
 
 export const metadata = { title: "Finances" };
-const VIEWS = ["tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
+const VIEWS = ["tableau", "tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
 type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
-const GROUPS = { tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
+const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
 type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string };
 
@@ -31,7 +32,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const fmt = await getFormatter();
   const lang = (await getLocale()) === "en" ? "en" : "fr";
   const payrollView = can(user.role, "hr.costs");
-  const asked = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tresorerie";
+  const asked = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tableau";
   const view: View = asked === "paie" && !payrollView ? "tresorerie" : asked;
   const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly View[]).includes(view))!;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
@@ -127,6 +128,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           FROM payroll_payments pp JOIN payroll_runs r ON r.id = pp.run_id
           WHERE r.currency = ${acc.currency as string} AND pp.legal_entity_id = ${acc.legal_entity_id as string} AND NOT EXISTS (SELECT 1 FROM bank_transactions WHERE payroll_payment_id = pp.id)`);
       }
+    } else if (view === "tableau") {
+      // Tableau de bord : données chargées par FinanceDashboard
     } else {
       r.closures = await tx`SELECT c.*, le.code AS entity_code, u.full_name AS author FROM period_closures c JOIN legal_entities le ON le.id = c.legal_entity_id
         LEFT JOIN users u ON u.id = c.created_by ORDER BY c.month DESC, le.code`;
@@ -157,8 +160,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         </form>
       } />
       <ViewTabs label={t("finance.title")} current={group}
-        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: t(`finance.groups.${g}`), href: `/finance?view=${GROUPS[g][0]}${entity ? `&entity=${entity}` : ""}` }))}
-        sub={{ current: view, tabs: GROUPS[group].filter((v) => v !== "paie" || payrollView).map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />
+        tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("financeDash.tab") : t(`finance.groups.${g}`), href: `/finance?view=${GROUPS[g][0]}${entity ? `&entity=${entity}` : ""}` }))}
+        sub={group === "tableau" ? undefined : { current: view, tabs: GROUPS[group].filter((v) => v !== "paie" || payrollView).map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />
+
+      {view === "tableau" && <>{entityFilter}<FinanceDashboard entity={entity} /></>}
 
       {(view === "synthese" || view === "tresorerie") && (() => {
         const rows = (r.projects ?? []).map((p) => ({ p, f: fin.get(String(p.id))! })).filter((x) => x.f);

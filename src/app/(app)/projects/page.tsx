@@ -6,6 +6,7 @@ import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
 import { PROJECT_VIEWS, ProjectTabs, type ProjectView } from "@/components/projects/project-tabs";
+import { ProjectsDashboard } from "@/components/projects/projects-dashboard";
 import { TodayActionControls } from "@/app/(app)/today/today-client";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
@@ -16,7 +17,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 
 export const metadata = { title: "Projets" };
-type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string; view?: string; project?: string; kind?: string; owner?: string };
+type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string; view?: string; project?: string; kind?: string; owner?: string; reset?: string };
 const ACTIVITY_KINDS = ["note", "evenement", "decision", "reunion", "visite", "incident", "livraison"] as const;
 
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -30,8 +31,23 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const type = (PROJECT_TYPES as readonly string[]).includes(sp.type ?? "") ? sp.type! : null;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canCreate = can(user.role, "projects.create");
-  const view: ProjectView = (PROJECT_VIEWS as readonly string[]).includes(sp.view ?? "") && sp.view !== "planning" ? (sp.view as ProjectView) : "portefeuille";
+  // Sans vue : tableau de bord, sauf si une recherche, un filtre, une page ou une création est demandé (liste)
+  const listAsked = Boolean(sp.q || sp.status || sp.type || sp.entity || sp.page || sp.reset || sp.new);
+  const view: ProjectView = sp.view === "liste" ? "portefeuille"
+    : (PROJECT_VIEWS as readonly string[]).includes(sp.view ?? "") && sp.view !== "planning" ? (sp.view as ProjectView)
+    : listAsked ? "portefeuille" : "tableau";
   if (view === "journal" || view === "actions" || view === "risques") return <CrossProjectView view={view} sp={sp} userId={user.userId} />;
+  if (view === "tableau") {
+    const options = canCreate ? await dbAsCurrentUser((tx) => loadOptions(tx, ["entities", "organizations", "users"])) : {};
+    return (
+      <>
+        <PageHeader title={t("projects.title")} description={t("projectsDash.description")}
+          actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} />} />
+        <ProjectTabs current="tableau" />
+        <ProjectsDashboard />
+      </>
+    );
+  }
 
   const { rows, options } = await dbAsCurrentUser(async (tx) => ({
     options: await loadOptions(tx, canCreate ? ["entities", "organizations", "users"] : ["entities"]),
@@ -59,7 +75,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       <PageHeader title={t("projects.title")}
         actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />} />
       <ProjectTabs current="portefeuille" />
-      <FilterBar action="/projects" q={sp.q} persistKey="projects" selects={[
+      <FilterBar action="/projects" q={sp.q} persistKey="projects" hidden={{ view: "liste" }} selects={[
         { name: "status", label: t("fields.status"), value: status ?? "", options: PROJECT_STATUSES.map((s) => ({ value: s, label: t(`enums.projectStatus.${s}`) })) },
         { name: "type", label: t("fields.project_type"), value: type ?? "", options: PROJECT_TYPES.map((s) => ({ value: s, label: t(`enums.projectType.${s}`) })) },
         { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: options.entities ?? [] },
@@ -82,13 +98,13 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           { key: "actions", header: t("projects.openActions"), hideOnMobile: true, className: "text-right", render: (r) => r.open_actions },
         ]} />
       )}
-      <Pagination page={page} hasMore={rows.length > PAGE_SIZE} basePath="/projects" params={{ q: sp.q, status: status ?? undefined, type: type ?? undefined, entity: entity ?? undefined }} />
+      <Pagination page={page} hasMore={rows.length > PAGE_SIZE} basePath="/projects" params={{ view: "liste", q: sp.q, status: status ?? undefined, type: type ?? undefined, entity: entity ?? undefined }} />
     </>
   );
 }
 
 /** Vues transverses (tous les projets visibles, RLS) : journal de bord, actions ouvertes, risques et réserves. */
-async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectView, "portefeuille" | "planning">; sp: SP; userId: string }) {
+async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectView, "tableau" | "portefeuille" | "planning">; sp: SP; userId: string }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const page = pageParam(sp.page);

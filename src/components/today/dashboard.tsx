@@ -31,7 +31,7 @@ export function StatTile({ label, value, sub, trend, href, children }: {
 }) {
   const body = (
     <>
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="pr-14 text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-3xl font-bold tabular-nums text-fg">{value}</p>
       <p className="mt-0.5 text-sm text-muted">
         {sub}{trend ? <> {sub ? "· " : ""}<span className={cn("font-semibold", TONE_TEXT[trend.tone])}>{trend.text}</span></> : null}

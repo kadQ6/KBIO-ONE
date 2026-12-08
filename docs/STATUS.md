@@ -361,3 +361,10 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - Aucune addition entre devises (devise principale + « autres devises »). Couleurs par jetons (mode sombre), statuts toujours libellés.
 - Performance : jalons / risques / réserves filtrés avant jointure (CTE matérialisées) — page 6,8 s → 1,1 s sur la base de dev chargée par les E2E (le contrôle RLS `project_ok` était évalué 12 800 fois).
 - Tests : `today.test.ts` (7 helpers) ; E2E `today.spec.ts` (admin : tuiles/sections, ≤ 3 priorités, 14 jours ; technicien : ni encaissements, ni pipeline, ni créances) ; E2E existants basculés sur `?vue=tout` ; axe sur les deux vues. Capture : `docs/aujourdhui-tableau-de-bord.png`.
+
+## Tableaux de bord des rubriques — livré (2026-12-08, retour utilisateur « même format »)
+- Business, Projets, Biomédical, Achats, Finances s'ouvrent sur un onglet **Tableau de bord** (4 tuiles, « À faire maintenant » ≤ 5 lignes à un geste, 1–2 graphiques) ; anciennes vues conservées : `?view=pipeline`, `?view=liste` (ou toute recherche/filtre), `?view=parc` (ou recherche/filtre), `?view=comparateur`, `?view=tresorerie`.
+- Terrain, Inbox, Assistant, Ressources : inchangés (écrans de saisie / travail).
+- Règles communes : données réelles, devise principale sans addition entre devises, absence de données ≠ zéro, CTE matérialisées sur les tables à RLS projet, pas de débordement mobile.
+- Constat sur les données de démo : aucune opportunité ouverte n'a de montant estimé → pipeline pondéré « — » avec avertissement.
+- Tests : E2E `dash-*.spec.ts` (5), axe étendu aux nouvelles vues ; suite complète 45 tests (1 échec axe corrigé puis lot7 + mobile + dash 15/15).

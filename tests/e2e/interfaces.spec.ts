@@ -119,7 +119,7 @@ test.describe("interfaces métier", () => {
     await expect(row.getByText("Validée")).toBeVisible();
 
     await login(page, "direction@exemple.test");
-    await page.goto("/finance?ccy=EUR");
+    await page.goto("/finance?view=tresorerie&ccy=EUR");
     await expect(page.getByRole("region", { name: "Indicateurs direction" })).toBeVisible();
     await expect(page.getByText(/Facturé et encaissé par mois/)).toBeVisible();
     await expect(page.getByText("Encaissements attendus")).toBeVisible();
