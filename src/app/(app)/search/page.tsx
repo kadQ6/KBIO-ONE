@@ -3,14 +3,16 @@ import { getTranslations } from "next-intl/server";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { toPrefixQuery } from "@/lib/queries/search";
+import { cn } from "@/lib/utils";
+import { SearchDashboard } from "./dashboard";
 
 export const metadata = { title: "Recherche" };
 type Hit = { type: string; id: string; label: string; sub: string | null; href: string; rank: number };
 
 /** Recherche globale : chaque sous-requête est filtrée par RLS (aucune fuite inter-tenant/projet). */
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; type?: string }> }) {
   await requireUser();
-  const { q = "" } = await searchParams;
+  const { q = "", type } = await searchParams;
   const t = await getTranslations();
   const tsq = q.trim().length >= 2 ? toPrefixQuery(q) : null;
   const hits: Hit[] = tsq ? await dbAsCurrentUser((tx) => tx<Hit[]>`
@@ -43,6 +45,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
        FROM inbox_items i, q WHERE i.search @@ q.q AND (i.owner_id = app.current_user_id() OR i.status = 'rattache') ORDER BY 6 DESC LIMIT 10)
     ORDER BY rank DESC`) : [];
 
+  const byType = Object.entries(hits.reduce<Record<string, number>>((a, h) => ({ ...a, [h.type]: (a[h.type] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+  const shown = type && byType.some(([k]) => k === type) ? hits.filter((h) => h.type === type) : hits;
+  const chip = (key: string | null, label: string, n: number) => {
+    const active = key === null ? shown === hits : shown !== hits && key === type;
+    return (
+      <Link key={key ?? "all"} href={`/search?q=${encodeURIComponent(q)}${key ? `&type=${key}` : ""}`} aria-current={active ? "page" : undefined}
+        className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm", active ? "border-accent bg-accent/10 font-medium text-fg" : "border-border bg-surface text-muted hover:text-fg")}>
+        {label}<span className="min-w-5 rounded-full bg-surface-2 px-1.5 text-center text-xs font-bold text-fg">{n}</span>
+      </Link>
+    );
+  };
+
   return (
     <>
       <PageHeader title={t("search.title")} />
@@ -50,13 +64,18 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <input name="q" defaultValue={q} type="search" autoFocus aria-label={t("search.title")} placeholder={t("search.placeholder")}
           className="h-10 w-full max-w-2xl rounded-md border border-border bg-surface px-3 text-sm" />
       </form>
-      {!tsq ? <p className="text-sm text-muted">{t("search.tooShort")}</p>
+      {!q.trim() ? <SearchDashboard />
+        : !tsq ? <p className="text-sm text-muted">{t("search.tooShort")}</p>
         : hits.length === 0 ? <EmptyState title={t("search.empty", { q })} />
         : (
           <>
             <p className="mb-2 text-sm text-muted">{t("common.results", { count: hits.length })}</p>
+            <nav className="mb-3 flex flex-wrap gap-2" aria-label={t("searchDash.filterByType")}>
+              {chip(null, t("searchDash.all"), hits.length)}
+              {byType.map(([k, n]) => chip(k, t(`search.types.${k}`), n))}
+            </nav>
             <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
-              {hits.map((h) => (
+              {shown.map((h) => (
                 <li key={`${h.type}-${h.id}`}>
                   <Link href={h.href} className="flex items-center gap-3 px-3 py-2 hover:bg-surface-2">
                     <Badge tone="accent">{t(`search.types.${h.type}`)}</Badge>

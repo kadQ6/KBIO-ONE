@@ -3117,5 +3117,23 @@
     "byTable": "Changes by data (7 d)",
     "byTableChart": "Logged changes by table over 7 days",
     "noActivity": "No change in 7 days."
+  },
+  "searchDash": {
+    "total": "Searchable items",
+    "totalSub": "according to your rights",
+    "projects": "Projects",
+    "actions": "{n} open action(s)",
+    "equipment": "Equipment",
+    "interventions": "{n} intervention(s)",
+    "changes": "Changed (7 d)",
+    "changesSub": "projects, fleet, directory",
+    "changesChart": "Items changed per day over 14 days",
+    "recent": "Recently changed items",
+    "noRecent": "No change in 14 days.",
+    "byType": "Content by type",
+    "byTypeChart": "Searchable items by type",
+    "byTypeSub": "Open actions only; Inbox: your items. Project logs are searched too.",
+    "filterByType": "Filter results by type",
+    "all": "All"
   }
 }

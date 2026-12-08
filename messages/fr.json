@@ -3117,5 +3117,23 @@
     "byTable": "Modifications par donnée (7 j)",
     "byTableChart": "Modifications journalisées par table sur 7 jours",
     "noActivity": "Aucune modification sur 7 jours."
+  },
+  "searchDash": {
+    "total": "Éléments consultables",
+    "totalSub": "selon vos droits",
+    "projects": "Projets",
+    "actions": "{n} action(s) ouverte(s)",
+    "equipment": "Équipements",
+    "interventions": "{n} intervention(s)",
+    "changes": "Modifiés (7 j)",
+    "changesSub": "projets, parc, annuaire",
+    "changesChart": "Éléments modifiés par jour sur 14 jours",
+    "recent": "Derniers éléments modifiés",
+    "noRecent": "Aucune modification sur 14 jours.",
+    "byType": "Contenu par type",
+    "byTypeChart": "Nombre d'éléments consultables par type",
+    "byTypeSub": "Actions ouvertes uniquement ; Inbox : vos éléments. Le journal de projet est aussi cherché.",
+    "filterByType": "Filtrer les résultats par type",
+    "all": "Tout"
   }
 }
