@@ -3052,5 +3052,36 @@
     },
     "loadSub": "Charge = somme des affectations du mois aux projets.",
     "noTeam": "Aucune personne active."
+  },
+  "assistantDash": {
+    "state": "État de l'IA",
+    "on": "Disponible",
+    "off": "Non disponible",
+    "onSub": "questions, briefing et synthèses",
+    "offTag": "voir ci-dessous",
+    "reason": {
+      "no_key": "aucune clé API sur le serveur",
+      "no_consent": "autorisation d'envoi de données requise",
+      "disabled": "coupée par un administrateur",
+      "budget": "plafond mensuel atteint",
+      "rate": "trop de demandes récentes"
+    },
+    "budget": "Jetons du mois (espace)",
+    "budgetSub": "sur {limit} autorisés ({pct} %)",
+    "budgetHigh": "plafond proche",
+    "budgetRing": "{pct} % du plafond mensuel utilisé",
+    "requests": "Mes demandes (30 j)",
+    "requestsSub": "questions, briefings, synthèses",
+    "vsPrev": "{pct} % vs 30 j précédents",
+    "requestsChart": "Mes demandes IA par jour sur 14 jours",
+    "success": "Réponses abouties",
+    "successSub": "sur {n} demande(s) en 30 j",
+    "failed": "{n} en erreur ou refusée(s)",
+    "noRequests": "Aucune demande IA sur la période.",
+    "recent": "Mes dernières demandes",
+    "recentSub": "Le contenu des questions n'est pas conservé ; seuls l'usage, le statut et les jetons sont journalisés.",
+    "tokens": "{n} jetons",
+    "byPurpose": "Par usage (30 j)",
+    "byPurposeChart": "Mes demandes IA par usage sur 30 jours"
   }
 }

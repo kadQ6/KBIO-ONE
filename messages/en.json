@@ -3052,5 +3052,36 @@
     },
     "loadSub": "Load = sum of this month's project allocations.",
     "noTeam": "No active person."
+  },
+  "assistantDash": {
+    "state": "AI status",
+    "on": "Available",
+    "off": "Unavailable",
+    "onSub": "questions, briefing and summaries",
+    "offTag": "see below",
+    "reason": {
+      "no_key": "no API key on the server",
+      "no_consent": "data sharing consent required",
+      "disabled": "turned off by an administrator",
+      "budget": "monthly cap reached",
+      "rate": "too many recent requests"
+    },
+    "budget": "Tokens this month (workspace)",
+    "budgetSub": "of {limit} allowed ({pct}%)",
+    "budgetHigh": "cap nearly reached",
+    "budgetRing": "{pct}% of monthly cap used",
+    "requests": "My requests (30 d)",
+    "requestsSub": "questions, briefings, summaries",
+    "vsPrev": "{pct}% vs previous 30 d",
+    "requestsChart": "My AI requests per day over 14 days",
+    "success": "Completed answers",
+    "successSub": "of {n} request(s) in 30 d",
+    "failed": "{n} failed or refused",
+    "noRequests": "No AI request in the period.",
+    "recent": "My latest requests",
+    "recentSub": "Question content is not stored; only usage, status and tokens are logged.",
+    "tokens": "{n} tokens",
+    "byPurpose": "By use (30 d)",
+    "byPurposeChart": "My AI requests by use over 30 days"
   }
 }
