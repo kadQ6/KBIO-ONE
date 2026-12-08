@@ -4,6 +4,8 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { AddEquipmentByCode, BioDelete, EquipmentImport } from "@/components/biomedical/bio-client";
 import { GmaoDelete, ModelDocUpload, ProjectSiteLink, ProjectSiteUnlink, StockTransfer, WorkOrderActions, WorkshopActions } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
@@ -35,6 +37,8 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
   const t = await getTranslations();
   const fmt = await getFormatter();
   const tab: Tab = pick(sp.tab, TABS) ?? "tableau";
+  // Barre « Fichiers » limitée à cette base (project_id) ; stock (pièces non rattachées à une base) et autres onglets : dépôt seul
+  const ioKind: IoKind | null = tab === "parc" ? "equipment" : tab === "interventions" ? "intervention" : tab === "planning" ? "maintenancePlan" : tab === "referentiels" ? "tool" : null;
   const thisYear = new Date().getUTCFullYear();
   const year = /^\d{4}$/.test(sp.year ?? "") && Math.abs(Number(sp.year) - thisYear) <= 20 ? Number(sp.year) : thisYear;
   const page = pageParam(sp.page);
@@ -97,8 +101,11 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title={`${t("gmao.title")} — ${p.code}`} description={<>{String(p.title)}{p.client_name ? ` · ${p.client_name}` : ""} · <Link href={`/projects/${id}`} className="text-accent underline">{t("gmao.openProject")}</Link></>}
-        actions={canManage ? <EditRecordTrigger kind="gmaoSettings" title={t("gmao.settings.title")} initial={settingsInitial} context={ctx}
-          className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("gmao.settings.title")}</EditRecordTrigger> : null} />
+        actions={<div className="flex flex-wrap items-center gap-2">
+          {ioKind ? <DataMenu kind={ioKind} projectId={id} {...dataAccess(user.role, ioKind)} /> : <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />}
+          {canManage ? <EditRecordTrigger kind="gmaoSettings" title={t("gmao.settings.title")} initial={settingsInitial} context={ctx}
+            className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("gmao.settings.title")}</EditRecordTrigger> : null}
+        </div>} />
       <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("gmao.title")}>
         {TABS.map((v) => (
           <Link key={v} href={`/biomedical/bases/${id}?tab=${v}&year=${year}`} aria-current={tab === v ? "page" : undefined}

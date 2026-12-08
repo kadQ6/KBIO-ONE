@@ -99,3 +99,9 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 - Briques visuelles sans logique métier : `src/components/today/dashboard.tsx` ; frise 14 jours (agenda chargé en Suspense) : `today/next-days.tsx`.
 - Règle SQL : sur les tables à RLS `project_ok`, filtrer dans une CTE `MATERIALIZED` avant de joindre `projects` pour éviter une boucle imbriquée coûteuse.
 - Tableaux de bord des rubriques : `business/dashboard.tsx`, `components/projects/projects-dashboard.tsx`, `biomedical/dashboard-view.tsx` (+ `components/biomedical/bio-dashboard.tsx`), `purchases/dashboard.tsx`, `finance/finance-dashboard.tsx` ; briques communes `components/today/dashboard.tsx` ; i18n `<module>Dash.*`.
+
+### Fichiers (import / export) — 2026-12-08
+- Pur : `src/lib/domain/data-io.ts` (normalisation, association colonnes, nombres/dates/booléens, références, CSV).
+- Serveur : `src/lib/data-io/engine.ts` (`IO_KINDS` : types autorisés, capacité de lecture, importable ; `exportData`, `rowToValues`, `dataAccess`) ; route `GET /data/[kind]?format=xlsx|csv|pdf|modele[&project_id=]` ; PDF `src/lib/pdf/table.ts`.
+- Actions : `src/lib/actions/data-io.ts` (dépôt → aperçu → confirmation ; chaque ligne passe par `saveRecordAction`).
+- UI : `src/components/data-io/data-menu.tsx`. Ajouter un type = l'inscrire dans `IO_KINDS` (+ libellé `dataIo.kind.*`) ; il s'appuie sur `RECORD_DEFS`.

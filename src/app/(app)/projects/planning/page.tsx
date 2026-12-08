@@ -4,6 +4,8 @@ import { Gantt, buildGanttRows } from "@/components/planning/gantt";
 import { ProjectTabs } from "@/components/projects/project-tabs";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess } from "@/lib/data-io/engine";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { GANTT_ZOOMS, ganttWindow, type GanttZoom } from "@/lib/domain/gantt";
 import { projectHealth } from "@/lib/domain/today";
@@ -17,7 +19,7 @@ type SP = { zoom?: string; entity?: string };
 
 /** Planning des projets (vue chef de projet) : projets actifs, leurs jalons et retards sur une frise. */
 export default async function PlanningPage({ searchParams }: { searchParams: Promise<SP> }) {
-  await requirePage("projects.view");
+  const user = await requirePage("projects.view");
   const sp = await searchParams;
   const t = await getTranslations();
   const zoom: GanttZoom = (GANTT_ZOOMS as readonly string[]).includes(sp.zoom ?? "") ? (sp.zoom as GanttZoom) : "mois";
@@ -55,7 +57,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t("projects.title")} description={t("planning.summary", { projects: data.total, late: lateCount })} />
+      <PageHeader title={t("projects.title")} description={t("planning.summary", { projects: data.total, late: lateCount })}
+        actions={<DataMenu kind="milestone" {...dataAccess(user.role, "milestone")} />} />
       <ProjectTabs current="planning" />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex overflow-hidden rounded-md border border-border text-sm" role="group" aria-label={t("planning.zoom")}>

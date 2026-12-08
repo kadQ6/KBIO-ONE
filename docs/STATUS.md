@@ -368,3 +368,11 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - Règles communes : données réelles, devise principale sans addition entre devises, absence de données ≠ zéro, CTE matérialisées sur les tables à RLS projet, pas de débordement mobile.
 - Constat sur les données de démo : aucune opportunité ouverte n'a de montant estimé → pipeline pondéré « — » avec avertissement.
 - Tests : E2E `dash-*.spec.ts` (5), axe étendu aux nouvelles vues ; suite complète 45 tests (1 échec axe corrigé puis lot7 + mobile + dash 15/15).
+
+## Fichiers : import / export / dépôt sur toutes les listes — livré (2026-12-08, retour utilisateur)
+- Barre « Fichiers » (composant unique `DataMenu`) sur Achats, Business, Projets (listes et onglets de la fiche projet), Ressources, Finances, Biomédical (dont bases GMAO) :
+  - **Exporter** Excel (.xlsx), CSV (BOM UTF-8, « ; », lisible par Excel FR), PDF (A4 paysage, en-tête répété) : lignes visibles par l'utilisateur (RLS), non archivées, ≤ 5 000 ; références et listes exportées en libellés lisibles.
+  - **Importer** Excel / CSV : modèle téléchargeable (feuille d'aide : obligatoire, valeurs admises) ; ligne d'en-tête et colonnes détectées par titre, association corrigeable ; contrôle ligne à ligne (nombres FR/EN, dates JJ/MM/AAAA, ISO, série Excel, oui/non, listes, références par code/libellé, ambiguïté refusée) puis **même action que le formulaire** (validation zod, permissions, RLS, historique) ; rien n'est écrit avant confirmation ; lignes en erreur listées et ignorées ; fichier source conservé (documents, provenance).
+  - **Déposer un document** (PDF, Word, Excel, CSV, photos, .eml) → K'Inbox (rattachement validé ensuite, original conservé).
+- Exclusions volontaires : RH/paie (données sensibles) ; factures/paiements/commandes en export seul (numérotation légale, flux contrôlés) ; équipements : import de parc existant (doublons) ; pièces non exportées par base (pas de colonne projet). Pas d'export Word (PDF pour imprimer, Excel pour retravailler).
+- Tests : `data-io.test.ts` (9) ; E2E `data-io.spec.ts` (3 exports, modèle, import CSV avec ligne en erreur, droits lecture/technicien) ; 23 types exportés en xlsx et pdf vérifiés (HTTP 200).

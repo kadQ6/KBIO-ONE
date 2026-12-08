@@ -9,6 +9,7 @@ import { StatusBadge } from "@/components/status-badges";
 import { Alert, Badge, Card, EmptyState } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
+import { DataMenu } from "@/components/data-io/data-menu";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import type { OpportunityStage } from "@/lib/domain/business";
 import { negotiationDraft } from "@/lib/domain/comparison";
@@ -94,12 +95,13 @@ export default async function OpportunityPage({ params, searchParams }: { params
             {o.project_id ? <Link href={`/projects/${o.project_id}`} className="text-accent hover:underline">· {t("business.converted")} {String(o.project_code)}</Link> : null}
           </div>
         </div>
-        {editable && (
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+          <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />
+          {editable && <>
             <StageChanger oppId={id} stage={o.stage as OpportunityStage} goDecision={(o.go_decision as string) ?? null} />
             <EditRecordTrigger kind="opportunity" title={t("common.edit")} initial={o as R} options={options} className={btn}>{t("common.edit")}</EditRecordTrigger>
-          </div>
-        )}
+          </>}
+        </div>
       </div>
 
       <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label={String(o.title)}>

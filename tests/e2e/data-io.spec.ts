@@ -4,6 +4,8 @@ import { login, uniq } from "./helpers";
 test.describe("fichiers : export Excel / CSV / PDF, import Excel / CSV, dépôt de documents", () => {
   test("taux de change : trois exports, modèle, import CSV avec une ligne en erreur", async ({ page }) => {
     const id = uniq();
+    // Devise fictive aléatoire : un seul taux par paire et par jour, le test doit pouvoir être rejoué
+    const ccy = `Q${String.fromCharCode(65 + Math.floor(Math.random() * 26))}${String.fromCharCode(65 + Math.floor(Math.random() * 26))}`;
     await login(page, "admin@exemple.test");
     await page.goto("/purchases?view=fx");
     for (const [label, ext] of [["Excel (.xlsx)", "xlsx"], ["CSV (Excel, séparateur ;)", "csv"], ["PDF (impression)", "pdf"]] as const) {
@@ -14,7 +16,7 @@ test.describe("fichiers : export Excel / CSV / PDF, import Excel / CSV, dépôt 
     await page.getByRole("button", { name: "Importer" }).click();
     const [tpl] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: /Télécharger le modèle Excel/ }).click()]);
     expect(tpl.suggestedFilename()).toBe("modele-taux-de-change.xlsx");
-    const csv = `Devise de base;Devise cotée;Taux (1 base = x cotée);Date du taux;Source\nEUR;XOF;655,957;08/12/2026;[FICTIF] import ${id}\nEUR;EUR;1;2026-12-08;[FICTIF] erreur ${id}\n`;
+    const csv = `Devise de base;Devise cotée;Taux (1 base = x cotée);Date du taux;Source\nEUR;${ccy};655,957;08/12/2026;[FICTIF] import ${id}\nEUR;EUR;1;2026-12-08;[FICTIF] erreur ${id}\n`;
     await page.setInputFiles("dialog[open] input[name=file]", { name: `taux-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
     await page.getByRole("button", { name: "Analyser le fichier" }).click();
     await expect(page.getByText("2 ligne(s) lue(s) : 1 prête(s) à importer, 1 en erreur (ignorées).")).toBeVisible();

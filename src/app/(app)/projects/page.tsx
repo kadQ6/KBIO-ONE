@@ -9,6 +9,9 @@ import { PROJECT_VIEWS, ProjectTabs, type ProjectView } from "@/components/proje
 import { ProjectsDashboard } from "@/components/projects/projects-dashboard";
 import { TodayActionControls } from "@/app/(app)/today/today-client";
 import { Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess } from "@/lib/data-io/engine";
+import type { Role } from "@/lib/auth/permissions";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -36,13 +39,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const view: ProjectView = sp.view === "liste" ? "portefeuille"
     : (PROJECT_VIEWS as readonly string[]).includes(sp.view ?? "") && sp.view !== "planning" ? (sp.view as ProjectView)
     : listAsked ? "portefeuille" : "tableau";
-  if (view === "journal" || view === "actions" || view === "risques") return <CrossProjectView view={view} sp={sp} userId={user.userId} />;
+  if (view === "journal" || view === "actions" || view === "risques") return <CrossProjectView view={view} sp={sp} userId={user.userId} role={user.role} />;
   if (view === "tableau") {
     const options = canCreate ? await dbAsCurrentUser((tx) => loadOptions(tx, ["entities", "organizations", "users"])) : {};
     return (
       <>
         <PageHeader title={t("projects.title")} description={t("projectsDash.description")}
-          actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} />} />
+          actions={<div className="flex flex-wrap gap-2"><DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />
+            {canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} />}</div>} />
         <ProjectTabs current="tableau" />
         <ProjectsDashboard />
       </>
@@ -73,7 +77,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title={t("projects.title")}
-        actions={canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />} />
+        actions={<div className="flex flex-wrap gap-2"><DataMenu kind="project" {...dataAccess(user.role, "project")} />
+          {canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} defaultOpen={sp.new === "1"} />}</div>} />
       <ProjectTabs current="portefeuille" />
       <FilterBar action="/projects" q={sp.q} persistKey="projects" hidden={{ view: "liste" }} selects={[
         { name: "status", label: t("fields.status"), value: status ?? "", options: PROJECT_STATUSES.map((s) => ({ value: s, label: t(`enums.projectStatus.${s}`) })) },
@@ -104,7 +109,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
 }
 
 /** Vues transverses (tous les projets visibles, RLS) : journal de bord, actions ouvertes, risques et réserves. */
-async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectView, "tableau" | "portefeuille" | "planning">; sp: SP; userId: string }) {
+async function CrossProjectView({ view, sp, userId, role }: { view: Exclude<ProjectView, "tableau" | "portefeuille" | "planning">; sp: SP; userId: string; role: Role }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const page = pageParam(sp.page);
@@ -157,7 +162,8 @@ async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectVie
 
   return (
     <>
-      <PageHeader title={t("projects.title")} description={t(`projects.viewsHint.${view}`)} />
+      <PageHeader title={t("projects.title")} description={t(`projects.viewsHint.${view}`)}
+        actions={<DataMenu kind={IO_BY_VIEW[view]} {...dataAccess(role, IO_BY_VIEW[view])} />} />
       <ProjectTabs current={view} />
       <FilterBar action="/projects" q={sp.q} persistKey={`projects-${view}`} hidden={{ view }} selects={[
         projectSel,
@@ -229,3 +235,5 @@ async function CrossProjectView({ view, sp, userId }: { view: Exclude<ProjectVie
     </>
   );
 }
+
+const IO_BY_VIEW = { journal: "activity", actions: "action", risques: "risk" } as const;

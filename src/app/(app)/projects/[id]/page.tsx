@@ -16,6 +16,8 @@ import { PROJECT_TABS, TAB_LOT, type ProjectTab } from "@/lib/domain/projects";
 import type { ProjectStatus } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { can } from "@/lib/auth/permissions";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { cn, isoDay } from "@/lib/utils";
 import { FinanceTab, loadProjectFinanceTab } from "./finance-tab";
 import { PurchasesTab, loadPurchases } from "./purchases-tab";
@@ -139,6 +141,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
           </Link>
         ))}
       </nav>
+
+      {/* Barre « Fichiers » de l'onglet : export / import limités au projet, dépôt de documents vers K'Inbox */}
+      {(TAB_IO[tab] !== undefined) && (() => {
+        const k = TAB_IO[tab];
+        const acc = k ? dataAccess(user.role, k) : { canExport: false, canImport: false, canDeposit: can(user.role, "inbox.use") };
+        return <div className="mb-3 flex justify-end"><DataMenu kind={k ?? undefined} projectId={id} {...acc} canImport={acc.canImport && canWrite} /></div>;
+      })()}
 
       {tab === "synthese" && (
         <div className="grid gap-4 lg:grid-cols-3">
@@ -382,3 +391,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     </>
   );
 }
+
+/** Type de données échangé par onglet (null : dépôt de documents seul). */
+const TAB_IO: Partial<Record<ProjectTab, IoKind | null>> = { journal: "activity", planning: "milestone", actions: "action", risques: "risk", finances: "budgetLine", documents: null };

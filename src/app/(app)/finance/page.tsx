@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { ViewTabs } from "@/components/ui/view-tabs";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { BillingChart } from "@/components/finance/billing-chart";
 import { projectHealth } from "@/lib/domain/today";
@@ -37,6 +39,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly View[]).includes(view))!;
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canEdit = can(user.role, "finance.edit");
+  // Barre « Fichiers » : paiements → payment ; pièces (créances, fournisseurs, TVA, clôtures) → invoice ; autres vues : dépôt seul
+  const ioKind: IoKind | null = view === "paiements" ? "payment" : view === "creances" || view === "fournisseurs" || view === "tva" || view === "clotures" ? "invoice" : null;
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const today = new Date().toISOString().slice(0, 10);
@@ -151,14 +155,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title={t("finance.title")} actions={
+      <PageHeader title={t("finance.title")} actions={<div className="flex flex-wrap items-end gap-2">
+        {ioKind ? <DataMenu kind={ioKind} {...dataAccess(user.role, ioKind)} /> : <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />}
         <form method="get" action="/finance/export" className="flex flex-wrap items-end gap-2 text-sm">
           {entity && <input type="hidden" name="entity" value={entity} />}
           <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.from")}</span><input type="date" name="from" required defaultValue={`${today.slice(0, 4)}-01-01`} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
           <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.to")}</span><input type="date" name="to" required defaultValue={today} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
           <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("finance.export")}</button>
         </form>
-      } />
+      </div>} />
       <ViewTabs label={t("finance.title")} current={group}
         tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("financeDash.tab") : t(`finance.groups.${g}`), href: `/finance?view=${GROUPS[g][0]}${entity ? `&entity=${entity}` : ""}` }))}
         sub={group === "tableau" ? undefined : { current: view, tabs: GROUPS[group].filter((v) => v !== "paie" || payrollView).map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />

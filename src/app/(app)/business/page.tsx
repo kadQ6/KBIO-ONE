@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ViewTabs } from "@/components/ui/view-tabs";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
@@ -38,6 +40,8 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canEdit = can(user.role, "business.edit");
   const kanban = view === "pipeline" && sp.layout !== "list";
+  // Barre « Fichiers » : type de données de la vue courante (offres et tableau de bord : dépôt seul)
+  const ioKind: IoKind | null = view === "pipeline" ? "opportunity" : view === "prospects" ? "tender" : view === "consultations" ? "rfq" : null;
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy, maximumFractionDigits: 0 });
 
@@ -129,10 +133,13 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title={t("business.title")} actions={canEdit && (
-        view === "prospects" ? <CreateRecordButton kind="tender" title={t("business.newTender")} label={t("business.newTender")} options={data.options} />
-          : <CreateRecordButton kind="opportunity" title={t("business.newOpportunity")} label={t("business.newOpportunity")} options={data.options} defaultOpen={sp.new === "1"} />
-      )} />
+      <PageHeader title={t("business.title")} actions={<div className="flex flex-wrap items-center gap-2">
+        {ioKind ? <DataMenu kind={ioKind} {...dataAccess(user.role, ioKind)} /> : <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />}
+        {canEdit && (
+          view === "prospects" ? <CreateRecordButton kind="tender" title={t("business.newTender")} label={t("business.newTender")} options={data.options} />
+            : <CreateRecordButton kind="opportunity" title={t("business.newOpportunity")} label={t("business.newOpportunity")} options={data.options} defaultOpen={sp.new === "1"} />
+        )}
+      </div>} />
       <ViewTabs label={t("business.title")} current={view}
         tabs={VIEWS.map((v) => ({ key: v, label: v === "tableau" ? t("businessDash.tab") : t(`business.views.${v}`), href: v === "tableau" ? "/business" : `/business?view=${v}` }))} />
 

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { EquipmentImport } from "@/components/biomedical/bio-client";
 import { ViewTabs } from "@/components/ui/view-tabs";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
@@ -82,11 +84,13 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const list = data.rows.slice(0, PAGE_SIZE);
   const siteSel = { name: "site", label: t("fields.site_id"), value: site ?? "", options: data.options.sites ?? [] };
 
+  // Barre « Fichiers » : type de données de la vue courante (tableau de bord, bases : dépôt seul)
+  const ioKind: IoKind | null = view === "parc" ? "equipment" : view === "interventions" || view === "qualification" ? "intervention"
+    : view === "maintenance" ? "maintenancePlan" : view === "stock" ? "part" : null;
   const actions = view === "tableau" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
       defaults={{ started_on: today }} defaultOpen={sp.new === "intervention"} />)
     : view === "parc" ? (canEdit && <div className="flex flex-wrap items-center gap-2">
       <EquipmentImport organizations={data.options.organizations ?? []} sites={data.options.sites ?? []} projects={data.options.projects ?? []} />
-      <a href="/biomedical/export" className="text-sm text-accent hover:underline">{t("bio.equipment.export")}</a>
       <CreateRecordButton kind="equipment" title={t("bio.equipment.new")} label={t("bio.equipment.new")} options={data.options} defaultOpen={sp.new === "equipment"} />
     </div>)
     : view === "interventions" || view === "qualification" ? (canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options}
@@ -98,7 +102,12 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader title={t("bio.title")} actions={actions} />
+      <PageHeader title={t("bio.title")} actions={<div className="flex flex-wrap items-center gap-2">
+        {ioKind ? <DataMenu kind={ioKind} {...dataAccess(user.role, ioKind)}
+          extra={ioKind === "equipment" ? [{ href: "/biomedical/export", label: t("bio.equipment.export") }] : undefined} />
+          : <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />}
+        {actions}
+      </div>} />
       <ViewTabs label={t("bio.title")} current={group}
         tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("biomedicalDash.tab") : t(`bio.groups.${g}`), href: g === "tableau" ? "/biomedical" : `/biomedical?view=${GROUPS[g][0]}` }))}
         {...(group === "tableau" ? {} : { sub: { current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`bio.views.${v}`), href: `/biomedical?view=${v}` })) } })} />

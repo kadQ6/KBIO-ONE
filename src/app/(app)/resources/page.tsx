@@ -14,6 +14,8 @@ import { ORG_KINDS } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { ViewTabs } from "@/components/ui/view-tabs";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess } from "@/lib/data-io/engine";
 import { LocationsPanel } from "./locations-panel";
 import { HrTab, loadHrTab } from "./hr-tab";
 
@@ -66,7 +68,8 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
     const list = docs.slice(0, PAGE_SIZE);
     return (
       <>
-        <PageHeader title={t("resources.title")} description={t("resources.documentsHint")} />
+        <PageHeader title={t("resources.title")} description={t("resources.documentsHint")}
+          actions={<DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />} />
         {tabNav}
         <FilterBar action="/resources" q={sp.q} persistKey="resources-documents" hidden={{ tab: "documents" }} />
         {list.length === 0 ? <EmptyState title={t("resources.documentsEmpty")} /> : (
@@ -132,7 +135,10 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader title={t("resources.title")} actions={canEdit && <CreateRecordButton kind={createKind} title={createLabel} label={createLabel} options={data.options} defaultOpen={sp.new === "1"} />} />
+      <PageHeader title={t("resources.title")} actions={<div className="flex flex-wrap items-center gap-2">
+        <DataMenu kind={createKind} {...dataAccess(user.role, createKind)} />
+        {canEdit && <CreateRecordButton kind={createKind} title={createLabel} label={createLabel} options={data.options} defaultOpen={sp.new === "1"} />}
+      </div>} />
       {tabNav}
       <FilterBar action="/resources" q={sp.q} hidden={{ tab }} persistKey={`resources.${tab}`}
         selects={[
