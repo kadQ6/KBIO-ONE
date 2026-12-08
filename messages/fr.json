@@ -3156,5 +3156,28 @@
     "lastOk": "dernière lecture réussie le {date}",
     "connectHint": "ajoutez l'adresse iCal ci-dessous",
     "fix": "à corriger"
+  },
+  "documentsDash": {
+    "total": "Documents rattachés",
+    "totalSub": "sur {projects} projet(s) visible(s)",
+    "added": "Ajoutés (30 j)",
+    "addedSub": "pièces, PV et liens",
+    "vsPrev": "{pct} % vs 30 j précédents",
+    "addedChart": "Documents ajoutés par semaine sur 8 semaines",
+    "weekTitle": "Semaine du {date} : {n}",
+    "pv": "PV d'intervention",
+    "pvSub": "générés dans K'BIO ONE",
+    "pending": "En attente de rattachement",
+    "pendingSub": "dans votre Inbox, le plus ancien : {days} j",
+    "pendingNone": "Inbox triée",
+    "toAttach": "à rattacher",
+    "links": "Liens externes",
+    "linksSub": "Drive, Asana et autres",
+    "byProject": "Projets les plus documentés",
+    "byProjectChart": "Nombre de documents par projet",
+    "byKind": "Par type",
+    "byKindChart": "Répartition des documents par type",
+    "byKindSub": "Pièce reçue : fichier ou email rattaché depuis l'Inbox (original conservé).",
+    "list": "Tous les documents"
   }
 }

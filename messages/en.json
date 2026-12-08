@@ -3156,5 +3156,28 @@
     "lastOk": "last successful read on {date}",
     "connectHint": "add the iCal address below",
     "fix": "to fix"
+  },
+  "documentsDash": {
+    "total": "Attached documents",
+    "totalSub": "across {projects} visible project(s)",
+    "added": "Added (30 d)",
+    "addedSub": "files, reports and links",
+    "vsPrev": "{pct}% vs previous 30 d",
+    "addedChart": "Documents added per week over 8 weeks",
+    "weekTitle": "Week of {date}: {n}",
+    "pv": "Intervention reports",
+    "pvSub": "generated in K'BIO ONE",
+    "pending": "Awaiting attachment",
+    "pendingSub": "in your Inbox, oldest: {days} d",
+    "pendingNone": "Inbox sorted",
+    "toAttach": "to attach",
+    "links": "External links",
+    "linksSub": "Drive, Asana and others",
+    "byProject": "Most documented projects",
+    "byProjectChart": "Documents per project",
+    "byKind": "By type",
+    "byKindChart": "Documents by type",
+    "byKindSub": "Received file: file or email attached from the Inbox (original kept).",
+    "list": "All documents"
   }
 }

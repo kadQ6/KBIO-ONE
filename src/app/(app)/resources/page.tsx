@@ -19,6 +19,7 @@ import { dataAccess } from "@/lib/data-io/engine";
 import { LocationsPanel } from "./locations-panel";
 import { HrTab, loadHrTab } from "./hr-tab";
 import { ResourcesDashboard } from "./dashboard";
+import { DocumentsDashboard } from "./documents-dashboard";
 
 export const metadata = { title: "Ressources" };
 type Tab = "tableau" | "organizations" | "contacts" | "sites" | "hr" | "documents";
@@ -83,6 +84,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
         <PageHeader title={t("resources.title")} description={t("resources.documentsHint")}
           actions={<DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />} />
         {tabNav}
+        {!sp.q && page === 1 && <DocumentsDashboard inbox={can(user.role, "inbox.use")} />}
         <FilterBar action="/resources" q={sp.q} persistKey="resources-documents" hidden={{ tab: "documents" }} />
         {list.length === 0 ? <EmptyState title={t("resources.documentsEmpty")} /> : (
           <DataTable rows={list} rowKey={(r) => `${r.kind}-${r.id}`} columns={[
