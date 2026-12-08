@@ -6,6 +6,8 @@ import { PurchasesGrid, type GridLine } from "@/components/finance/purchases-gri
 import { CostComparator, type ComparatorQuote } from "@/components/purchases/cost-comparator";
 import { Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { ViewTabs } from "@/components/ui/view-tabs";
+import { DataMenu } from "@/components/data-io/data-menu";
+import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { cn, isoDay } from "@/lib/utils";
@@ -40,6 +42,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const tabs = [{ key: "tableau", label: t("purchasesDash.tab"), href: "/purchases" },
     ...VIEWS.map((v) => ({ key: v, label: t(`purchases.views.${v}`), href: `/purchases?view=${v}` }))];
   // Tableau de bord (vue par défaut) : données propres, chargées par le composant
+  // Barre « Fichiers » : type de données de la vue courante
+  const ioKind: IoKind | null = view === "comparateur" ? "supplierQuote" : view === "commandes" ? "purchaseOrder" : view === "fournisseurs" ? "organization" : view === "fx" ? "fxRate" : null;
   if (view === "tableau") {
     return (
       <>
@@ -115,7 +119,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title={t("purchases.title")} description={t("purchases.description")}
-        actions={view === "commandes" && <a href={`/purchases/export${qs ? `?${qs}` : ""}`} className="inline-flex h-9 items-center rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-2">{t("purchases.export")}</a>} />
+        actions={ioKind && <DataMenu kind={ioKind} {...dataAccess(user.role, ioKind)}
+          extra={view === "commandes" ? [{ href: `/purchases/export${qs ? `?${qs}` : ""}`, label: t("purchases.export") }] : undefined} />} />
       {(() => {
         const k = data.kpi as { to_approve: number; open_orders: number; fx: { base: string; quote: string; rate: number; date: string } | null };
         const eurDjf = k.fx ? (k.fx.base === "EUR" ? k.fx.rate : 1 / k.fx.rate) : null;
