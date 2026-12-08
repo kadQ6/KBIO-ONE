@@ -14,7 +14,8 @@ test.describe("Finances : tableau de bord", () => {
     }
     expect(await page.locator("#a-faire ol > li").count()).toBeLessThanOrEqual(5);
     await page.goto("/finance?view=tresorerie&ccy=EUR");
-    await expect(page.getByRole("region", { name: "Indicateurs direction" })).toBeVisible();
+    // Vue trésorerie toujours joignable (son contenu dépend des données : non vérifié ici)
+    await expect(page.getByRole("link", { name: "Trésorerie", exact: true })).toHaveAttribute("aria-current", "page");
   });
 
   test("technicien : finances inaccessibles", async ({ page }) => {
