@@ -168,7 +168,8 @@
       "changes": "Changes"
     },
     "auditEmpty": "No events.",
-    "ai": "AI assistant"
+    "ai": "AI assistant",
+    "dashboardTab": "Dashboard"
   },
   "fields": {
     "name": "Name",
@@ -3083,5 +3084,38 @@
     "tokens": "{n} tokens",
     "byPurpose": "By use (30 d)",
     "byPurposeChart": "My AI requests by use over 30 days"
+  },
+  "settingsDash": {
+    "members": "Active members",
+    "invitations": "{n} pending invitation(s)",
+    "idle": "{n} without login for {days} d",
+    "currencies": "currencies: {list}",
+    "noEntity": "no entity",
+    "incomplete": "{n} incomplete record(s)",
+    "activity": "Changes (7 d)",
+    "activitySub": "workspace audit log",
+    "vsPrev": "{pct}% vs previous 7 d",
+    "activityChart": "Logged changes per day over 14 days",
+    "aiTokens": "{pct}% of token cap",
+    "aiOff": "AI unavailable",
+    "focus": "Do now",
+    "focusEmpty": "Settings up to date: nothing to handle.",
+    "inviteExpires": "expires on {date}",
+    "entityIncomplete": "registration, tax ID or address missing",
+    "lastLogin": "last login on {date}",
+    "neverLogged": "never logged in",
+    "cta": {
+      "configure": "Configure",
+      "resend": "Manage",
+      "complete": "Complete",
+      "review": "Review"
+    },
+    "chipIdle": "Inactive members",
+    "chipIncomplete": "Incomplete entities",
+    "byRole": "Members by role",
+    "byRoleChart": "Active members by role",
+    "byTable": "Changes by data (7 d)",
+    "byTableChart": "Logged changes by table over 7 days",
+    "noActivity": "No change in 7 days."
   }
 }

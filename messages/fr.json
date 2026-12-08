@@ -168,7 +168,8 @@
       "changes": "Modifications"
     },
     "auditEmpty": "Aucun événement.",
-    "ai": "Assistant IA"
+    "ai": "Assistant IA",
+    "dashboardTab": "Tableau de bord"
   },
   "fields": {
     "name": "Nom",
@@ -3083,5 +3084,38 @@
     "tokens": "{n} jetons",
     "byPurpose": "Par usage (30 j)",
     "byPurposeChart": "Mes demandes IA par usage sur 30 jours"
+  },
+  "settingsDash": {
+    "members": "Membres actifs",
+    "invitations": "{n} invitation(s) en attente",
+    "idle": "{n} sans connexion depuis {days} j",
+    "currencies": "devises : {list}",
+    "noEntity": "aucune entité",
+    "incomplete": "{n} fiche(s) incomplète(s)",
+    "activity": "Modifications (7 j)",
+    "activitySub": "journal d'audit de l'espace",
+    "vsPrev": "{pct} % vs 7 j précédents",
+    "activityChart": "Modifications journalisées par jour sur 14 jours",
+    "aiTokens": "{pct} % du plafond de jetons",
+    "aiOff": "IA non disponible",
+    "focus": "À faire maintenant",
+    "focusEmpty": "Paramètres à jour : rien à traiter.",
+    "inviteExpires": "expire le {date}",
+    "entityIncomplete": "immatriculation, n° fiscal ou adresse manquant",
+    "lastLogin": "dernière connexion le {date}",
+    "neverLogged": "jamais connecté",
+    "cta": {
+      "configure": "Configurer",
+      "resend": "Gérer",
+      "complete": "Compléter",
+      "review": "Vérifier"
+    },
+    "chipIdle": "Membres inactifs",
+    "chipIncomplete": "Entités incomplètes",
+    "byRole": "Membres par rôle",
+    "byRoleChart": "Nombre de membres actifs par rôle",
+    "byTable": "Modifications par donnée (7 j)",
+    "byTableChart": "Modifications journalisées par table sur 7 jours",
+    "noActivity": "Aucune modification sur 7 jours."
   }
 }
