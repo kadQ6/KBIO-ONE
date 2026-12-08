@@ -3010,5 +3010,47 @@
     "byTypeChart": "Interventions by type over 90 days",
     "noRecent": "No intervention in 90 days.",
     "resultsSub": "Results: {reserves} compliant with reservations, {nc} non-compliant."
+  },
+  "resourcesDash": {
+    "tab": "Dashboard",
+    "newOrgs": "{n} added in 30 d",
+    "contactsSub": "active",
+    "unreachable": "{n} without email or phone",
+    "sitesBare": "{n} without location",
+    "sitesOk": "all with locations",
+    "team": "Team",
+    "avgLoad": "average load this month: {pct}%",
+    "overloaded": "{n} overloaded",
+    "docs30": "Documents (30 d)",
+    "docsSub": "files, reports and links attached to projects",
+    "focus": "Do now",
+    "focusEmpty": "Directory and team up to date.",
+    "overLine": "allocated {pct}% this month",
+    "missionLine": "mission planned on {date}, not confirmed",
+    "contractLine": "contract ends on {date}",
+    "noReach": "no email or phone",
+    "noContact": "no contact recorded",
+    "cta": {
+      "rebalance": "Rebalance",
+      "confirm": "Confirm",
+      "review": "Review",
+      "complete": "Complete",
+      "addContact": "Add a contact"
+    },
+    "chipUnreachable": "Unreachable contacts",
+    "chipContracts": "Contract ends",
+    "byKind": "Organisations by type",
+    "byKindChart": "Active organisations by type",
+    "byKindSub": "An organisation can have several types.",
+    "recentDocs": "Recent documents",
+    "loadTitle": "Team load this month",
+    "loadChart": "People by allocated load this month",
+    "load": {
+      "under": "Under 50%",
+      "normal": "50 to 100%",
+      "over": "Over 100%"
+    },
+    "loadSub": "Load = sum of this month's project allocations.",
+    "noTeam": "No active person."
   }
 }

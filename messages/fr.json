@@ -3010,5 +3010,47 @@
     "byTypeChart": "Interventions par type sur 90 jours",
     "noRecent": "Aucune intervention sur 90 jours.",
     "resultsSub": "Résultats : {reserves} conforme(s) avec réserves, {nc} non conforme(s)."
+  },
+  "resourcesDash": {
+    "tab": "Tableau de bord",
+    "newOrgs": "{n} ajoutée(s) sur 30 j",
+    "contactsSub": "actifs",
+    "unreachable": "{n} sans email ni téléphone",
+    "sitesBare": "{n} sans emplacement",
+    "sitesOk": "tous avec emplacements",
+    "team": "Équipe",
+    "avgLoad": "charge moyenne du mois : {pct} %",
+    "overloaded": "{n} surchargé(s)",
+    "docs30": "Documents (30 j)",
+    "docsSub": "pièces, PV et liens rattachés aux projets",
+    "focus": "À faire maintenant",
+    "focusEmpty": "Annuaire et équipe à jour.",
+    "overLine": "affecté à {pct} % ce mois",
+    "missionLine": "mission prévue le {date}, non confirmée",
+    "contractLine": "fin de contrat le {date}",
+    "noReach": "ni email ni téléphone",
+    "noContact": "aucun contact enregistré",
+    "cta": {
+      "rebalance": "Rééquilibrer",
+      "confirm": "Confirmer",
+      "review": "Examiner",
+      "complete": "Compléter",
+      "addContact": "Ajouter un contact"
+    },
+    "chipUnreachable": "Contacts injoignables",
+    "chipContracts": "Fins de contrat",
+    "byKind": "Organisations par type",
+    "byKindChart": "Nombre d'organisations actives par type",
+    "byKindSub": "Une organisation peut avoir plusieurs types.",
+    "recentDocs": "Documents récents",
+    "loadTitle": "Charge de l'équipe ce mois",
+    "loadChart": "Répartition des personnes par charge affectée ce mois",
+    "load": {
+      "under": "Moins de 50 %",
+      "normal": "50 à 100 %",
+      "over": "Plus de 100 %"
+    },
+    "loadSub": "Charge = somme des affectations du mois aux projets.",
+    "noTeam": "Aucune personne active."
   }
 }

@@ -18,9 +18,10 @@ import { DataMenu } from "@/components/data-io/data-menu";
 import { dataAccess } from "@/lib/data-io/engine";
 import { LocationsPanel } from "./locations-panel";
 import { HrTab, loadHrTab } from "./hr-tab";
+import { ResourcesDashboard } from "./dashboard";
 
 export const metadata = { title: "Ressources" };
-type Tab = "organizations" | "contacts" | "sites" | "hr" | "documents";
+type Tab = "tableau" | "organizations" | "contacts" | "sites" | "hr" | "documents";
 type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string; month?: string; from?: string; to?: string };
 const monthParam = (v: string | undefined, fallback: string) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : fallback);
 
@@ -28,7 +29,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const user = await requirePage("resources.view");
   const sp = await searchParams;
   const hrView = can(user.role, "hr.view");
-  const tab: Tab = sp.tab === "contacts" || sp.tab === "sites" || sp.tab === "documents" || (sp.tab === "hr" && hrView) ? sp.tab : "organizations";
+  const tab: Tab = sp.tab === "tableau" ? "tableau" : sp.tab === "contacts" || sp.tab === "sites" || sp.tab === "documents" || (sp.tab === "hr" && hrView) ? sp.tab : sp.tab === "organizations" || sp.q || sp.kind || sp.archived || sp.new ? "organizations" : "tableau";
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const archived = sp.archived === "1";
@@ -38,16 +39,27 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const offset = (page - 1) * PAGE_SIZE;
   // Trois rubriques : Annuaire (organisations, contacts, sites), Équipes (RH), Documents (pièces de tous les projets visibles)
   const annuaire: Tab[] = ["organizations", "contacts", "sites"];
-  const group = annuaire.includes(tab) ? "annuaire" : tab === "hr" ? "equipes" : "documents";
+  const group = tab === "tableau" ? "tableau" : annuaire.includes(tab) ? "annuaire" : tab === "hr" ? "equipes" : "documents";
   const tabNav = (
     <ViewTabs label={t("resources.title")} current={group}
       tabs={[
+        { key: "tableau", label: t("resourcesDash.tab"), href: "/resources?tab=tableau" },
         { key: "annuaire", label: t("resources.groups.annuaire"), href: "/resources?tab=organizations" },
         ...(hrView ? [{ key: "equipes", label: t("resources.groups.equipes"), href: "/resources?tab=hr" }] : []),
         { key: "documents", label: t("resources.groups.documents"), href: "/resources?tab=documents" },
       ]}
       sub={group === "annuaire" ? { current: tab, tabs: annuaire.map((k) => ({ key: k, label: t(`resources.${k}`), href: `/resources?tab=${k}` })) } : undefined} />
   );
+
+  if (tab === "tableau") {
+    return (
+      <>
+        <PageHeader title={t("resources.title")} actions={<DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />} />
+        {tabNav}
+        <ResourcesDashboard hrView={hrView} />
+      </>
+    );
+  }
 
   if (tab === "documents") {
     const fmt = await getFormatter();
