@@ -12,13 +12,13 @@ test.describe("favoris et vues enregistrées", () => {
     if ((await star.getAttribute("aria-pressed")) === "true") { await star.click(); await expect(star).toHaveAttribute("aria-pressed", "false"); }
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     const fav = page.getByRole("heading", { name: /Mes favoris/ }).locator("..");
     await expect(fav.getByRole("link", { name: /DEMO-DJ-2026-001/ })).toBeVisible();
     await fav.getByRole("link", { name: /DEMO-DJ-2026-001/ }).click();
     await page.getByRole("button", { name: /favori/i }).click();
     await expect(page.getByRole("button", { name: /favori/i })).toHaveAttribute("aria-pressed", "false");
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     await expect(fav.getByRole("link", { name: /DEMO-DJ-2026-001/ })).toHaveCount(0);
 
     // Vue enregistrée

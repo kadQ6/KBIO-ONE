@@ -37,3 +37,24 @@ describe("portefeuille et finances Aujourd'hui", () => {
       .toEqual([{ currency: "DJF", amount: 50000 }, { currency: "EUR", amount: 150.5 }]);
   });
 });
+
+describe("tableau de bord Aujourd'hui", () => {
+  it("semaine, mois et fenêtres de dates", async () => {
+    const { weekStart, addDays, monthBounds, lastMonths } = await import("./today");
+    expect(weekStart("2026-12-08")).toBe("2026-12-07"); // mardi → lundi
+    expect(weekStart("2026-12-13")).toBe("2026-12-07"); // dimanche → lundi précédent
+    expect(weekStart("2026-12-07")).toBe("2026-12-07");
+    expect(addDays("2026-12-28", 7)).toBe("2027-01-04");
+    expect(monthBounds("2026-03-31")).toEqual({ monthStart: "2026-03-01", prevStart: "2026-02-01", prevSameDay: "2026-02-28", sixStart: "2025-10-01" });
+    expect(lastMonths("2026-02-15")).toEqual(["2025-09", "2025-10", "2025-11", "2025-12", "2026-01", "2026-02"]);
+  });
+  it("tendance, ancienneté des créances, devise principale sans mélange", async () => {
+    const { trendPct, agingBucket, mainCurrency } = await import("./today");
+    expect(trendPct(114, 100)).toBe(14);
+    expect(trendPct(50, 0)).toBeNull();
+    expect([1, 30, 31, 60, 61, 90, 91].map(agingBucket)).toEqual([0, 0, 1, 1, 2, 2, 3]);
+    expect(mainCurrency([{ currency: "EUR", amount: 10 }, { currency: "DJF", amount: 5000 }, { currency: "EUR", amount: 1 }]))
+      .toEqual({ currency: "DJF", others: ["EUR"] });
+    expect(mainCurrency([])).toEqual({ currency: null, others: [] });
+  });
+});

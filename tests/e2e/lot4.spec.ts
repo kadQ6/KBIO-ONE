@@ -111,7 +111,7 @@ test.describe("recette 4 — biomédical et terrain (lot 4)", () => {
     await page.goto(itvUrl);
     await expect(page.getByText(/Autorisation d'exploitation suspendue automatiquement/)).toBeVisible();
     await expect(page.getByText("Suspendue (réserve bloquante)").first()).toBeVisible();
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     await expect(page.getByRole("link", { name: new RegExp(`Contrôle ${id}`) })).toBeVisible();
 
     // 5. Lecture : consultation sans écriture

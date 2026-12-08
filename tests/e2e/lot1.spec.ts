@@ -80,7 +80,7 @@ test.describe("parcours projet (lot 1)", () => {
     await expect(page.locator("main").getByText("Actif").first()).toBeVisible();
 
     // Aujourd'hui
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     await expect(page.getByText(`Confirmer électricien ${id}`)).toBeVisible();
     await expect(page.getByText(`Risque ${id}`)).toBeVisible();
     // Nettoyage : l'action du jour serait en retard demain et évincerait celles des exécutions suivantes

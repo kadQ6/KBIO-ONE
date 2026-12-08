@@ -93,3 +93,8 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 ## Formulaires
 - Formulaires à action (`useActionState`) : soumission via `submitKeepingValues` (`src/lib/form.ts`) pour éviter la réinitialisation automatique de React 19 en cas d'erreur.
 - Paie (0022) : `payroll_runs`, `payroll_payments` (RLS `app.hr_admin` en lecture, admin/finance en écriture ; `app.payroll_payment_guard`, `app.payroll_run_guard`, `period_guard`), `bank_transactions.payroll_payment_id` (exclusif avec `payment_id`). Requalification : `app.invoice_to_payroll(uuid)` (SECURITY DEFINER, contrôle `fin_write` + entité), sans contournement des garde-fous : affectations et paiements supprimés, facture annulée, réceptions retirées puis commande annulée. Frise : `ganttLabelEvery`, `ganttZoomFor` (src/lib/domain/gantt.ts).
+
+### Aujourd'hui — tableau de bord (2026-12-08)
+- `src/app/(app)/today/page.tsx` : une seule lecture de données (RLS) pour les deux vues (`?vue=tout`). Calculs purs dans `src/lib/domain/today.ts` (`weekStart`, `monthBounds`, `lastMonths`, `trendPct`, `agingBucket`, `mainCurrency`).
+- Briques visuelles sans logique métier : `src/components/today/dashboard.tsx` ; frise 14 jours (agenda chargé en Suspense) : `today/next-days.tsx`.
+- Règle SQL : sur les tables à RLS `project_ok`, filtrer dans une CTE `MATERIALIZED` avant de joindre `projects` pour éviter une boucle imbriquée coûteuse.

@@ -1061,7 +1061,57 @@
       "maintenance": "Maintenance",
       "inbox": "Inbox"
     },
-    "briefingLateMs": "{count, plural, one {# jalon dépassé.} other {# jalons dépassés.}}"
+    "briefingLateMs": "{count, plural, one {# jalon dépassé.} other {# jalons dépassés.}}",
+    "dash": {
+      "tabDashboard": "Tableau de bord",
+      "tabDetail": "Tout le détail",
+      "summary": "{n, plural, one {# point demande votre attention} other {# points demandent votre attention}}{urgent, plural, =0 {.} one {, dont # urgent.} other {, dont # urgents.}}",
+      "summaryNone": "Rien d'urgent aujourd'hui : bon moment pour avancer sur le fond.",
+      "week": "Ma semaine",
+      "weekSub": "actions faites / prévues",
+      "weekRing": "{done} actions faites sur {planned} prévues cette semaine",
+      "vsLastWeek": "{diff} vs semaine dernière",
+      "cashIn": "Encaissé en {month}",
+      "noCash": "aucun encaissement sur 6 mois",
+      "vsLastMonth": "{pct} % vs mois dernier à date",
+      "cashChart": "Encaissements des 6 derniers mois en {currency}",
+      "otherCurrencies": "autres devises : {list}",
+      "pipeline": "Pipeline pondéré",
+      "pipelineSub": "{n} opportunité(s) ouverte(s) · {new} nouvelle(s) ce mois",
+      "pipelineChart": "Pipeline pondéré par étape, de détectée à négociation",
+      "health": "Santé des projets",
+      "healthSub": "projets en cours",
+      "healthChart": "{critique} critique(s), {vigilance} en vigilance, {ok} conforme(s)",
+      "focus": "Mes 3 priorités du jour",
+      "focusEmpty": "Tout est sous contrôle : aucune urgence, aucune décision en attente.",
+      "myActions": "Mes actions",
+      "cta": {
+        "handle": "Traiter",
+        "approve": "Approuver",
+        "decide": "Décider",
+        "validate": "Valider",
+        "remind": "Relancer"
+      },
+      "next14": "Les 14 prochains jours",
+      "next14Empty": "Aucune échéance dans les 14 prochains jours.",
+      "itemsCount": "{n} élément(s)",
+      "kind": {
+        "milestone": "Jalon",
+        "business": "Commercial",
+        "maintenance": "Maintenance",
+        "agenda": "Agenda"
+      },
+      "receivables": "Créances échues",
+      "receivablesSub": "{n} facture(s) échue(s)",
+      "receivablesChart": "Créances échues par ancienneté en {currency}",
+      "aging": {
+        "0": "1–30 j",
+        "1": "31–60 j",
+        "2": "61–90 j",
+        "3": "> 90 j"
+      },
+      "noProbability": "{n} sans probabilité (comptée 0)"
+    }
   },
   "search": {
     "title": "Recherche",

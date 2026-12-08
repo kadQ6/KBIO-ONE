@@ -48,3 +48,51 @@ export function totalsByCurrency(rows: { currency: string; amount: number }[]): 
   for (const r of rows) if (Number.isFinite(r.amount)) m.set(r.currency, (m.get(r.currency) ?? 0) + r.amount);
   return [...m].map(([currency, amount]) => ({ currency, amount })).sort((a, b) => b.amount - a.amount);
 }
+
+// ---------------------------------------------------------------------------
+// Tableau de bord (2026-12-08) : calculs purs, testés
+// ---------------------------------------------------------------------------
+/** Ajoute n jours à une date AAAA-MM-JJ. */
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Lundi de la semaine (ISO) d'une date AAAA-MM-JJ. */
+export function weekStart(iso: string): string {
+  const dow = new Date(`${iso}T00:00:00Z`).getUTCDay(); // 0 = dimanche
+  return addDays(iso, -((dow + 6) % 7));
+}
+
+/** Bornes utiles au mois : début du mois, début du mois précédent, même jour du mois précédent (borné à sa fin), début il y a 5 mois. */
+export function monthBounds(iso: string): { monthStart: string; prevStart: string; prevSameDay: string; sixStart: string } {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const first = (yy: number, mm: number) => new Date(Date.UTC(yy, mm - 1, 1)).toISOString().slice(0, 10);
+  const prevLast = new Date(Date.UTC(y, m - 1, 0)).getUTCDate();
+  const prev = new Date(Date.UTC(y, m - 2, Math.min(d, prevLast))).toISOString().slice(0, 10);
+  return { monthStart: first(y, m), prevStart: first(y, m - 1), prevSameDay: prev, sixStart: first(y, m - 5) };
+}
+
+/** Les 6 derniers mois (AAAA-MM), du plus ancien au mois courant. */
+export function lastMonths(iso: string, n = 6): string[] {
+  const [y, m] = iso.split("-").map(Number) as [number, number];
+  return Array.from({ length: n }, (_, i) => new Date(Date.UTC(y, m - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7));
+}
+
+/** Variation en % (arrondie) ; null si la base est nulle (pas de pourcentage trompeur). */
+export function trendPct(current: number, previous: number): number | null {
+  if (!(previous > 0)) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+/** Tranche d'ancienneté d'une créance échue : 0 = 1–30 j, 1 = 31–60 j, 2 = 61–90 j, 3 = plus de 90 j. */
+export function agingBucket(daysLate: number): 0 | 1 | 2 | 3 {
+  return daysLate <= 30 ? 0 : daysLate <= 60 ? 1 : daysLate <= 90 ? 2 : 3;
+}
+
+/** Devise principale : celle du plus gros montant ; les autres sont signalées, jamais additionnées. */
+export function mainCurrency(rows: { currency: string; amount: number }[]): { currency: string | null; others: string[] } {
+  const totals = totalsByCurrency(rows).filter((r) => r.amount > 0);
+  return { currency: totals[0]?.currency ?? null, others: totals.slice(1).map((r) => r.currency) };
+}

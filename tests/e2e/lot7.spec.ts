@@ -52,7 +52,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     await page.context().clearCookies();
     found.push(...(await axe(page, "/login")));
     await login(page, "admin@exemple.test");
-    for (const url of ["/today", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
+    for (const url of ["/today", "/today?vue=tout", "/projects", `/projects/${ids.project}`, `/projects/${ids.project}?tab=journal`, `/projects/${ids.project}?tab=finances`,
       `/projects/${ids.project}?tab=documents`, "/business", "/business?layout=list", "/business?view=consultations", "/business?view=offres", "/finance", "/finance?view=synthese", "/finance?view=tva", "/purchases", "/purchases?view=commandes", "/purchases?view=fournisseurs", "/projects?view=journal", "/projects?view=actions", "/projects?view=risques", "/biomedical?view=qualification", "/resources?tab=documents", "/projects/planning", "/biomedical", "/biomedical?view=parc",
       `/biomedical/bases/${ids.project}`, `/biomedical/bases/${ids.project}?tab=planning`, `/biomedical/bases/${ids.project}?tab=demandes`,
       `/biomedical/bases/${ids.project}?tab=budget`, `/biomedical/bases/${ids.project}?tab=sites`, `/biomedical/bases/${ids.project}?tab=referentiels`, `/biomedical/bases/${ids.project}?tab=stock`, `/biomedical/bases/${ids.project}?tab=atelier`, `/biomedical/bases/${ids.project}?tab=documents`, "/inbox", "/resources", "/resources?tab=hr", "/search?q=bloc", "/assistant",
@@ -86,7 +86,7 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     await page.fill("#f-opportunity-deadline", due);
     await page.locator("dialog[open] button[type=submit]").click();
     await expect(page.locator("dialog[open]")).toHaveCount(0);
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     const sec = page.getByRole("heading", { name: /^Alertes/ }).locator("..");
     const li = sec.locator("li", { has: page.getByRole("link", { name: `[FICTIF] Échéance ${id}` }) });
     await expect(li.getByText(/Remise d'offre · .* · dans 3 j/)).toBeVisible();

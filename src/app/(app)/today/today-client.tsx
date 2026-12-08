@@ -34,3 +34,20 @@ export function TodayActionControls({ action, options }: { action: Record<string
     </div>
   );
 }
+
+/** Geste unique du tableau de bord : marquer l'action faite. */
+export function CompleteActionButton({ id, title }: { id: string; title: string }) {
+  const t = useTranslations();
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string>();
+  return (
+    <span className="flex shrink-0 flex-col items-end">
+      <Button size="sm" disabled={pending} aria-label={`${t("common.done")} : ${title}`}
+        onClick={() => start(async () => { const r = await setActionStatusAction(id, "faite"); if (r?.error) setError(r.error); else router.refresh(); })}>
+        <Check className="h-4 w-4" aria-hidden />{t("common.done")}
+      </Button>
+      {error && <span role="alert" className="text-xs text-danger">{t(error)}</span>}
+    </span>
+  );
+}

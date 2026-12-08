@@ -1061,7 +1061,57 @@
       "maintenance": "Maintenance",
       "inbox": "Inbox"
     },
-    "briefingLateMs": "{count, plural, one {# missed milestone.} other {# missed milestones.}}"
+    "briefingLateMs": "{count, plural, one {# missed milestone.} other {# missed milestones.}}",
+    "dash": {
+      "tabDashboard": "Dashboard",
+      "tabDetail": "Full detail",
+      "summary": "{n, plural, one {# item needs your attention} other {# items need your attention}}{urgent, plural, =0 {.} one {, # urgent.} other {, # urgent.}}",
+      "summaryNone": "Nothing urgent today: a good time for deep work.",
+      "week": "My week",
+      "weekSub": "actions done / planned",
+      "weekRing": "{done} actions done out of {planned} planned this week",
+      "vsLastWeek": "{diff} vs last week",
+      "cashIn": "Collected in {month}",
+      "noCash": "no receipts in 6 months",
+      "vsLastMonth": "{pct}% vs last month to date",
+      "cashChart": "Receipts over the last 6 months in {currency}",
+      "otherCurrencies": "other currencies: {list}",
+      "pipeline": "Weighted pipeline",
+      "pipelineSub": "{n} open opportunity(ies) · {new} new this month",
+      "pipelineChart": "Weighted pipeline by stage, from detected to negotiation",
+      "health": "Project health",
+      "healthSub": "ongoing projects",
+      "healthChart": "{critique} critical, {vigilance} watch, {ok} on track",
+      "focus": "My top 3 for today",
+      "focusEmpty": "All under control: no urgency, no pending decision.",
+      "myActions": "My actions",
+      "cta": {
+        "handle": "Handle",
+        "approve": "Approve",
+        "decide": "Decide",
+        "validate": "Validate",
+        "remind": "Remind"
+      },
+      "next14": "Next 14 days",
+      "next14Empty": "Nothing due in the next 14 days.",
+      "itemsCount": "{n} item(s)",
+      "kind": {
+        "milestone": "Milestone",
+        "business": "Business",
+        "maintenance": "Maintenance",
+        "agenda": "Calendar"
+      },
+      "receivables": "Overdue receivables",
+      "receivablesSub": "{n} overdue invoice(s)",
+      "receivablesChart": "Overdue receivables by age in {currency}",
+      "aging": {
+        "0": "1–30 d",
+        "1": "31–60 d",
+        "2": "61–90 d",
+        "3": "> 90 d"
+      },
+      "noProbability": "{n} without probability (counted as 0)"
+    }
   },
   "search": {
     "title": "Search",

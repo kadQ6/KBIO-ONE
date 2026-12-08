@@ -53,7 +53,7 @@ test.describe("recette 6 — journal → action et risque → Aujourd'hui → ra
     await expect(page.locator("dialog[open]")).toHaveCount(0);
 
     // Retrouvés dans Aujourd'hui
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     await expect(page.getByText(`Relancer transporteur ${id}`)).toBeVisible();
     await expect(page.getByText(`Retard mise en service ${id}`)).toBeVisible();
 
@@ -81,7 +81,7 @@ test.describe("recette 6 — journal → action et risque → Aujourd'hui → ra
     await expect(page.getByText("Validé", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
     // Le rapport validé est un instantané : clore l'action ne le modifie pas (et libère « Aujourd'hui » pour les autres parcours)
-    await page.goto("/today");
+    await page.goto("/today?vue=tout");
     await page.locator("li", { hasText: `Relancer transporteur ${id}` }).getByRole("button", { name: "Fait" }).click();
     await expect(page.getByText(`Relancer transporteur ${id}`)).toHaveCount(0);
     await page.goto(reportUrl);
