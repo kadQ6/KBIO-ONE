@@ -364,7 +364,9 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 
 ## Tableaux de bord des rubriques — livré (2026-12-08, retour utilisateur « même format »)
 - Business, Projets, Biomédical, Achats, Finances s'ouvrent sur un onglet **Tableau de bord** (4 tuiles, « À faire maintenant » ≤ 5 lignes à un geste, 1–2 graphiques) ; anciennes vues conservées : `?view=pipeline`, `?view=liste` (ou toute recherche/filtre), `?view=parc` (ou recherche/filtre), `?view=comparateur`, `?view=tresorerie`.
-- Terrain, Inbox, Assistant, Ressources : inchangés (écrans de saisie / travail).
+- **Inbox** (2026-12-08) : onglet Tableau de bord par défaut — À traiter (ancienneté, > 7 j signalés), Reçus 30 j (histogramme 14 j, tendance vs 30 j précédents), Rattachés 30 j (taux sur les éléments triés), Réponses en attente (échecs en rouge) ; « À faire maintenant » (messagerie en erreur → Reconnecter, brouillons en échec → Réessayer, plus anciens à traiter → Valider/Traiter) ; arrivées par source ; suggestions par niveau de confiance. Listes : `?view=a_traiter|rattache|ignore|brouillons` (une recherche ouvre « À traiter »). Barre messagerie et import conservés.
+- **Terrain** (2026-12-08) : tuiles (interventions terminées du mois + 8 semaines, brouillons synchronisés, en attente de validation, heures 30 j) au-dessus du formulaire hors ligne, puis « Mes interventions en cours » (Terminer / Ouvrir) et répartition par type 90 j. Pas d'onglet : la copie hors ligne de `/field` (service worker) contient toujours le formulaire. Dépôt de fichier (Inbox) pour les rôles qui y ont accès.
+- Assistant, Ressources : inchangés (écrans de travail).
 - Règles communes : données réelles, devise principale sans addition entre devises, absence de données ≠ zéro, CTE matérialisées sur les tables à RLS projet, pas de débordement mobile.
 - Constat sur les données de démo : aucune opportunité ouverte n'a de montant estimé → pipeline pondéré « — » avec avertissement.
 - Tests : E2E `dash-*.spec.ts` (5), axe étendu aux nouvelles vues ; suite complète 45 tests (1 échec axe corrigé puis lot7 + mobile + dash 15/15).

@@ -9,19 +9,20 @@ import { Alert, Badge, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { toPrefixQuery } from "@/lib/queries/search";
-import { cn } from "@/lib/utils";
+import { ViewTabs } from "@/components/ui/view-tabs";
+import { InboxDashboard } from "./dashboard";
 
 export const metadata = { title: "Inbox" };
 export const dynamic = "force-dynamic";
 type SP = { view?: string; q?: string; page?: string; capture?: string };
-const VIEWS = ["a_traiter", "rattache", "ignore", "brouillons"] as const;
+const VIEWS = ["tableau", "a_traiter", "rattache", "ignore", "brouillons"] as const;
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePage("inbox.use");
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const view = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : "a_traiter";
+  const view = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as (typeof VIEWS)[number]) : sp.q ? "a_traiter" : "tableau";
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const dt = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium", timeStyle: "short" }) : "—");
@@ -29,6 +30,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const data = await dbAsCurrentUser(async (tx, u) => {
     const [conn] = await tx`SELECT id, status, last_sync_at, last_success_at, last_error, last_error_at FROM connections WHERE provider = 'mail' AND user_id = ${u.userId}`;
     const counts = (await tx`SELECT status, count(*)::int AS n FROM inbox_items WHERE owner_id = ${u.userId} GROUP BY status`).reduce<Record<string, number>>((a, r) => ({ ...a, [String(r.status)]: Number(r.n) }), {});
+    if (view === "tableau") return { conn, counts, rows: [] as Record<string, unknown>[] };
     if (view === "brouillons") {
       const rows = await tx`SELECT d.*, p.code AS project_code FROM email_drafts d LEFT JOIN projects p ON p.id = d.project_id
         ORDER BY (d.status IN ('brouillon','echec')) DESC, d.updated_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
@@ -58,16 +60,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
       </div>
       {recentError && <Alert tone={c.status === "erreur" ? "danger" : "warn"} className="mb-4">{t("inbox.mail.lastError", { date: dt(c.last_error_at) })} <span className="font-mono text-xs">{String(c.last_error)}</span></Alert>}
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("inbox.title")}>
-        {VIEWS.map((v) => (
-          <Link key={v} href={`/inbox?view=${v}`} aria-current={view === v ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", view === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {t(`inbox.views.${v}`)}{v !== "brouillons" && data.counts[v] ? ` (${data.counts[v]})` : ""}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("inbox.title")} current={view} tabs={VIEWS.map((v) => ({ key: v, href: `/inbox?view=${v}`,
+        label: `${t(`inbox.views.${v}`)}${v !== "brouillons" && v !== "tableau" && data.counts[v] ? ` (${data.counts[v]})` : ""}` }))} />
 
-      {view === "brouillons" ? (
+      {view === "tableau" ? <InboxDashboard conn={c as never} connInError={!!recentError} /> : view === "brouillons" ? (
         list.length === 0 ? <EmptyState title={t("inbox.draft.empty")} /> : (
           <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
             { key: "s", header: t("inbox.draft.subject"), render: (r) => <><span className="font-medium">{String(r.subject)}</span>
@@ -96,7 +92,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           )}
         </>
       )}
-      <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} params={{ view, q: sp.q }} basePath="/inbox" />
+      {view !== "tableau" && <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} params={{ view, q: sp.q }} basePath="/inbox" />}
     </>
   );
 }

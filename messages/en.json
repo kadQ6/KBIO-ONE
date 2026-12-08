@@ -1778,6 +1778,7 @@
     "title": "K'Inbox",
     "subtitle": "Emails, files and notes to file. Nothing is filed without your validation.",
     "views": {
+      "tableau": "Dashboard",
       "a_traiter": "To process",
       "rattache": "Filed",
       "ignore": "Ignored",
@@ -2949,5 +2950,65 @@
       "intervention": "Interventions",
       "tool": "Tools"
     }
+  },
+  "inboxDash": {
+    "pending": "To process",
+    "oldest": "oldest: {days} d",
+    "pendingNone": "nothing pending",
+    "stale": "{n} older than {days} d",
+    "arrivals": "Received in 30 days",
+    "arrivalsSub": "emails, files and notes",
+    "vsPrev": "{pct}% vs previous 30 d",
+    "arrivalsChart": "Items received per day over 14 days",
+    "attached": "Attached (30 d)",
+    "attachedRate": "{pct}% of sorted items",
+    "attachedNone": "no item sorted",
+    "drafts": "Pending replies",
+    "draftsSub": "{n} draft(s) to send",
+    "draftsFailed": "{n} failed",
+    "focus": "Do now",
+    "focusEmpty": "Inbox up to date: nothing to sort.",
+    "more": "Other items to process",
+    "since": "{days} d ago",
+    "connError": "Mailbox in error",
+    "connErrorSub": "synchronisation is interrupted",
+    "draftFailed": "sending failed",
+    "cta": {
+      "reconnect": "Reconnect",
+      "retry": "Retry",
+      "validate": "Validate",
+      "process": "Process"
+    },
+    "bySource": "Arrivals by source (30 d)",
+    "bySourceChart": "Items received by source over 30 days",
+    "noArrivals": "No item received in 30 days.",
+    "byConfidence": "Suggestions to validate",
+    "byConfidenceChart": "Items to process by suggestion confidence",
+    "byConfidenceSub": "High confidence: the proposed link can be checked in one click."
+  },
+  "fieldDash": {
+    "month": "Interventions this month",
+    "monthSub": "completed or validated",
+    "vsLastMonth": "{pct}% vs last month",
+    "weeksChart": "Completed interventions per week over 8 weeks",
+    "weekTitle": "Week of {date}: {n}",
+    "drafts": "Synced drafts",
+    "draftsSub": "saved on the server",
+    "none": "none",
+    "toFinish": "to finish",
+    "toValidate": "Awaiting validation",
+    "toValidateSub": "completed, to be validated by the manager",
+    "hours": "Hours logged (30 d)",
+    "hoursSub": "{n} project(s) available in the field",
+    "focusEmpty": "No ongoing intervention.",
+    "more": "Other ongoing interventions",
+    "cta": {
+      "finish": "Finish",
+      "open": "Open"
+    },
+    "byType": "By type (90 d)",
+    "byTypeChart": "Interventions by type over 90 days",
+    "noRecent": "No intervention in 90 days.",
+    "resultsSub": "Results: {reserves} compliant with reservations, {nc} non-compliant."
   }
 }

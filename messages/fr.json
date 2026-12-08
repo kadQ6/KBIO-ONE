@@ -1778,6 +1778,7 @@
     "title": "K'Inbox",
     "subtitle": "Emails, fichiers et notes à rattacher. Rien n'est rattaché sans votre validation.",
     "views": {
+      "tableau": "Tableau de bord",
       "a_traiter": "À traiter",
       "rattache": "Rattachés",
       "ignore": "Ignorés",
@@ -2949,5 +2950,65 @@
       "intervention": "Interventions",
       "tool": "Outillage"
     }
+  },
+  "inboxDash": {
+    "pending": "À traiter",
+    "oldest": "le plus ancien : {days} j",
+    "pendingNone": "rien en attente",
+    "stale": "{n} de plus de {days} j",
+    "arrivals": "Reçus sur 30 jours",
+    "arrivalsSub": "emails, fichiers et notes",
+    "vsPrev": "{pct} % vs 30 j précédents",
+    "arrivalsChart": "Éléments reçus par jour sur 14 jours",
+    "attached": "Rattachés (30 j)",
+    "attachedRate": "{pct} % des éléments triés",
+    "attachedNone": "aucun élément trié",
+    "drafts": "Réponses en attente",
+    "draftsSub": "{n} brouillon(s) à envoyer",
+    "draftsFailed": "{n} en échec",
+    "focus": "À faire maintenant",
+    "focusEmpty": "Inbox à jour : rien à trier.",
+    "more": "Autres éléments à traiter",
+    "since": "il y a {days} j",
+    "connError": "Messagerie en erreur",
+    "connErrorSub": "la synchronisation est interrompue",
+    "draftFailed": "envoi en échec",
+    "cta": {
+      "reconnect": "Reconnecter",
+      "retry": "Réessayer",
+      "validate": "Valider",
+      "process": "Traiter"
+    },
+    "bySource": "Arrivées par source (30 j)",
+    "bySourceChart": "Nombre d'éléments reçus par source sur 30 jours",
+    "noArrivals": "Aucun élément reçu sur 30 jours.",
+    "byConfidence": "Suggestions à valider",
+    "byConfidenceChart": "Éléments à traiter par niveau de confiance de la suggestion",
+    "byConfidenceSub": "Confiance haute : le rattachement proposé est vérifiable en un clic."
+  },
+  "fieldDash": {
+    "month": "Interventions ce mois",
+    "monthSub": "terminées ou validées",
+    "vsLastMonth": "{pct} % vs mois dernier",
+    "weeksChart": "Interventions terminées par semaine sur 8 semaines",
+    "weekTitle": "Semaine du {date} : {n}",
+    "drafts": "Brouillons synchronisés",
+    "draftsSub": "enregistrés sur le serveur",
+    "none": "aucun",
+    "toFinish": "à terminer",
+    "toValidate": "En attente de validation",
+    "toValidateSub": "terminées, à valider par le responsable",
+    "hours": "Heures saisies (30 j)",
+    "hoursSub": "{n} projet(s) accessible(s) sur le terrain",
+    "focusEmpty": "Aucune intervention en cours.",
+    "more": "Autres interventions en cours",
+    "cta": {
+      "finish": "Terminer",
+      "open": "Ouvrir"
+    },
+    "byType": "Par type (90 j)",
+    "byTypeChart": "Interventions par type sur 90 jours",
+    "noRecent": "Aucune intervention sur 90 jours.",
+    "resultsSub": "Résultats : {reserves} conforme(s) avec réserves, {nc} non conforme(s)."
   }
 }

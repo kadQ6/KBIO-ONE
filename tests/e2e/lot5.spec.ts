@@ -98,7 +98,7 @@ test.describe("recette 5 — K'Inbox et messagerie (lot 5)", () => {
       await imap.append(folder, msg("Amina <amina@exemple.test>", `Réception ${PROJECT} ${id}`, `${id}@exemple.test`));
       await imap.append(folder, msg("pub@inconnu.test", `Promo ${id}`, `p${id}@inconnu.test`));
 
-      await page.goto("/inbox");
+      await page.goto("/inbox?view=a_traiter");
       await page.getByRole("button", { name: "Synchroniser" }).click();
       await expect(page.getByText("2 lu(s), 1 importé(s), 0 doublon(s), 1 ignoré(s).")).toBeVisible();
       await page.getByRole("button", { name: "Synchroniser" }).click();
@@ -126,7 +126,7 @@ test.describe("recette 5 — K'Inbox et messagerie (lot 5)", () => {
       await page.goto("/inbox/connection");
       await page.getByRole("button", { name: "Déconnecter" }).click();
       await expect(page.getByText("Déconnectée").first()).toBeVisible();
-      await page.goto("/inbox");
+      await page.goto("/inbox?view=a_traiter");
       await expect(page.getByRole("button", { name: "Synchroniser" })).toHaveCount(0);
       await expect(page.getByRole("link", { name: new RegExp(`Réception ${PROJECT} ${id}`) })).toBeVisible();
     } finally {
