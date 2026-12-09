@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   AutoMatchButton, ConvertButton, CopyDraft, MatchControls, NewVersionButtons, QuoteImport, RowDelete, StageChanger, SupplierSteps, ValidateVersionButton,
 } from "./opportunity-client";
+import { loadOpportunityDashboard, OpportunityDashboard } from "./opportunity-dashboard";
 
 const TABS = ["synthese", "besoins", "consultation", "devis", "comparatif", "offre"] as const;
 type Tab = (typeof TABS)[number];
@@ -51,10 +52,12 @@ export default async function OpportunityPage({ params, searchParams }: { params
     const q: Record<string, R[]> = {};
     let cmp: ReturnType<typeof compare> | null = null;
     let cmpData: Awaited<ReturnType<typeof loadComparisonData>> | null = null;
+    let dash: Awaited<ReturnType<typeof loadOpportunityDashboard>> | null = null;
     if (tab === "synthese") {
       q.history = await tx`SELECT h.*, h.from_stage::text AS from_s, h.to_stage::text AS to_s, u.full_name AS author FROM opportunity_stage_history h
         LEFT JOIN users u ON u.id = h.changed_by WHERE opportunity_id = ${id} ORDER BY id DESC LIMIT 20`;
       q.tenders = await tx`SELECT id, title, reference, deadline, source_url FROM tenders WHERE opportunity_id = ${id}`;
+      dash = await loadOpportunityDashboard(tx, id);
     } else if (tab === "besoins") {
       q.reqs = await tx`SELECT * FROM requirements WHERE opportunity_id = ${id} ORDER BY lot, line_no`;
     } else if (tab === "consultation") {
@@ -73,11 +76,12 @@ export default async function OpportunityPage({ params, searchParams }: { params
         WHERE r.opportunity_id = ${id} AND m.validated) AS ok`;
       q.meta = [{ canBest: !!hasBest?.ok }];
     }
-    return { opp, options, q, cmp, cmpData };
+    return { opp, options, q, cmp, cmpData, dash };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "opportunity", id));
-  const { opp: o, options, q, cmp, cmpData } = data;
+  const { opp: o, options, q, cmp, cmpData, dash } = data;
+  const today = new Date().toISOString().slice(0, 10);
   const oppCtx = { opportunity_id: id };
   const editable = canEdit && !o.project_id;
 
@@ -113,8 +117,9 @@ export default async function OpportunityPage({ params, searchParams }: { params
         ))}
       </nav>
 
+      {tab === "synthese" && dash && <OpportunityDashboard id={id} o={o as R} dash={dash} today={today} canEdit={editable} />}
       {tab === "synthese" && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div id="opportunite-fiche" className="grid scroll-mt-20 gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
             {o.stage === "gagne" && canEdit && !o.project_id && (
               <Alert tone="info"><p className="mb-2">{t("business.convertHint")}</p><ConvertButton oppId={id} /></Alert>

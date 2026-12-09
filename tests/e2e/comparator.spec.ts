@@ -37,7 +37,7 @@ test.describe("Achats — comparateur de devis", () => {
     const oppId = page.url().split("?")[0]!.split("/").pop()!;
 
     // Deux devis en euros : A = 4×2 500 + 10×800 = 18 000 ; B = 4×3 000 + 10×700 = 19 000
-    await page.getByRole("link", { name: "Devis" }).click();
+    await page.getByRole("link", { name: "Devis", exact: true }).click();
     await importQuote(page, `cmp-a-${id}.csv`, "Réf.;Désignation;Qté;PU HT\nMON-100;Moniteur patient;4;2 500,00\nPSE-200;Pousse seringue;10;800,00\n", supA);
     await importQuote(page, `cmp-b-${id}.csv`, "Réf.;Désignation;Qté;PU HT\nMON-100;Moniteur patient;4;3 000,00\nPSE-200;Pousse seringue;10;700,00\n", supB);
 

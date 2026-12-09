@@ -3291,5 +3291,65 @@
       "generate": "Generate",
       "validate": "Validate"
     }
+  },
+  "opportunityDash": {
+    "stage": "Sales stage",
+    "since": "for {days} d",
+    "noHistory": "no recorded stage change",
+    "stageRing": "Stage {n} of {total} in the pipeline",
+    "weighted": "Weighted amount",
+    "weightedSub": "estimated {amount} × probability {prob}",
+    "noAmount": "amount and probability to fill in",
+    "deadline": "Submission due",
+    "nextAction": "next action on {date}",
+    "noNextAction": "no dated next action",
+    "answers": "Supplier answers",
+    "answersSub": "{quotes} quote(s) · {reqs} requirement line(s)",
+    "answersRing": "{ok} answers out of {total} consulted suppliers",
+    "focus": "To do now",
+    "allClear": "Nothing urgent: file up to date for this stage",
+    "closed": "Opportunity closed",
+    "more": "+ {n} more item(s)",
+    "goNoGo": "Go/No-Go decision pending",
+    "goNoGoSub": "The opportunity awaits a decision before consultation",
+    "deadlineFocus": "Submission deadline on {date}",
+    "rfqLate": "Late consultation: {title}",
+    "waiting": "{n} supplier(s) without answer",
+    "convert": "Convert to project",
+    "convertSub": "Won opportunity not yet converted into a project",
+    "file": "File ({ok}/{total})",
+    "done": "done",
+    "todo": "to do",
+    "suppliers": "Consulted suppliers",
+    "suppliersChart": "Consulted suppliers by status",
+    "noSuppliers": "No supplier consulted.",
+    "step": {
+      "amount": "Amount and probability",
+      "requirements": "Requirement lines",
+      "suppliers": "Suppliers consulted",
+      "quotes": "Quotes received",
+      "comparison": "Comparison validated",
+      "offer": "Validated offer version"
+    },
+    "why": {
+      "amount": "Without them, the opportunity counts 0 in the weighted pipeline",
+      "requirements": "No requirement line to consult suppliers",
+      "suppliers": "No supplier consulted for this opportunity",
+      "quotes": "No supplier quote recorded",
+      "comparison": "No validated requirement / quote match",
+      "offer": "No validated offer version (required for “offer sent”)"
+    },
+    "cta": {
+      "fill": "Fill in",
+      "add": "Add",
+      "consult": "Consult",
+      "compare": "Compare",
+      "validate": "Validate",
+      "decide": "Decide",
+      "open": "Open",
+      "update": "Update",
+      "remind": "Remind",
+      "convert": "Convert"
+    }
   }
 }

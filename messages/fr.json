@@ -3291,5 +3291,65 @@
       "generate": "Générer",
       "validate": "Valider"
     }
+  },
+  "opportunityDash": {
+    "stage": "Étape commerciale",
+    "since": "depuis {days} j",
+    "noHistory": "aucun changement d'étape historisé",
+    "stageRing": "Étape {n} sur {total} du pipeline",
+    "weighted": "Montant pondéré",
+    "weightedSub": "estimé {amount} × probabilité {prob}",
+    "noAmount": "montant et probabilité à renseigner",
+    "deadline": "Échéance de remise",
+    "nextAction": "prochaine action le {date}",
+    "noNextAction": "aucune prochaine action datée",
+    "answers": "Réponses fournisseurs",
+    "answersSub": "{quotes} devis · {reqs} ligne(s) de besoin",
+    "answersRing": "{ok} réponses sur {total} fournisseurs consultés",
+    "focus": "À faire maintenant",
+    "allClear": "Rien d'urgent : dossier à jour pour cette étape",
+    "closed": "Opportunité close",
+    "more": "+ {n} autre(s) point(s)",
+    "goNoGo": "Décision Go/No-Go à prendre",
+    "goNoGoSub": "L'opportunité attend un arbitrage avant consultation",
+    "deadlineFocus": "Date limite de remise le {date}",
+    "rfqLate": "Consultation en retard : {title}",
+    "waiting": "{n} fournisseur(s) sans réponse",
+    "convert": "Convertir en projet",
+    "convertSub": "Opportunité gagnée, pas encore transformée en projet",
+    "file": "Dossier ({ok}/{total})",
+    "done": "fait",
+    "todo": "à faire",
+    "suppliers": "Fournisseurs consultés",
+    "suppliersChart": "Répartition des fournisseurs consultés par statut",
+    "noSuppliers": "Aucun fournisseur consulté.",
+    "step": {
+      "amount": "Montant et probabilité",
+      "requirements": "Lignes de besoin",
+      "suppliers": "Fournisseurs consultés",
+      "quotes": "Devis reçus",
+      "comparison": "Comparatif validé",
+      "offer": "Version d'offre validée"
+    },
+    "why": {
+      "amount": "Sans eux, l'opportunité compte 0 dans le pipeline pondéré",
+      "requirements": "Aucune ligne de besoin pour consulter les fournisseurs",
+      "suppliers": "Aucun fournisseur consulté pour cette opportunité",
+      "quotes": "Aucun devis fournisseur enregistré",
+      "comparison": "Aucun rapprochement besoin / devis validé",
+      "offer": "Aucune version d'offre validée (requise pour « offre envoyée »)"
+    },
+    "cta": {
+      "fill": "Renseigner",
+      "add": "Ajouter",
+      "consult": "Consulter",
+      "compare": "Comparer",
+      "validate": "Valider",
+      "decide": "Décider",
+      "open": "Ouvrir",
+      "update": "Mettre à jour",
+      "remind": "Relancer",
+      "convert": "Convertir"
+    }
   }
 }

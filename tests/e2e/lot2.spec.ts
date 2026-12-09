@@ -56,7 +56,7 @@ test.describe("recette 1 — business (lot 2)", () => {
     const oppUrl = page.url().split("?")[0]!;
 
     // Besoins
-    await page.getByRole("link", { name: "Besoins" }).click();
+    await page.getByRole("link", { name: "Besoins", exact: true }).click();
     for (const [ref, des, qty] of [["MON-100", "Moniteur multiparamétrique", "4"], ["PSE-200", "Pousse-seringue électrique", "10"]]) {
       await page.getByRole("button", { name: "Nouvelle ligne de besoin" }).click();
       await page.fill("dialog[open] #f-requirement-reference", ref!);
@@ -67,12 +67,12 @@ test.describe("recette 1 — business (lot 2)", () => {
     }
 
     // Devis importés (CSV), deux devises
-    await page.getByRole("link", { name: "Devis" }).click();
+    await page.getByRole("link", { name: "Devis", exact: true }).click();
     await importQuote(page, { name: `devis-a-${id}.csv`, body: `Réf.;Désignation;Qté;PU HT\nMON-100;Moniteur patient;4;2 500,00\nPSE-200;Pousse seringue;10;800,00\n` }, supA, "EUR");
     await importQuote(page, { name: `devis-b-${id}.csv`, body: `Ref,Description,Qty,Unit price\nMON-100,Patient monitor,4,3000\nXX-1,Infusion pump syringe driver electric,10,700\n` }, supB, "USD");
 
     // Comparatif : rapprochement auto, validation des suggestions, meilleur prix
-    await page.getByRole("link", { name: "Comparatif" }).click();
+    await page.getByRole("link", { name: "Comparatif", exact: true }).click();
     await page.getByRole("button", { name: "Rapprocher automatiquement" }).click();
     await expect(page.getByText(/rapprochement\(s\) proposé\(s\)/)).toBeVisible();
     while (await page.getByRole("button", { name: "Valider", exact: true }).count()) {
@@ -85,7 +85,7 @@ test.describe("recette 1 — business (lot 2)", () => {
     expect((await exp).suggestedFilename()).toBe("comparatif.xlsx");
 
     // Offre depuis les meilleurs prix, validation (immuable)
-    await page.getByRole("link", { name: "Offre" }).click();
+    await page.getByRole("link", { name: "Offre", exact: true }).click();
     await page.getByRole("button", { name: "Nouvelle version depuis les meilleurs prix" }).click();
     await expect(page.getByText("Prix total HT")).toBeVisible();
     await page.getByRole("button", { name: "Valider cette version" }).click();
