@@ -24,6 +24,7 @@ import { PurchasesTab, loadPurchases } from "./purchases-tab";
 import { TechniqueTab, loadTechnique } from "./technique-tab";
 import { DocumentsTab, loadDocuments } from "./documents-tab";
 import { ReportingTab, loadReports } from "./reporting-tab";
+import { ProjectDashboard, loadProjectDashboard, type ProjectDashboardData } from "./synthese-dashboard";
 import { ProjectSiteLink, ProjectSiteUnlink } from "@/components/gmao/gmao-client";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 
@@ -56,18 +57,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     const requested = PROJECT_TABS.includes(sp.tab as ProjectTab) ? (sp.tab as ProjectTab) : "synthese";
     const tab: ProjectTab = hidden.has(requested) || denied.has(requested) ? "synthese" : requested;
     const options = await loadOptions(tx, ["users", "sites", "milestones", "organizations", "entities"], { projectId: id });
-    const counts = (await tx`SELECT
-        (SELECT count(*)::int FROM actions WHERE project_id = ${id} AND status IN ('a_faire','en_cours','bloquee')) AS open_actions,
-        (SELECT count(*)::int FROM risks WHERE project_id = ${id} AND status <> 'clos') AS open_risks,
-        (SELECT count(*)::int FROM reservations WHERE project_id = ${id} AND status <> 'levee' AND is_blocking) AS blocking,
-        (SELECT title || '|' || due_date FROM milestones WHERE project_id = ${id} AND status NOT IN ('atteint','annule') ORDER BY due_date LIMIT 1) AS next_ms`)[0]!;
     const q: Record<string, R[]> = {};
     let purchases: Awaited<ReturnType<typeof loadPurchases>> | null = null;
     let finance: Awaited<ReturnType<typeof loadProjectFinanceTab>> | null = null;
     let technique: Awaited<ReturnType<typeof loadTechnique>> | null = null;
     let documents: Awaited<ReturnType<typeof loadDocuments>> | null = null;
     let reports: Awaited<ReturnType<typeof loadReports>> | null = null;
+    let dash: ProjectDashboardData | null = null;
     if (tab === "synthese") {
+      dash = await loadProjectDashboard(tx, id, today);
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
       q.sites = await tx`SELECT s.id, s.name FROM project_sites ps JOIN sites s ON s.id = ps.site_id WHERE ps.project_id = ${id} ORDER BY s.name`;
@@ -99,16 +97,15 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     } else if (tab === "equipe") {
       q.members = await tx`SELECT pm.*, u.full_name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ${id} ORDER BY pm.project_role, u.full_name`;
     }
-    return { project, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents, reports };
+    return { project, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "project", id));
-  const { project: p, tab, hidden, denied, options, counts, q, purchases, finance, technique, documents, reports } = data;
+  const { project: p, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
   const ctx = { project_id: id };
   const visibleTabs = PROJECT_TABS.filter((x) => !hidden.has(x) && !denied.has(x));
-  const [msTitle, msDue] = counts.next_ms ? String(counts.next_ms).split("|") : [];
 
   return (
     <>
@@ -149,26 +146,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         return <div className="mb-3 flex justify-end"><DataMenu kind={k ?? undefined} projectId={id} {...acc} canImport={acc.canImport && canWrite} /></div>;
       })()}
 
+      {tab === "synthese" && dash && <ProjectDashboard id={id} data={dash} today={today} />}
       {tab === "synthese" && (
         <div className="grid gap-4 lg:grid-cols-3">
           <div className="space-y-4 lg:col-span-2">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                { label: t("projects.openActions"), value: counts.open_actions, href: "actions", alert: false },
-                { label: t("projects.openRisks"), value: counts.open_risks, href: "risques", alert: false },
-                { label: t("projects.blockingReservations"), value: counts.blocking, href: "risques", alert: counts.blocking > 0 },
-              ].map((k) => (
-                <Link key={k.label} href={`/projects/${id}?tab=${k.href}`} className="rounded-lg border border-border bg-surface p-3 hover:bg-surface-2">
-                  <p className="text-xs text-muted">{k.label}</p>
-                  <p className={cn("text-2xl font-semibold", k.alert && "text-danger")}>{k.value}</p>
-                </Link>
-              ))}
-              <Link href={`/projects/${id}?tab=planning`} className="rounded-lg border border-border bg-surface p-3 hover:bg-surface-2">
-                <p className="text-xs text-muted">{t("projects.nextMilestone")}</p>
-                {msTitle ? <p className={cn("text-sm font-medium", msDue! < today && "text-danger")}>{msTitle}<span className="block text-xs text-muted">{d(msDue)}</span></p>
-                  : <p className="text-sm text-muted">{t("projects.noMilestone")}</p>}
-              </Link>
-            </div>
             <Card>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 {[

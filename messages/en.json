@@ -3179,5 +3179,35 @@
     "byKindChart": "Documents by type",
     "byKindSub": "Received file: file or email attached from the Inbox (original kept).",
     "list": "All documents"
+  },
+  "projectDash": {
+    "milestones": "Milestones reached",
+    "milestonesRing": "{reached} of {total} milestone(s) reached",
+    "next": "next: {title}, {date}",
+    "late": "{n} late",
+    "blocked": "{n} blocked",
+    "noBlocked": "none blocked",
+    "risks": "Open risks",
+    "critical": "{n} critical",
+    "blocking": "{n} blocking reservation(s)",
+    "activity": "Log (30 d)",
+    "activitySub": "project log entries",
+    "activityChart": "Log entries per week over 8 weeks",
+    "weekTitle": "Week of {date}: {n}",
+    "focus": "Do now",
+    "focusEmpty": "Nothing blocking or late on this project.",
+    "blockingSince": "blocking reservation since {date}",
+    "lateBy": "due {date} · {days} d late",
+    "criticity": "criticity {n} / 25",
+    "cta": {
+      "lift": "Lift",
+      "replan": "Reschedule",
+      "handle": "Handle",
+      "mitigate": "Mitigate"
+    },
+    "chipActions": "Late actions",
+    "chipRisks": "Critical risks",
+    "schedule": "Schedule",
+    "lateShort": "late"
   }
 }

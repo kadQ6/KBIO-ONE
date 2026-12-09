@@ -3179,5 +3179,35 @@
     "byKindChart": "Répartition des documents par type",
     "byKindSub": "Pièce reçue : fichier ou email rattaché depuis l'Inbox (original conservé).",
     "list": "Tous les documents"
+  },
+  "projectDash": {
+    "milestones": "Jalons atteints",
+    "milestonesRing": "{reached} jalon(s) atteint(s) sur {total}",
+    "next": "prochain : {title}, {date}",
+    "late": "{n} en retard",
+    "blocked": "{n} bloquée(s)",
+    "noBlocked": "aucune bloquée",
+    "risks": "Risques ouverts",
+    "critical": "dont {n} critique(s)",
+    "blocking": "{n} réserve(s) bloquante(s)",
+    "activity": "Journal (30 j)",
+    "activitySub": "entrées du journal de bord",
+    "activityChart": "Entrées du journal par semaine sur 8 semaines",
+    "weekTitle": "Semaine du {date} : {n}",
+    "focus": "À faire maintenant",
+    "focusEmpty": "Rien de bloquant ni en retard sur ce projet.",
+    "blockingSince": "réserve bloquante depuis le {date}",
+    "lateBy": "prévu le {date} · {days} j de retard",
+    "criticity": "criticité {n} / 25",
+    "cta": {
+      "lift": "Lever",
+      "replan": "Replanifier",
+      "handle": "Traiter",
+      "mitigate": "Atténuer"
+    },
+    "chipActions": "Actions en retard",
+    "chipRisks": "Risques critiques",
+    "schedule": "Échéancier",
+    "lateShort": "en retard"
   }
 }
