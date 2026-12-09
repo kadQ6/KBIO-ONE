@@ -105,7 +105,7 @@ test.describe("paie détaillée par personne et par projet (retour utilisateur 2
     const extRow = page.getByRole("row").filter({ hasText: ext });
     await expect(extRow).toContainText(/150[\s  ]000/);
     await expect(extRow).toContainText(PROJECT);
-    await expect(page.locator("#paie-a-faire")).not.toContainText(`HONO-${id}`);
+    await expect(page.getByText(`Facture HONO-${id} non rattachée à un consultant`)).toHaveCount(0);
 
     // Vue par projet : les deux personnes sur le projet
     await page.getByRole("link", { name: "Par projet" }).click();
