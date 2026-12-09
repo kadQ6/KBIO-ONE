@@ -76,7 +76,7 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
 
   // À faire maintenant : approuver, vérifier une facture au-delà de la commande, relancer, réceptionner
   type Focus = { key: string; kind: FocusKind; title: string; sub: string; href: string; cta: string };
-  const poHref = (p: PO) => `/projects/${p.project_id}?tab=achats`;
+  const poHref = (p: PO) => `/purchases/orders/${p.id}`;
   const candidates: Focus[] = [
     ...(canApprove ? toApprove.map((p) => ({ key: `a-${p.id}`, kind: "po" as const, title: `${p.reference} · ${p.supplier}`, href: poHref(p), cta: t("purchasesDash.cta.approve"),
       sub: `${p.code} · ${money(p.amount, p.currency)} · ${t("purchasesDash.since", { days: age(p.day) })}` })) : []),

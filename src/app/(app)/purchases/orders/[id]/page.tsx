@@ -1,0 +1,80 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { DataTable } from "@/components/list/data-table";
+import { StatusBadge } from "@/components/status-badges";
+import { Card, EmptyState, PageHeader } from "@/components/ui/feedback";
+import { requirePage } from "@/lib/auth/guards";
+import { can } from "@/lib/auth/permissions";
+import { dbAsCurrentUser } from "@/lib/auth/session";
+import { loadOptions } from "@/lib/queries/options";
+import { PoCard } from "../../../projects/[id]/purchases-tab";
+import { PoDashboard } from "./po-dashboard";
+
+export const metadata = { title: "Commande" };
+type R = Record<string, unknown>;
+
+/** Fiche commande (2026-12-09) : tableau de bord (flux demande → facture), lignes et réceptions, factures rattachées (si droits finances). */
+export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requirePage("purchases.view");
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const t = await getTranslations();
+  const fmt = await getFormatter();
+  const seeFinance = can(user.role, "finance.project");
+  const data = await dbAsCurrentUser(async (tx) => {
+    const [po] = await tx`SELECT po.*, o.name AS supplier_name, u.full_name AS approver, p.code AS project_code, p.title AS project_title,
+        p.currency AS project_currency, p.status AS project_status
+      FROM purchase_orders po JOIN organizations o ON o.id = po.supplier_org_id JOIN projects p ON p.id = po.project_id
+      LEFT JOIN users u ON u.id = po.approved_by WHERE po.id = ${id}`;
+    if (!po) return null;
+    const lines = await tx`SELECT * FROM po_lines WHERE po_id = ${id} ORDER BY line_no`;
+    const receipts = await tx`SELECT r.*, u.full_name AS author FROM receipts r JOIN po_lines l ON l.id = r.po_line_id
+      LEFT JOIN users u ON u.id = r.created_by WHERE l.po_id = ${id} ORDER BY r.received_on DESC`;
+    const invoices = seeFinance ? await tx`SELECT id, number, kind, status, issue_date::text AS issue_date, due_date::text AS due_date, amount_ht::text AS amount_ht, currency
+      FROM invoices WHERE po_id = ${id} ORDER BY issue_date DESC` : [];
+    const billed = seeFinance ? await tx`SELECT po_id, sum(CASE WHEN kind = 'avoir' THEN -1 ELSE 1 END * amount_ht)::text AS ht FROM invoices
+      WHERE po_id = ${id} AND status = 'validee' GROUP BY po_id` : [];
+    const options = await loadOptions(tx, ["suppliers"]);
+    return { po, lines, receipts, invoices, billed, options };
+  });
+  if (!data) notFound();
+  const { po } = data;
+  const currency = String(po.project_currency);
+  const canEdit = can(user.role, "purchases.edit") && po.project_status !== "cloture_final";
+  const today = new Date().toISOString().slice(0, 10);
+  const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
+
+  return (
+    <>
+      <nav className="mb-1 text-xs text-muted">
+        <Link href={`/projects/${po.project_id}?tab=achats`} className="hover:underline">{String(po.project_code)} — {t("finance.po.title")}</Link> / {String(po.reference)}
+      </nav>
+      <PageHeader title={t("poDash.title", { ref: String(po.reference) })}
+        description={<span className="inline-flex flex-wrap items-center gap-2"><StatusBadge kind="poStatus" value={String(po.status)} />
+          <span>{[po.supplier_name, `${po.project_code} — ${po.project_title}`].join(" · ")}</span></span>} />
+
+      <PoDashboard po={po as R} lines={data.lines as R[]} receipts={data.receipts as R[]} invoices={data.invoices as R[]} seeFinance={seeFinance}
+        projectCurrency={currency} today={today} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} canEdit={canEdit} />
+
+      <div id="commande-lignes" className="scroll-mt-20">
+        <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} />
+      </div>
+
+      {seeFinance && (
+        <Card className="mt-4">
+          <h2 id="commande-factures" className="mb-2 scroll-mt-20 text-sm font-semibold">{t("poDash.invoices")}</h2>
+          {data.invoices.length === 0 ? <EmptyState title={t("poDash.noInvoice")} /> : (
+            <DataTable rows={data.invoices as R[]} rowKey={(i) => String(i.id)} columns={[
+              { key: "n", header: t("fields.number"), render: (i) => <Link href={`/finance/invoices/${i.id}`} className="text-accent hover:underline">{String(i.number)}</Link> },
+              { key: "st", header: t("fields.status"), render: (i) => <StatusBadge kind="invoiceStatus" value={String(i.status)} /> },
+              { key: "k", header: t("fields.kind"), hideOnMobile: true, render: (i) => t(`enums.invoiceKind.${i.kind}`) },
+              { key: "d", header: t("fields.issue_date"), hideOnMobile: true, render: (i) => fmt.dateTime(new Date(`${i.issue_date}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) },
+              { key: "ht", header: t("fields.amount_ht"), className: "whitespace-nowrap text-right", render: (i) => money(i.amount_ht, String(i.currency)) },
+            ]} />
+          )}
+        </Card>
+      )}
+    </>
+  );
+}

@@ -134,7 +134,7 @@ export function PurchasesGrid({ lines, canEdit }: { lines: GridLine[]; canEdit: 
               const first = !prev || prev.poId !== l.poId;
               return (
                 <tr key={l.id}>
-                  <td className="px-3">{first ? <Link href={`/projects/${l.projectId}?tab=achats`} className="font-medium hover:underline">{l.reference}</Link> : null}
+                  <td className="px-3">{first ? <Link href={`/purchases/orders/${l.poId}`} className="font-medium hover:underline">{l.reference}</Link> : null}
                     {first && <span className="ml-2 text-xs text-muted">{t(`enums.poStatus.${l.status}`)}</span>}</td>
                   <td className="px-3 font-mono text-xs text-muted">{first ? `${l.projectCode} · ${l.entity}` : ""}</td>
                   <td className="max-w-[200px] truncate px-3">{first ? l.supplier : ""}</td>

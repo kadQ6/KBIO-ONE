@@ -165,7 +165,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   // Décisions attendues : tout ce qui attend un arbitrage ou une validation de l'utilisateur
   const decisions = [
-    ...data.toApprove.map((po) => ({ key: `po-${po.id}`, kind: "po", href: `/projects/${po.project_id}?tab=achats`, code: String(po.code), label: `${po.reference} · ${po.supplier}` })),
+    ...data.toApprove.map((po) => ({ key: `po-${po.id}`, kind: "po", href: `/purchases/orders/${po.id}`, code: String(po.code), label: `${po.reference} · ${po.supplier}` })),
     ...data.goNoGo.map((o) => ({ key: `go-${o.id}`, kind: "gonogo", href: `/business/opportunities/${o.id}`, code: "", label: String(o.title) })),
     ...data.suspended.map((i) => ({ key: `au-${i.id}`, kind: "authorization", href: `/biomedical/interventions/${i.id}`, code: String(i.code), label: String(i.title) })),
     ...data.toValidate.map((i) => ({ key: `iv-${i.id}`, kind: "intervention", href: `/biomedical/interventions/${i.id}`, code: String(i.code), label: String(i.title) })),
@@ -340,7 +340,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       sub: `${m.code} · ${when(String(m.due_date))}` })),
     ...data.risks.map((r) => ({ key: `k-${r.id}`, kind: "risk" as const, title: String(r.title), href: `/projects/${r.project_id}?tab=risques`, cta: t("today.dash.cta.handle"),
       sub: `${r.code} · ${t("today.alertKind.risk")} (${r.criticity})` })),
-    ...data.toApprove.map((po) => ({ key: `po-${po.id}`, kind: "po" as const, title: `${po.reference} · ${po.supplier}`, href: `/projects/${po.project_id}?tab=achats`, cta: t("today.dash.cta.approve"),
+    ...data.toApprove.map((po) => ({ key: `po-${po.id}`, kind: "po" as const, title: `${po.reference} · ${po.supplier}`, href: `/purchases/orders/${po.id}`, cta: t("today.dash.cta.approve"),
       sub: `${po.code} · ${t("today.decisionKind.po")}` })),
     ...data.goNoGo.map((o) => ({ key: `go-${o.id}`, kind: "gonogo" as const, title: String(o.title), href: `/business/opportunities/${o.id}`, cta: t("today.dash.cta.decide"),
       sub: t("today.decisionKind.gonogo") })),
