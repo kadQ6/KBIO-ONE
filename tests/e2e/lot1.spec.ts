@@ -52,7 +52,7 @@ test.describe("parcours projet (lot 1)", () => {
     await expect(page.getByRole("button", { name: "Mise en service" })).toBeVisible();
 
     // Journal (saisie rapide) puis action issue du journal
-    await page.getByRole("link", { name: "Journal" }).click();
+    await page.getByRole("link", { name: "Journal", exact: true }).click();
     await page.fill("#f-activity-body", `Réunion de chantier ${id} : électricien attendu lundi.`);
     await page.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.getByText(`Réunion de chantier ${id}`)).toBeVisible();
@@ -106,7 +106,7 @@ test.describe("parcours projet (lot 1)", () => {
     await login(reader, "lecture@exemple.test");
     await reader.goto("/projects?q=bloc%20op%C3%A9ratoire");
     await reader.getByText("[FICTIF] Installation bloc opératoire").click();
-    await reader.getByRole("link", { name: "Journal" }).click();
+    await reader.getByRole("link", { name: "Journal", exact: true }).click();
     await expect(reader.getByText("Saisie rapide du journal")).toHaveCount(0);
 
     const other = await (await browser.newContext()).newPage();
