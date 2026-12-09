@@ -9,6 +9,7 @@ import { ChecklistItemForm, GmaoDelete, ReleaseReservation, StartChecklist } fro
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
+import { InterventionDashboard } from "@/components/biomedical/intervention-dashboard";
 import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
@@ -64,8 +65,10 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         {t("bio.itv.suspended", { date: dt(itv.suspended_at), reason: String(itv.suspended_reason ?? "—") })}</Alert>}
       {!open && <Alert tone="info" className="mb-4">{itv.status === "validee" ? t("bio.itv.locked") : t("bio.itv.cancelled")}</Alert>}
 
+      <InterventionDashboard data={data} baseRate={data.baseRate} />
+
       {/* Trois décisions distinctes : résultat technique, validation qualité, autorisation clinique */}
-      <div className="mb-6 grid gap-3 md:grid-cols-3">
+      <div id="decisions" className="mb-6 grid scroll-mt-20 gap-3 md:grid-cols-3">
         <Card>
           <p className="text-xs text-muted">{t("bio.itv.technical")}</p>
           <p className="mt-1">{itv.result ? <StatusBadge kind="interventionResult" value={String(itv.result)} /> : <span className="text-muted">{t("bio.pv.none")}</span>}</p>
@@ -94,7 +97,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         </Card>
       )}
 
-      <section className="mb-6">
+      <section id="equipements" className="mb-6 scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.itv.equipment")}</h2>
           {canEdit && <AddEquipmentByCode interventionId={id} />}
@@ -128,7 +131,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         })()}
       </section>
 
-      <section className="mb-6">
+      <section id="controles" className="mb-6 scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("gmao.ref.checklists")}</h2>
           {canEdit && <StartChecklist interventionId={id} protocols={data.options.protocols ?? []} equipment={data.options.equipment ?? []} />}
@@ -199,7 +202,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         )}
       </section>
 
-      <section className="mb-6">
+      <section id="reserves" className="mb-6 scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.itv.reservations")}</h2>
           {data.write && open && <CreateRecordButton kind="reservation" title={t("bio.itv.newReservation")} label={t("bio.itv.newReservation")} size="sm" variant="outline"
@@ -274,7 +277,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         )}
       </section>
 
-      <section className="mb-6">
+      <section id="signatures" className="mb-6 scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.itv.signatures")}</h2>
           {canEdit && <AddSignature interventionId={id} />}
@@ -289,7 +292,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
         )}
       </section>
 
-      <section className="mb-6">
+      <section id="pv" className="mb-6 scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.itv.reports")}</h2>
           {data.write && itv.status !== "annulee" && <GenerateReport interventionId={id} />}

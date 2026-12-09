@@ -3240,5 +3240,56 @@
     "byType": "Interventions par type (12 mois)",
     "byTypeChart": "Interventions par type sur 12 mois",
     "noIntervention": "Aucune intervention sur 12 mois."
+  },
+  "interventionDash": {
+    "progress": "Avancement du dossier",
+    "progressRing": "{ok} étape(s) sur {total}",
+    "nextStep": "prochaine étape : {step}",
+    "complete": "Dossier complet : intervention validée.",
+    "checks": "Contrôles",
+    "checksSub": "{missing} obligatoire(s) restant(s) · {measures} mesure(s)",
+    "noChecklist": "aucune check-list · {measures} mesure(s)",
+    "nok": "{n} point(s) non conforme(s)",
+    "reservations": "Réserves ouvertes",
+    "reservationsSub": "sur {total} au total",
+    "blocking": "{n} bloquante(s)",
+    "time": "Temps passé",
+    "timeSub": "{workers} intervenant(s) · {parts} sortie(s) de pièces",
+    "partsPending": "{n} réservation(s) de pièces en cours",
+    "focus": "Pour clôturer",
+    "byResult": "Résultat par équipement",
+    "byResultChart": "Équipements de l'intervention par résultat",
+    "noEquipment": "Aucun équipement rattaché.",
+    "notSet": "Non renseigné",
+    "step": {
+      "equipment": "Ajouter les équipements",
+      "result": "Renseigner le résultat technique",
+      "checks": "Compléter les contrôles obligatoires",
+      "reservations": "Lever les réserves bloquantes",
+      "signature": "Faire signer",
+      "finished": "Terminer l'intervention",
+      "report": "Générer le PV",
+      "validated": "Valider (qualité)"
+    },
+    "why": {
+      "equipment": "aucun équipement rattaché à l'intervention",
+      "result": "conforme, avec réserves ou non conforme",
+      "checks": "des points obligatoires de check-list sont sans réponse",
+      "reservations": "une réserve bloquante empêche l'autorisation clinique",
+      "signature": "aucune signature enregistrée",
+      "finished": "l'intervention est encore en brouillon",
+      "report": "aucun PV généré",
+      "validated": "validation par un responsable habilité"
+    },
+    "cta": {
+      "add": "Ajouter",
+      "fill": "Renseigner",
+      "complete": "Compléter",
+      "lift": "Voir",
+      "sign": "Signer",
+      "finish": "Terminer",
+      "generate": "Générer",
+      "validate": "Valider"
+    }
   }
 }

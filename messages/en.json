@@ -3240,5 +3240,56 @@
     "byType": "Interventions by type (12 months)",
     "byTypeChart": "Interventions by type over 12 months",
     "noIntervention": "No intervention in 12 months."
+  },
+  "interventionDash": {
+    "progress": "File progress",
+    "progressRing": "{ok} of {total} step(s)",
+    "nextStep": "next step: {step}",
+    "complete": "File complete: intervention validated.",
+    "checks": "Checks",
+    "checksSub": "{missing} mandatory left · {measures} measurement(s)",
+    "noChecklist": "no checklist · {measures} measurement(s)",
+    "nok": "{n} non-compliant item(s)",
+    "reservations": "Open reservations",
+    "reservationsSub": "of {total} in total",
+    "blocking": "{n} blocking",
+    "time": "Time spent",
+    "timeSub": "{workers} worker(s) · {parts} part issue(s)",
+    "partsPending": "{n} part reservation(s) pending",
+    "focus": "To close",
+    "byResult": "Result by equipment",
+    "byResultChart": "Intervention equipment by result",
+    "noEquipment": "No equipment attached.",
+    "notSet": "Not set",
+    "step": {
+      "equipment": "Add the equipment",
+      "result": "Set the technical result",
+      "checks": "Complete mandatory checks",
+      "reservations": "Lift blocking reservations",
+      "signature": "Get it signed",
+      "finished": "Finish the intervention",
+      "report": "Generate the report",
+      "validated": "Validate (quality)"
+    },
+    "why": {
+      "equipment": "no equipment attached to the intervention",
+      "result": "compliant, with reservations or non-compliant",
+      "checks": "mandatory checklist items are unanswered",
+      "reservations": "a blocking reservation prevents clinical authorization",
+      "signature": "no signature recorded",
+      "finished": "the intervention is still a draft",
+      "report": "no report generated",
+      "validated": "validation by an authorized manager"
+    },
+    "cta": {
+      "add": "Add",
+      "fill": "Fill in",
+      "complete": "Complete",
+      "lift": "View",
+      "sign": "Sign",
+      "finish": "Finish",
+      "generate": "Generate",
+      "validate": "Validate"
+    }
   }
 }
