@@ -428,7 +428,8 @@
     "needed_on": "Besoin le",
     "po_line_id": "Ligne de commande",
     "period": "Mois de paie",
-    "run_id": "Paie"
+    "run_id": "Paie",
+    "net_pay": "Net versé au salarié"
   },
   "enums": {
     "orgKind": {
@@ -1578,9 +1579,84 @@
         "paid": "Paie déjà payée : supprimez d'abord ses paiements (entité et devise non modifiables).",
         "sharedPayment": "Un paiement de cette facture règle aussi d'autres factures : corrigez-le d'abord dans Finances › Paiements.",
         "notEligible": "Seule une facture fournisseur non annulée et sans avoir peut être requalifiée en paie.",
-        "duplicate": "Une paie porte déjà cette référence pour cette entité."
+        "duplicate": "Une paie porte déjà cette référence pour cette entité.",
+        "lineDuplicate": "Ce salarié figure déjà sur cette paie.",
+        "notEmployee": "Seuls les salariés de l'entité figurent sur sa paie ; pour un consultant, rattachez ses factures.",
+        "notConsultant": "Seule une facture fournisseur se rattache à un consultant ; un salarié est payé par la paie."
       },
-      "bankLabel": "Paie {ref}"
+      "bankLabel": "Paie {ref}",
+      "hint2": "Coût employeur par salarié (lignes de paie) et factures des consultants externes rattachées à une personne. La répartition par projet vient des affectations RH du mois : aucune double saisie.",
+      "fromMonth": "Du mois",
+      "toMonth": "Au mois",
+      "detailed": "Détaillée : {n} salarié(s)",
+      "notDetailed": "Non détaillée par salarié",
+      "modes": {
+        "personnes": "Par personne",
+        "projets": "Par projet",
+        "versements": "Versements"
+      },
+      "staff": "Salariés",
+      "noStaff": "Aucune ligne de paie sur la période.",
+      "months": "Mois",
+      "byProject": "Répartition par projet",
+      "project": "Projet",
+      "people": "Personnes",
+      "offProject": "Hors projet",
+      "consultants": {
+        "title": "Consultants externes",
+        "empty": "Aucune facture de consultant rattachée sur la période.",
+        "invoices": "Factures",
+        "ht": "Montant HT",
+        "person": "Intervenant (consultant)",
+        "none": "— Aucun —"
+      },
+      "kpi": {
+        "staff": "Coût des salariés",
+        "staffSub": "{n} salarié(s), charges comprises",
+        "consultants": "Consultants (HT)",
+        "consultantsSub": "{n} consultant(s)",
+        "open": "{amount} restant à payer",
+        "allocated": "Part affectée aux projets",
+        "allocatedSub": "du coût salarié, selon les affectations RH",
+        "allocatedRing": "{pct} % affecté",
+        "projects": "Projets concernés",
+        "projectsSub": "avec coût salarié ou consultant"
+      },
+      "focus": {
+        "title": "À compléter",
+        "undetailed": "Paie {ref} non détaillée par salarié",
+        "detail": "Détailler",
+        "unlinked": "Facture {number} non rattachée à un consultant",
+        "link": "Rattacher",
+        "more": "et {n} autre(s)"
+      },
+      "lines": {
+        "title": "Paie {month} — {entity}",
+        "add": "Ajouter un salarié",
+        "prefill": "Préremplir depuis les salariés",
+        "cost": "Coût employeur",
+        "costSub": "{n} salarié(s), dont {charges} de charges",
+        "net": "Net versé",
+        "netSub": "{n} sur {total} ligne(s) renseignée(s)",
+        "amount": "Montant à décaisser",
+        "amountSub": "montant du versement de paie",
+        "gap": "Écart de {gap} avec le détail (net + charges)",
+        "noPayment": "Aucun paiement enregistré",
+        "settled": "Soldé",
+        "emptyHint": "Préremplissez depuis les salariés de l'entité (coût mensuel des taux RH), puis ajustez brut, charges et net d'après les bulletins.",
+        "byPerson": "Détail par salarié",
+        "empty": "Aucune ligne de paie.",
+        "person": "Salarié",
+        "gross": "Brut",
+        "charges": "Charges patronales",
+        "other": "Autres coûts",
+        "total": "Coût total",
+        "netCol": "Net",
+        "byProject": "Répartition par projet",
+        "noSplit": "Aucune affectation projet ce mois-ci : tout le coût est hors projet.",
+        "splitHint": "Calculée à partir des affectations RH du mois (Ressources › Équipes).",
+        "nothingToPrefill": "Aucun salarié à ajouter : tous sont présents, ou aucun n'a de taux de coût dans la devise de la paie pour ce mois."
+      }
     }
   },
   "bio": {
@@ -3529,6 +3605,13 @@
       "declare": "Déclarer",
       "prepare": "Préparer",
       "follow": "Suivre"
+    },
+    "upstream": "TVA pas encore récupérable",
+    "upstreamHint": "Seule la TVA des factures fournisseur validées entre dans le suivi. La TVA ci-dessous est portée par des commandes non encore facturées, des factures brouillon, ou manque sur une facture validée alors que sa commande en contient.",
+    "up": {
+      "po": "Commande : TVA sur la part non encore facturée (validez la facture fournisseur pour la suivre)",
+      "draft": "Facture brouillon : à valider pour entrer dans le suivi",
+      "notax": "Facture validée sans TVA alors que la commande en porte : vérifier la facture (montant de TVA de la commande indiqué)"
     }
   }
 }

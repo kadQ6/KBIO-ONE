@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { DeleteRow, InvoiceActions, InvoiceToPayroll, LinesFromPo } from "@/components/finance/finance-client";
+import { DeleteRow, InvoiceActions, InvoicePersonPicker, InvoiceToPayroll, LinesFromPo } from "@/components/finance/finance-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -33,7 +33,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
       FROM invoice_lines l LEFT JOIN po_lines pl ON pl.id = l.po_line_id WHERE l.invoice_id = ${id} ORDER BY l.position, l.created_at`;
     const options = await loadOptions(tx, ["organizations", "pos", "poLines"], { projectId: String(inv.project_id), poId: (inv.po_id as string | null) ?? undefined });
     const dash = await loadInvoiceDashboard(tx, id);
-    return { inv, lines, options, dash };
+    // Consultant : rattachement d'une facture fournisseur à une personne externe (coût par personne et par projet, données RH)
+    const linkable = inv.direction === "fournisseur" && inv.kind === "facture" && can(user.role, "hr.costs");
+    const person = linkable ? ((await tx`SELECT person_id FROM invoice_people WHERE invoice_id = ${id}`)[0]?.person_id as string | undefined) ?? null : null;
+    const externals = linkable ? (await loadOptions(tx, ["externals"], {})).externals ?? [] : [];
+    return { inv, lines, options, dash, linkable, person, externals };
   });
   if (!data) notFound();
   const { inv, lines } = data;
@@ -66,6 +70,10 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {inv.direction === "fournisseur" && inv.kind === "facture" && inv.status !== "annulee" && can(user.role, "hr.costs")
             && <InvoiceToPayroll invoiceId={id} number={String(inv.number)} after="/finance?view=paie" />}</span> : null} />
 
+      {data.linkable && (data.externals.length > 0 || data.person) && <div className="mb-4">
+        {can(user.role, "finance.edit") ? <InvoicePersonPicker invoiceId={id} personId={data.person} options={data.externals} />
+          : <p className="text-sm text-muted">{t("finance.payroll.consultants.person")} : {data.externals.find((o) => o.value === data.person)?.label ?? t("finance.payroll.consultants.none")}</p>}
+      </div>}
       <InvoiceDashboard inv={inv} lineCount={lines.length} issues={issues} dash={data.dash} today={new Date().toISOString().slice(0, 10)} />
 
       {issues > 0 && <Alert tone="warn" className="mb-4">{t("finance.invoices.lines.issues", { n: issues })}</Alert>}

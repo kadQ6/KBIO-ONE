@@ -65,3 +65,36 @@ test.describe("Finances › TVA récupérable : tableau de bord et gestion group
     await expect(page.locator("#tva-groupe")).toHaveCount(0);
   });
 });
+
+test("TVA d'une commande non encore facturée : remontée dans « TVA pas encore récupérable »", async ({ page }) => {
+  test.setTimeout(120_000);
+  const id = uniq();
+  const sup = `[FICTIF] Fourn. TVA commande ${id}`;
+  await login(page, "admin@exemple.test");
+  await createOrg(page, sup, "Fournisseur");
+  await page.goto("/projects?q=bloc%20op%C3%A9ratoire");
+  await page.getByRole("link", { name: PROJECT, exact: true }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
+  await page.goto(`${page.url().split("?")[0]}?tab=achats`);
+  await page.getByRole("button", { name: "Nouvelle demande d'achat" }).click();
+  await page.selectOption("dialog[open] #f-purchaseOrder-supplier_org_id", { label: sup });
+  await page.fill("dialog[open] #f-purchaseOrder-reference", `PT-${id}`);
+  await page.locator("dialog[open] button[type=submit]").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.getByRole("link", { name: `Ouvrir la fiche de la commande PT-${id}` }).click();
+  await page.waitForURL(/\/purchases\/orders\//);
+  await page.getByRole("button", { name: "Ajouter une ligne" }).click();
+  await page.fill("dialog[open] #f-poLine-designation", "[FICTIF] Vidéo-endoscope");
+  await page.fill("dialog[open] #f-poLine-quantity", "1");
+  await page.fill("dialog[open] #f-poLine-unit_price", "1000");
+  await page.fill("dialog[open] #f-poLine-tax_pct", "20");
+  await page.locator("dialog[open] button[type=submit]").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Approuver", exact: true }).click();
+  await expect(page.locator("#commande-a-faire").getByText("Envoyer la commande au fournisseur")).toBeVisible({ timeout: 15_000 });
+
+  await page.goto("/finance?view=tva");
+  const up = page.locator("#tva-amont");
+  await expect(up.getByRole("heading", { name: "TVA pas encore récupérable" })).toBeVisible();
+  await expect(up.getByRole("listitem").filter({ hasText: `PT-${id}` })).toContainText(/200/);
+});

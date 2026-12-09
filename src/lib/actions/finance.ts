@@ -129,6 +129,7 @@ const DELETABLE = {
   allocation: { table: "payment_allocations", cap: "finance.edit" }, payment: { table: "payments", cap: "finance.edit" },
   invoiceLine: { table: "invoice_lines", cap: "finance.edit" },
   payrollRun: { table: "payroll_runs", cap: "finance.edit" }, payrollPayment: { table: "payroll_payments", cap: "finance.edit" },
+  payrollLine: { table: "payroll_lines", cap: "finance.edit" },
 } as const;
 
 /** Suppression contrôlée en base (demandes, brouillons, réceptions, affectations, paiements non rapprochés ; jamais une pièce validée). */
@@ -166,6 +167,47 @@ export async function invoiceLinesFromPoAction(invoiceId: string): Promise<Actio
       return k;
     });
     if (n === 0) return { error: "finance.invoices.lines.nothingToBill" };
+  });
+}
+
+/* ---------------------------------------------------------- Paie détaillée */
+
+/**
+ * Préremplit le détail d'un versement de paie : une ligne par salarié de l'entité en poste sur le mois, au dernier coût mensuel RH
+ * (brut, charges, autres) dans la devise du versement. Les salariés déjà présents ne sont pas modifiés ; tout reste corrigeable.
+ */
+export async function prefillPayrollLinesAction(runId: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const id = uuid.parse(runId);
+    const n = await dbAsCurrentUser(async (tx) => {
+      const [r] = await tx`SELECT id, legal_entity_id, period, currency FROM payroll_runs WHERE id = ${id}`;
+      if (!r) throw forbidden();
+      const res = await tx`INSERT INTO payroll_lines (tenant_id, run_id, legal_entity_id, person_id, gross_salary, employer_charges, other_costs)
+        SELECT p.tenant_id, ${id}, ${r.legal_entity_id}, p.id, c.gross_salary, c.employer_charges, c.other_costs
+        FROM hr_people p JOIN LATERAL (SELECT * FROM hr_cost_rates c WHERE c.person_id = p.id AND c.effective_from <= ${r.period}
+          ORDER BY c.effective_from DESC LIMIT 1) c ON c.currency = ${r.currency}
+        WHERE p.employer_entity_id = ${r.legal_entity_id} AND p.archived_at IS NULL
+          AND (p.start_on IS NULL OR p.start_on < (${r.period}::date + interval '1 month')) AND (p.end_on IS NULL OR p.end_on >= ${r.period})
+          AND NOT EXISTS (SELECT 1 FROM payroll_lines l WHERE l.run_id = ${id} AND l.person_id = p.id)`;
+      return res.count;
+    });
+    if (n === 0) return { error: "finance.payroll.lines.nothingToPrefill" };
+  });
+}
+
+/** Rattache une facture fournisseur à l'intervenant externe qu'elle rémunère (ou retire le rattachement). */
+export async function setInvoicePersonAction(invoiceId: string, personId: string | null): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const inv = uuid.parse(invoiceId);
+    const person = personId ? uuid.parse(personId) : null;
+    await dbAsCurrentUser(async (tx) => {
+      if (!person) { await tx`DELETE FROM invoice_people WHERE invoice_id = ${inv}`; return; }
+      const res = await tx`INSERT INTO invoice_people (tenant_id, invoice_id, person_id) SELECT i.tenant_id, i.id, ${person} FROM invoices i WHERE i.id = ${inv}
+        ON CONFLICT (invoice_id) DO UPDATE SET person_id = EXCLUDED.person_id`;
+      if (res.count === 0) throw forbidden();
+    });
   });
 }
 

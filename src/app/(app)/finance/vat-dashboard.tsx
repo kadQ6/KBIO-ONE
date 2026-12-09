@@ -40,7 +40,27 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
       FROM vat_recoveries v JOIN invoices i ON i.id = v.invoice_id JOIN projects p ON p.id = i.project_id
       WHERE v.declared_period IS NOT NULL AND v.status IN ('declaree','recuperee') AND ${scope}
       GROUP BY 1, 2 ORDER BY 1 DESC, 2 LIMIT 24`;
-    return { rows, monthly, periods };
+    // En amont : TVA pas encore récupérable (commandes non entièrement facturées, factures brouillon) et anomalies (facture validée sans TVA
+    // alors que sa commande en porte) — explique pourquoi la TVA d'une commande n'apparaît pas encore dans la liste.
+    const upstream = await tx`SELECT * FROM (
+        SELECT 'po' AS kind, po.id, po.reference AS label, o.name AS org, pr.code AS project, po.currency,
+          sum((l.quantity - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+            WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0)) * l.unit_price * l.tax_pct / 100)::numeric(18,2) AS tax
+        FROM purchase_orders po JOIN po_lines l ON l.po_id = po.id JOIN organizations o ON o.id = po.supplier_org_id JOIN projects p ON p.id = po.project_id
+          JOIN projects pr ON pr.id = po.project_id
+        WHERE po.status IN ('approuvee','envoyee','recue_partielle','recue') AND l.tax_pct > 0 AND ${scope}
+        GROUP BY po.id, po.reference, o.name, pr.code, po.currency
+        UNION ALL
+        SELECT 'draft', i.id, i.number, o.name, p.code, i.currency, i.tax_amount FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
+        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'brouillon' AND i.tax_amount > 0 AND ${scope}
+        UNION ALL
+        SELECT 'notax', i.id, i.number, o.name, p.code, i.currency,
+          (SELECT sum(l.quantity * l.unit_price * l.tax_pct / 100) FROM po_lines l WHERE l.po_id = i.po_id)::numeric(18,2)
+        FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
+        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount = 0 AND i.po_id IS NOT NULL
+          AND EXISTS (SELECT 1 FROM po_lines l WHERE l.po_id = i.po_id AND l.tax_pct > 0) AND ${scope}
+      ) x WHERE tax > 0 ORDER BY kind DESC, tax DESC LIMIT 30`;
+    return { rows, monthly, periods, upstream };
   });
 
   const rows = data.rows.map((r) => ({ status: String(r.status), currency: String(r.currency), n: Number(r.n), amount: Number(r.amount), late: Number(r.late),
@@ -123,6 +143,23 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
           )}
         </Panel>
       </div>
+      {data.upstream.length > 0 && (
+        <Panel id="tva-amont" title={t("vatDash.upstream")} className="mb-6">
+          <p className="mb-2 text-xs text-muted">{t("vatDash.upstreamHint")}</p>
+          <ul className="divide-y divide-border text-sm">
+            {data.upstream.map((u) => (
+              <li key={`${u.kind}-${u.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  <a href={u.kind === "po" ? `/purchases/orders/${u.id}` : `/finance/invoices/${u.id}`} className="font-medium text-accent hover:underline">{String(u.label)}</a>
+                  <span className="text-muted"> · {String(u.org)} · {String(u.project)}</span>
+                  <span className="block text-xs text-muted">{t(`vatDash.up.${u.kind}`)}</span>
+                </span>
+                <span className={u.kind === "notax" ? "whitespace-nowrap font-medium text-warn" : "whitespace-nowrap font-medium"}>{money(Number(u.tax), String(u.currency))}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
     </>
   );
 }

@@ -39,7 +39,7 @@ const email = z.email().max(320).nullish().or(z.literal("")).transform((v) => v 
 
 export type FieldType = "text" | "textarea" | "email" | "url" | "date" | "datetime-local" | "number" | "select" | "multiselect" | "checkbox" | "tags";
 export type OptionSource = "users" | "organizations" | "sites" | "entities" | "projects" | "milestones" | "suppliers" | "contacts" | "opportunities" | "rfqs" | "pos" | "bankAccounts" | "locations" | "equipment" | "parts"
-  | "technicians" | "protocols" | "tools" | "hrPeople" | "poLines";
+  | "technicians" | "protocols" | "tools" | "hrPeople" | "poLines" | "employees" | "externals";
 
 export interface FieldSpec {
   name: string;
@@ -623,6 +623,22 @@ export const RECORD_DEFS = {
       { name: "paid_on", type: "date", required: true }, { name: "amount", type: "text", required: true },
       { name: "method", type: "select", options: PAYMENT_METHODS, enumKey: "paymentMethod", defaultValue: "virement" },
       { name: "reference", type: "text" }, { name: "bank_account_id", type: "select", source: "bankAccounts" },
+    ],
+    revalidate: ["layout:/finance"],
+  },
+  payrollLine: {
+    table: "payroll_lines",
+    capability: "finance.edit",
+    schema: z.object({
+      run_id: reqId, person_id: reqId, gross_salary: dec(0), employer_charges: optDec().transform((v) => v ?? "0"),
+      other_costs: optDec().transform((v) => v ?? "0"), net_pay: optDec(), notes: txt(1000),
+    }),
+    fields: [
+      { name: "run_id", type: "text", hidden: true, required: true },
+      { name: "person_id", type: "select", source: "employees", required: true, full: true },
+      { name: "gross_salary", type: "text", required: true }, { name: "employer_charges", type: "text", defaultValue: "0" },
+      { name: "other_costs", type: "text", defaultValue: "0" }, { name: "net_pay", type: "text" },
+      { name: "notes", type: "text", full: true },
     ],
     revalidate: ["layout:/finance"],
   },

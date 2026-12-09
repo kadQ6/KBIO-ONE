@@ -9,7 +9,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import type { Option } from "@/components/records/record-form";
 import {
   allocatePaymentAction, closeMonthAction, invoiceToPayrollAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
-  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, setVatRecoveryBulkAction, validateBudgetAction,
+  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, setVatRecoveryBulkAction, prefillPayrollLinesAction, setInvoicePersonAction, validateBudgetAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
 import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
@@ -328,5 +328,28 @@ export function VatBulkBar({ formId }: { formId: string }) {
       <Button type="submit" size="sm" disabled={pending || n === 0}>{t("finance.vat.apply", { n })}</Button>
       <InlineErr state={state} />
     </form>
+  );
+}
+
+/** Préremplit le détail d'une paie depuis les coûts mensuels RH des salariés de l'entité. */
+export function PrefillPayrollLines({ runId }: { runId: string }) {
+  const t = useTranslations("finance.payroll.lines");
+  return <ActionButtons items={[{ label: t("prefill"), action: () => prefillPayrollLinesAction(runId), variant: "outline" }]} />;
+}
+
+/** Intervenant externe (consultant, sous-traitant) rémunéré par une facture fournisseur : rattachement modifiable même facture validée. */
+export function InvoicePersonPicker({ invoiceId, personId, options }: { invoiceId: string; personId: string | null; options: Option[] }) {
+  const t = useTranslations();
+  const { pending, state, run } = useRun();
+  return (
+    <label className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted">{t("finance.payroll.consultants.person")}</span>
+      <Select defaultValue={personId ?? ""} disabled={pending} className="h-9 max-w-xs"
+        onChange={(e) => run(() => setInvoicePersonAction(invoiceId, e.target.value || null))}>
+        <option value="">{t("finance.payroll.consultants.none")}</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </Select>
+      <InlineErr state={state} />
+    </label>
   );
 }

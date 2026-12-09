@@ -46,7 +46,7 @@ module ne voit donc que les lignes de son périmètre.
 - **IA** : désactivée par défaut ; activation et autorisation d'envoi de données réservées à l'administrateur (`settings.manage`).
   Les outils de l'assistant s'exécutent sous la RLS de l'utilisateur ; une action n'est jamais créée sans confirmation humaine.
 - **Messagerie** : chaque connexion IMAP/SMTP appartient à un utilisateur ; les mots de passe sont chiffrés et jamais relus par l'interface.
-- **Paie** (`payroll_runs`, `payroll_payments`) : lecture admin, direction, finance (`hr.costs`) ; saisie, paiement et requalification d'une facture en paie : admin et finance. Aucun accès pour chef de projet, technicien, lecture.
+- **Paie** (`payroll_runs`, `payroll_payments`, `payroll_lines`, rattachement consultant `invoice_people`) : lecture admin, direction, finance (`hr.costs`) ; saisie, paiement et requalification d'une facture en paie : admin et finance. Aucun accès pour chef de projet, technicien, lecture.
 
 ## Fichiers (import / export / dépôt) — 2026-12-08
 - **Exporter** un type : capacité de lecture du module (`IO_KINDS[kind].view`, ex. `finance.view` pour factures et paiements, `projects.view` pour actions/risques) ; lignes limitées par la RLS. Route inconnue ou droit absent → 404.

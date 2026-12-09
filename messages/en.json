@@ -428,7 +428,8 @@
     "needed_on": "Needed on",
     "po_line_id": "Order line",
     "period": "Payroll month",
-    "run_id": "Payroll"
+    "run_id": "Payroll",
+    "net_pay": "Net paid to the employee"
   },
   "enums": {
     "orgKind": {
@@ -1578,9 +1579,84 @@
         "paid": "Payroll already paid: delete its payments first (entity and currency locked).",
         "sharedPayment": "A payment of this invoice also settles other invoices: fix it first in Finance › Payments.",
         "notEligible": "Only a non-cancelled supplier invoice without credit note can be reclassified as payroll.",
-        "duplicate": "A payroll run already uses this reference for this entity."
+        "duplicate": "A payroll run already uses this reference for this entity.",
+        "lineDuplicate": "This employee is already on this payroll.",
+        "notEmployee": "Only the entity's employees appear on its payroll; for a consultant, link their invoices.",
+        "notConsultant": "Only a supplier invoice can be linked to a consultant; an employee is paid through payroll."
       },
-      "bankLabel": "Payroll {ref}"
+      "bankLabel": "Payroll {ref}",
+      "hint2": "Employer cost per employee (payroll lines) and external consultants' invoices linked to a person. The project split comes from the month's HR allocations: no double entry.",
+      "fromMonth": "From month",
+      "toMonth": "To month",
+      "detailed": "Detailed: {n} employee(s)",
+      "notDetailed": "Not detailed per employee",
+      "modes": {
+        "personnes": "By person",
+        "projets": "By project",
+        "versements": "Payments"
+      },
+      "staff": "Employees",
+      "noStaff": "No payroll line in the period.",
+      "months": "Months",
+      "byProject": "Project split",
+      "project": "Project",
+      "people": "People",
+      "offProject": "Off project",
+      "consultants": {
+        "title": "External consultants",
+        "empty": "No consultant invoice linked in the period.",
+        "invoices": "Invoices",
+        "ht": "Net amount",
+        "person": "Contributor (consultant)",
+        "none": "— None —"
+      },
+      "kpi": {
+        "staff": "Employee cost",
+        "staffSub": "{n} employee(s), charges included",
+        "consultants": "Consultants (net)",
+        "consultantsSub": "{n} consultant(s)",
+        "open": "{amount} still to pay",
+        "allocated": "Share allocated to projects",
+        "allocatedSub": "of employee cost, from HR allocations",
+        "allocatedRing": "{pct}% allocated",
+        "projects": "Projects involved",
+        "projectsSub": "with employee or consultant cost"
+      },
+      "focus": {
+        "title": "To complete",
+        "undetailed": "Payroll {ref} not detailed per employee",
+        "detail": "Detail",
+        "unlinked": "Invoice {number} not linked to a consultant",
+        "link": "Link",
+        "more": "and {n} more"
+      },
+      "lines": {
+        "title": "Payroll {month} — {entity}",
+        "add": "Add an employee",
+        "prefill": "Prefill from employees",
+        "cost": "Employer cost",
+        "costSub": "{n} employee(s), incl. {charges} charges",
+        "net": "Net paid",
+        "netSub": "{n} of {total} line(s) filled",
+        "amount": "Amount to pay out",
+        "amountSub": "payroll payment amount",
+        "gap": "{gap} gap with the detail (net + charges)",
+        "noPayment": "No payment recorded",
+        "settled": "Settled",
+        "emptyHint": "Prefill from the entity's employees (monthly cost from HR rates), then adjust gross, charges and net from the payslips.",
+        "byPerson": "Detail per employee",
+        "empty": "No payroll line.",
+        "person": "Employee",
+        "gross": "Gross",
+        "charges": "Employer charges",
+        "other": "Other costs",
+        "total": "Total cost",
+        "netCol": "Net",
+        "byProject": "Project split",
+        "noSplit": "No project allocation this month: the whole cost is off project.",
+        "splitHint": "Computed from the month's HR allocations (Resources › Teams).",
+        "nothingToPrefill": "No employee to add: all are present, or none has a cost rate in the payroll currency for this month."
+      }
     }
   },
   "bio": {
@@ -3529,6 +3605,13 @@
       "declare": "Declare",
       "prepare": "Prepare",
       "follow": "Follow"
+    },
+    "upstream": "VAT not yet recoverable",
+    "upstreamHint": "Only VAT on validated supplier invoices is tracked. The VAT below sits on orders not yet invoiced, draft invoices, or is missing from a validated invoice while its order carries some.",
+    "up": {
+      "po": "Order: VAT on the part not yet invoiced (validate the supplier invoice to track it)",
+      "draft": "Draft invoice: validate it to start tracking",
+      "notax": "Validated invoice without VAT while its order carries some: check the invoice (order VAT shown)"
     }
   }
 }

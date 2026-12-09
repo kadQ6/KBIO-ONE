@@ -4,7 +4,7 @@ import type { Option, OptionsMap } from "@/components/records/record-form";
 import type { OptionSource } from "@/lib/records/defs";
 
 /** Charge les listes d'options demandées (sous RLS, donc limitées au périmètre visible). */
-export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string; interventionId?: string; poId?: string } = {}): Promise<OptionsMap> {
+export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projectId?: string; opportunityId?: string; interventionId?: string; poId?: string; entityId?: string } = {}): Promise<OptionsMap> {
   const out: OptionsMap = {};
   const map = async (rows: Promise<{ value: string; label: string }[]>): Promise<Option[]> => (await rows).map((r) => ({ value: r.value, label: r.label }));
   for (const s of new Set(sources)) {
@@ -49,6 +49,17 @@ export async function loadOptions(tx: Tx, sources: OptionSource[], ctx: { projec
         out.hrPeople = await map(tx`SELECT p.id AS value, p.full_name || coalesce(' — ' || coalesce(le.code, o.name), '') AS label
           FROM hr_people p LEFT JOIN legal_entities le ON le.id = p.employer_entity_id LEFT JOIN organizations o ON o.id = p.employer_org_id
           WHERE p.archived_at IS NULL ORDER BY p.full_name LIMIT 2000`);
+        break;
+      case "employees":
+        // Salariés d'une entité (lignes de paie) ; sans entité : tous les salariés visibles
+        out.employees = await map(tx`SELECT p.id AS value, p.full_name || coalesce(' — ' || p.job_title, '') AS label FROM hr_people p
+          WHERE p.archived_at IS NULL AND p.employer_entity_id IS NOT NULL AND (${ctx.entityId ?? null}::uuid IS NULL OR p.employer_entity_id = ${ctx.entityId ?? null}::uuid)
+          ORDER BY p.full_name LIMIT 2000`);
+        break;
+      case "externals":
+        // Intervenants externes (consultants, sous-traitants) : rémunérés par facture
+        out.externals = await map(tx`SELECT p.id AS value, p.full_name || coalesce(' — ' || o.name, '') AS label FROM hr_people p
+          LEFT JOIN organizations o ON o.id = p.employer_org_id WHERE p.archived_at IS NULL AND p.employer_org_id IS NOT NULL ORDER BY p.full_name LIMIT 2000`);
         break;
       case "parts":
         out.parts = await map(tx`SELECT id AS value, reference || ' — ' || designation AS label FROM parts WHERE archived_at IS NULL ORDER BY reference LIMIT 2000`);

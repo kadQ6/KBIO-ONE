@@ -17,6 +17,7 @@ import { D, Decimal } from "@/lib/domain/money";
 import { loadFinance } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
 import { VatDashboard } from "./vat-dashboard";
+import { PAYROLL_MODES, PayrollOverview, type PayrollMode } from "./payroll-view";
 import { FinanceDashboard } from "./finance-dashboard";
 import { cn, isoDay } from "@/lib/utils";
 
@@ -26,7 +27,7 @@ type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
 const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
-type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string };
+type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string; mode?: string; from?: string; to?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("finance.view");
@@ -47,6 +48,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const today = new Date().toISOString().slice(0, 10);
   // TVA : filtre statut (ouvertes par défaut ; « all=1 » conservé pour les anciens liens) et période de déclaration
   const vatStatus = (["a_recuperer", "declaree", "recuperee", "non_recuperable", "all", "open"] as const).find((x) => x === sp.status) ?? (sp.all === "1" ? "all" : "open");
+  // Paie : par personne (défaut), par projet ou versements ; période en mois (défaut : début d'année → mois courant)
+  const payrollMode = (PAYROLL_MODES as readonly string[]).includes(sp.mode ?? "") ? (sp.mode as PayrollMode) : "personnes";
+  const payFrom = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.from ?? "") ? sp.from! : `${today.slice(0, 4)}-01`;
+  const payTo = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.to ?? "") ? sp.to! : today.slice(0, 7);
   const vatPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.period ?? "") ? sp.period! : null;
 
   const data = await dbAsCurrentUser(async (tx) => {
@@ -112,6 +117,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         WHERE ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.paid_on DESC LIMIT 300`;
     } else if (view === "paie") {
       r.runs = await tx`SELECT r.*, r.period::text AS period_iso, le.code AS entity_code,
+          (SELECT count(*)::int FROM payroll_lines WHERE run_id = r.id) AS n_lines,
           (SELECT coalesce(sum(amount), 0)::text FROM payroll_payments WHERE run_id = r.id) AS paid,
           (SELECT json_agg(json_build_object('id', pp.id, 'paid_on', pp.paid_on, 'amount', pp.amount, 'reference', pp.reference,
              'reconciled', EXISTS (SELECT 1 FROM bank_transactions bt WHERE bt.payroll_payment_id = pp.id)) ORDER BY pp.paid_on)
@@ -370,10 +376,31 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         const month = (v: unknown) => fmt.dateTime(new Date(`${String(v).slice(0, 10)}T00:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
         return (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              {entityFilter}
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+              <form method="get" action="/finance" className="flex flex-wrap items-end gap-2 text-sm">
+                <input type="hidden" name="view" value="paie" /><input type="hidden" name="mode" value={payrollMode} />
+                <label className="space-y-0.5"><span className="block text-xs text-muted">{t("fields.legal_entity_id")}</span>
+                  <select name="entity" defaultValue={entity ?? ""} className="h-9 rounded-md border border-border bg-surface px-2">
+                    <option value="">{t("common.all")}</option>
+                    {(options.entities ?? []).map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
+                  </select></label>
+                {payrollMode !== "versements" && <>
+                  <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.payroll.fromMonth")}</span>
+                    <input type="month" name="from" defaultValue={payFrom} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
+                  <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.payroll.toMonth")}</span>
+                    <input type="month" name="to" defaultValue={payTo} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
+                </>}
+                <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
+              </form>
               {canEdit && <CreateRecordButton kind="payrollRun" title={t("finance.payroll.new")} label={t("finance.payroll.new")} options={options} />}
             </div>
+            <nav className="mb-4 flex gap-1" aria-label={t("finance.payroll.title")}>
+              {PAYROLL_MODES.map((m) => (
+                <Link key={m} href={`/finance?view=paie&mode=${m}${entity ? `&entity=${entity}` : ""}&from=${payFrom}&to=${payTo}`} aria-current={payrollMode === m ? "page" : undefined}
+                  className={cn("rounded-full px-3 py-1 text-sm", payrollMode === m ? "bg-accent/15 font-medium text-fg" : "text-muted hover:text-fg")}>{t(`finance.payroll.modes.${m}`)}</Link>
+              ))}
+            </nav>
+            {payrollMode !== "versements" ? <PayrollOverview entity={entity} mode={payrollMode} from={payFrom} to={payTo} /> : <>
             <p className="mb-4 text-sm text-muted">{t("finance.payroll.hint")}</p>
             {totals.size > 0 && (
               <Card className="mb-4">
@@ -388,7 +415,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 { key: "m", header: t("fields.period"), className: "whitespace-nowrap", render: ({ x }) => canEdit
                   ? <EditRecordTrigger kind="payrollRun" title={`${t("finance.payroll.title")} ${x.reference}`} initial={{ ...x, period: x.period_iso }} options={options}>{month(x.period_iso)}</EditRecordTrigger>
                   : month(x.period_iso) },
-                { key: "ref", header: t("fields.reference"), render: ({ x }) => <><span className="font-medium">{String(x.reference)}</span><span className="block text-xs text-muted">{[x.label, x.entity_code].filter(Boolean).join(" · ")}</span></> },
+                { key: "ref", header: t("fields.reference"), render: ({ x }) => <><Link href={`/finance/payroll/${x.id}`} className="font-medium text-accent hover:underline">{String(x.reference)}</Link>
+                  <span className="block text-xs text-muted">{Number(x.n_lines) > 0 ? t("finance.payroll.detailed", { n: Number(x.n_lines) }) : t("finance.payroll.notDetailed")}</span><span className="block text-xs text-muted">{[x.label, x.entity_code].filter(Boolean).join(" · ")}</span></> },
                 { key: "amt", header: t("fields.amount"), className: "text-right whitespace-nowrap", render: ({ x }) => money(x.amount, String(x.currency)) },
                 { key: "paid", header: t("finance.payroll.paid"), hideOnMobile: true, render: ({ x }) => {
                   const pays = (x.payments ?? []) as Pay[];
@@ -405,6 +433,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                 </span> }] : []),
               ]} />
             )}
+            </>}
           </>
         );
       })()}

@@ -48,7 +48,7 @@ test.describe("paie (retour utilisateur 2026-12-06)", () => {
     await expect(sup).toHaveCount(0);
 
     // Trésorerie › Paie : versement repris avec son paiement ; reste à payer réglé
-    await page.goto("/finance?view=paie");
+    await page.goto("/finance?view=paie&mode=versements");
     const run = page.getByRole("row").filter({ hasText: `BULLETINS-${id}` });
     await expect(run).toContainText(/1[\s ]685,23/);
     await expect(run).toContainText(/982,95/);
