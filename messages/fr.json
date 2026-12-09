@@ -3209,5 +3209,36 @@
     "chipRisks": "Risques critiques",
     "schedule": "Échéancier",
     "lateShort": "en retard"
+  },
+  "equipmentDash": {
+    "state": "État",
+    "noWarranty": "garantie non renseignée",
+    "warrantyUntil": "sous garantie jusqu'au {date}",
+    "blocking": "{n} réserve(s) bloquante(s)",
+    "nextPreventive": "Prochain préventif",
+    "plans": "{n} plan(s) actif(s)",
+    "interventions": "Interventions (12 mois)",
+    "corrective": "dont {n} corrective(s)",
+    "interventionsChart": "Interventions par mois sur 12 mois",
+    "downtime": "Arrêt (12 mois)",
+    "workshop": "{n} passage(s) en atelier",
+    "inWorkshop": "en atelier",
+    "focus": "À faire maintenant",
+    "focusEmpty": "Équipement à jour : rien à traiter.",
+    "blockingSub": "réserve bloquante ouverte",
+    "overdueSince": "préventif prévu le {date}, en retard",
+    "since": "depuis le {date}",
+    "expired": "périmé depuis le {date}",
+    "cta": {
+      "lift": "Lever",
+      "plan": "Planifier",
+      "validate": "Valider",
+      "follow": "Suivre",
+      "replace": "Remplacer"
+    },
+    "more": "Autres points",
+    "byType": "Interventions par type (12 mois)",
+    "byTypeChart": "Interventions par type sur 12 mois",
+    "noIntervention": "Aucune intervention sur 12 mois."
   }
 }

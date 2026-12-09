@@ -3209,5 +3209,36 @@
     "chipRisks": "Critical risks",
     "schedule": "Schedule",
     "lateShort": "late"
+  },
+  "equipmentDash": {
+    "state": "Status",
+    "noWarranty": "warranty not set",
+    "warrantyUntil": "under warranty until {date}",
+    "blocking": "{n} blocking reservation(s)",
+    "nextPreventive": "Next preventive",
+    "plans": "{n} active plan(s)",
+    "interventions": "Interventions (12 months)",
+    "corrective": "{n} corrective",
+    "interventionsChart": "Interventions per month over 12 months",
+    "downtime": "Downtime (12 months)",
+    "workshop": "{n} workshop visit(s)",
+    "inWorkshop": "in workshop",
+    "focus": "Do now",
+    "focusEmpty": "Equipment up to date: nothing to handle.",
+    "blockingSub": "open blocking reservation",
+    "overdueSince": "preventive due {date}, overdue",
+    "since": "since {date}",
+    "expired": "expired since {date}",
+    "cta": {
+      "lift": "Lift",
+      "plan": "Schedule",
+      "validate": "Validate",
+      "follow": "Follow",
+      "replace": "Replace"
+    },
+    "more": "Other items",
+    "byType": "Interventions by type (12 months)",
+    "byTypeChart": "Interventions by type over 12 months",
+    "noIntervention": "No intervention in 12 months."
   }
 }

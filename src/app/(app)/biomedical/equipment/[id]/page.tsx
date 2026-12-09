@@ -10,6 +10,7 @@ import { GmaoDelete, ModelDocUpload } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
+import { EquipmentDashboard } from "@/components/biomedical/equipment-dashboard";
 import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
@@ -36,7 +37,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id WHERE e.id = ${id}`;
     if (!eq) return null;
     const [history, plans, transfers, reservations, options, accessories, workshop] = await Promise.all([
-      tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, ie.result AS eq_result
+      tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, i.downtime_hours, ie.result AS eq_result
          FROM intervention_equipment ie JOIN interventions i ON i.id = ie.intervention_id WHERE ie.equipment_id = ${id} ORDER BY i.started_on DESC LIMIT 100`,
       tx`SELECT * FROM maintenance_plans WHERE equipment_id = ${id} ORDER BY active DESC, next_due_on`,
       tx`SELECT t.transferred_at, fp.code AS from_code, tp.code AS to_code, u.full_name AS author FROM equipment_transfers t
@@ -71,6 +72,8 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger>}</>} />
 
       {blocking.length > 0 && <Alert tone="danger" className="mb-4">{t("bio.equipment.blockingOpen", { n: blocking.length })}</Alert>}
+      <EquipmentDashboard eq={eq} history={data.history} plans={data.plans} reservations={data.reservations} accessories={data.accessories}
+        workshop={data.workshop} today={today} canValidate={canPlan} />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -124,7 +127,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
         )}
       </section>
 
-      <section className="mt-6">
+      <section id="accessoires" className="mt-6 scroll-mt-20">
         <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.accessories.title")}</h2>
           {canEdit && <CreateRecordButton kind="equipmentAccessory" title={t("gmao.accessories.new")} label={t("gmao.accessories.new")} size="sm" variant="outline" context={{ equipment_id: id }} />}</div>
         {data.accessories.length === 0 ? <p className="text-sm text-muted">{t("gmao.accessories.empty")}</p> : (
@@ -154,7 +157,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
         </section>
       )}
 
-      <section className="mt-6">
+      <section id="historique" className="mt-6 scroll-mt-20">
         <h2 className="mb-2 text-sm font-semibold">{t("bio.equipment.history")}</h2>
         {data.history.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
           <DataTable rows={data.history} rowKey={(r) => String(r.id)} columns={[
