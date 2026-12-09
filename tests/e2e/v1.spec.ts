@@ -67,7 +67,7 @@ test.describe("décisions V1 (2026-12-06)", () => {
     await expect(vat).toContainText(/En retard depuis/);
 
     await page.goto("/today?vue=tout");
-    await expect(page.locator("#alertes").getByRole("link", { name: /TVA non récupérée depuis plus d'un mois/ })).toBeVisible();
+    await expect(page.locator("#alertes").getByRole("link", { name: /TVA non récupérée depuis plus d'un mois/ }).first()).toBeVisible();
 
     await page.goto("/finance?view=tva");
     await vat.getByRole("button", { name: "Mettre à jour" }).click();
@@ -81,7 +81,7 @@ test.describe("décisions V1 (2026-12-06)", () => {
     await page.fill("dialog[open] input[type=date]", iso());
     await submit(page);
     await expect(vat).toHaveCount(0);
-    await page.getByRole("link", { name: /Afficher aussi/ }).click();
+    await page.goto("/finance?view=tva&status=all");
     await expect(page.getByRole("row").filter({ hasText: `FT-${id}` })).toContainText("Récupérée");
   });
 });

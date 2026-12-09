@@ -7,7 +7,7 @@ import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { BillingChart } from "@/components/finance/billing-chart";
 import { projectHealth } from "@/lib/domain/today";
-import { BankImport, CloseMonth, CopyText, DeleteRow, InvoiceToPayroll, Reconcile, VatRecoveryEditor } from "@/components/finance/finance-client";
+import { BankImport, CloseMonth, CopyText, DeleteRow, InvoiceToPayroll, Reconcile, VatBulkBar, VatRecoveryEditor } from "@/components/finance/finance-client";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
@@ -16,6 +16,7 @@ import { dunningDraft, invoiceOpen, suggestReconciliations, vatIsLate, vatLateFr
 import { D, Decimal } from "@/lib/domain/money";
 import { loadFinance } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
+import { VatDashboard } from "./vat-dashboard";
 import { FinanceDashboard } from "./finance-dashboard";
 import { cn, isoDay } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
 const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
-type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string };
+type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("finance.view");
@@ -44,6 +45,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const today = new Date().toISOString().slice(0, 10);
+  // TVA : filtre statut (ouvertes par défaut ; « all=1 » conservé pour les anciens liens) et période de déclaration
+  const vatStatus = (["a_recuperer", "declaree", "recuperee", "non_recuperable", "all", "open"] as const).find((x) => x === sp.status) ?? (sp.all === "1" ? "all" : "open");
+  const vatPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.period ?? "") ? sp.period! : null;
 
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["entities", "organizations", "bankAccounts"]);
@@ -96,7 +100,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
         WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
           AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
-          AND ${sp.all === "1" ? tx`true` : tx`coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')`}
+          AND ${vatStatus === "all" ? tx`true` : vatStatus === "open" ? tx`coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')` : tx`coalesce(v.status, 'a_recuperer') = ${vatStatus}`}
+          AND ${vatPeriod ? tx`v.declared_period = ${vatPeriod}` : tx`true`}
         ORDER BY i.issue_date LIMIT 500`;
     } else if (view === "paiements") {
       r.payments = await tx`SELECT p.*, o.name AS org_name, le.code AS entity_code, ba.name AS account_name,
@@ -318,23 +323,29 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         const lateCount = rows.filter((x) => x.late).length;
         return (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              {entityFilter}
-              <Link href={`/finance?view=tva${entity ? `&entity=${entity}` : ""}${sp.all === "1" ? "" : "&all=1"}`} className="text-sm text-accent hover:underline">
-                {sp.all === "1" ? t("finance.vat.showOpen") : t("finance.vat.showAll")}
-              </Link>
-            </div>
+            {entityFilter}
+            <VatDashboard entity={entity} today={today} />
+            <form method="get" action="/finance" className="mb-3 flex flex-wrap items-end gap-2 text-sm">
+              <input type="hidden" name="view" value="tva" />
+              {entity && <input type="hidden" name="entity" value={entity} />}
+              <label className="space-y-0.5"><span className="block text-xs text-muted">{t("fields.status")}</span>
+                <select name="status" defaultValue={vatStatus} className="h-9 rounded-md border border-border bg-surface px-2">
+                  {(["open", "a_recuperer", "declaree", "recuperee", "non_recuperable", "all"] as const).map((x) =>
+                    <option key={x} value={x}>{x === "open" || x === "all" ? t(`finance.vat.filter.${x}`) : t(`enums.vatRecovery.${x}`)}</option>)}
+                </select></label>
+              <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.period")}</span>
+                <input type="month" name="period" defaultValue={vatPeriod ?? ""} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
+              <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
+            </form>
             {totals.size > 0 && (
-              <Card className="mb-4">
-                <p className="mb-2 text-xs text-muted">{t("finance.vat.toRecover")}</p>
-                <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-                  {[...totals].map(([ccy, amt]) => <div key={ccy}><dt className="text-xs text-muted">{ccy}</dt><dd className="font-semibold">{money(amt.toString(), ccy)}</dd></div>)}
-                  <div><dt className="text-xs text-muted">{t("finance.vat.lateCount")}</dt><dd className={cn("font-semibold", lateCount > 0 && "text-danger")}>{lateCount}</dd></div>
-                </dl>
-              </Card>
+              <p className="mb-2 text-xs text-muted">{t("finance.vat.listTotal")} : {[...totals].map(([ccy, amt]) => money(amt.toString(), ccy)).join(" · ")}
+                {lateCount > 0 ? <span className="text-danger"> · {t("finance.vat.lateCount")} : {lateCount}</span> : null}</p>
             )}
+            {canEdit && rows.length > 0 && <VatBulkBar formId="tva-groupe" />}
             {rows.length === 0 ? <EmptyState title={t("finance.vat.empty")} /> : (
               <DataTable rows={rows} rowKey={(x) => String(x.v.id)} columns={[
+                ...(canEdit ? [{ key: "sel", header: "", className: "w-8", render: ({ v }: { v: Record<string, unknown> }) =>
+                  <input type="checkbox" name="ids" value={String(v.id)} form="tva-groupe" className="h-4 w-4" aria-label={t("finance.vat.select", { number: String(v.number) })} /> }] : []),
                 { key: "n", header: t("fields.number"), render: ({ v }) => <Link href={`/finance/invoices/${v.id}`} className="hover:underline"><span className="font-medium">{String(v.number)}</span><span className="block text-xs text-muted">{String(v.org_name)} · {String(v.project_code)} · {String(v.entity_code)}</span></Link> },
                 { key: "date", header: t("fields.issue_date"), className: "whitespace-nowrap", render: ({ v, late }) => <>{d(v.issue_date)}{late
                   ? <span className="block"><Badge tone="danger">{t("finance.vat.late", { date: d(vatLateFrom(String(v.issue_date))) })}</Badge></span> : null}</> },

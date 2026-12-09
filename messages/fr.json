@@ -1514,7 +1514,19 @@
       "periodRequired": "Indiquez la période de déclaration.",
       "dateRequired": "Indiquez la date de récupération.",
       "notEligible": "Seule une facture fournisseur validée avec TVA peut être suivie.",
-      "dateBeforeInvoice": "La date de récupération est antérieure à la facture."
+      "dateBeforeInvoice": "La date de récupération est antérieure à la facture.",
+      "noSelection": "Sélectionnez au moins une facture.",
+      "noneUpdated": "Aucune facture modifiée (hors périmètre ou non éligible).",
+      "selectAll": "Tout sélectionner",
+      "selected": "{n} sélectionnée(s)",
+      "bulkStatus": "Nouveau statut",
+      "apply": "Appliquer à {n} facture(s)",
+      "select": "Sélectionner la facture {number}",
+      "filter": {
+        "open": "À traiter (à récupérer et déclarées)",
+        "all": "Toutes"
+      },
+      "listTotal": "TVA listée"
     },
     "direction": {
       "title": "Indicateurs direction",
@@ -3483,6 +3495,40 @@
       "receivables": "Créances",
       "pay": "Payer",
       "open": "Ouvrir"
+    }
+  },
+  "vatDash": {
+    "toRecover": "TVA restant à récupérer",
+    "invoices": "{n} facture(s)",
+    "others": "autres devises : {list}",
+    "late": "{n} en retard ({amount})",
+    "declared": "Déclarée, non remboursée",
+    "stalePeriods": "{n} période(s) > 3 mois",
+    "recovered12": "Récupérée (12 mois)",
+    "share": "Part récupérée",
+    "shareSub": "récupérée / TVA suivie (hors non récupérable)",
+    "lost": "{amount} non récupérable",
+    "shareRing": "{pct} % de la TVA suivie récupérée",
+    "focus": "À faire maintenant",
+    "allClear": "Rien à faire : TVA à jour",
+    "empty": "Aucune TVA sur facture fournisseur validée.",
+    "recoveredChart": "Récupérations",
+    "recoveredChartLabel": "TVA récupérée par mois sur 6 mois, en {currency}",
+    "byPeriod": "Par période de déclaration (récupéré / déclaré)",
+    "noPeriod": "Aucune période déclarée.",
+    "periodBar": "{pct} % récupérés",
+    "f": {
+      "late": "{n} TVA en retard à déclarer",
+      "lateSub": "Plus d'un mois après la date de facture, toujours « à récupérer »",
+      "prev": "Préparer la déclaration de {month}",
+      "prevSub": "{n} facture(s) du mois · {amount} de TVA",
+      "stale": "Période {period} : remboursement non reçu",
+      "staleSub": "{n} facture(s) déclarée(s) · {amount} en attente"
+    },
+    "cta": {
+      "declare": "Déclarer",
+      "prepare": "Préparer",
+      "follow": "Suivre"
     }
   }
 }

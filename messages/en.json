@@ -1514,7 +1514,19 @@
       "periodRequired": "Enter the declaration period.",
       "dateRequired": "Enter the recovery date.",
       "notEligible": "Only a validated supplier invoice with VAT can be tracked.",
-      "dateBeforeInvoice": "The recovery date is before the invoice date."
+      "dateBeforeInvoice": "The recovery date is before the invoice date.",
+      "noSelection": "Select at least one invoice.",
+      "noneUpdated": "No invoice updated (out of scope or not eligible).",
+      "selectAll": "Select all",
+      "selected": "{n} selected",
+      "bulkStatus": "New status",
+      "apply": "Apply to {n} invoice(s)",
+      "select": "Select invoice {number}",
+      "filter": {
+        "open": "To process (to recover and declared)",
+        "all": "All"
+      },
+      "listTotal": "Listed VAT"
     },
     "direction": {
       "title": "Management indicators",
@@ -3483,6 +3495,40 @@
       "receivables": "Receivables",
       "pay": "Pay",
       "open": "Open"
+    }
+  },
+  "vatDash": {
+    "toRecover": "VAT still to recover",
+    "invoices": "{n} invoice(s)",
+    "others": "other currencies: {list}",
+    "late": "{n} late ({amount})",
+    "declared": "Declared, not refunded",
+    "stalePeriods": "{n} period(s) > 3 months",
+    "recovered12": "Recovered (12 months)",
+    "share": "Recovered share",
+    "shareSub": "recovered / tracked VAT (excluding non-recoverable)",
+    "lost": "{amount} non-recoverable",
+    "shareRing": "{pct} % of tracked VAT recovered",
+    "focus": "To do now",
+    "allClear": "Nothing to do: VAT up to date",
+    "empty": "No VAT on validated supplier invoices.",
+    "recoveredChart": "Recoveries",
+    "recoveredChartLabel": "VAT recovered per month over 6 months, in {currency}",
+    "byPeriod": "By declaration period (recovered / declared)",
+    "noPeriod": "No declared period.",
+    "periodBar": "{pct} % recovered",
+    "f": {
+      "late": "{n} late VAT to declare",
+      "lateSub": "More than one month after the invoice date, still “to recover”",
+      "prev": "Prepare the {month} return",
+      "prevSub": "{n} invoice(s) of the month · {amount} VAT",
+      "stale": "Period {period}: refund not received",
+      "staleSub": "{n} declared invoice(s) · {amount} pending"
+    },
+    "cta": {
+      "declare": "Declare",
+      "prepare": "Prepare",
+      "follow": "Follow"
     }
   }
 }

@@ -75,13 +75,20 @@ const vatSchema = z.object({
   notes: z.string().trim().max(2000).nullish().transform((v) => v || null),
 });
 
+/** Règles communes du suivi de TVA : période exigée si déclarée, date exigée si récupérée. */
+function checkVat(v: z.output<typeof vatSchema>): ActionState | null {
+  if (v.status === "declaree" && !v.declared_period) return { error: "finance.vat.periodRequired" };
+  if (v.status === "recuperee" && !v.recovered_on) return { error: "finance.vat.dateRequired" };
+  return null;
+}
+
 /** Suivi de la TVA récupérable d'une facture fournisseur validée (création ou mise à jour de la ligne de suivi). */
 export async function setVatRecoveryAction(invoiceId: string, input: z.input<typeof vatSchema>): Promise<ActionState> {
   return run(async () => {
     await requireCapability("finance.edit");
     const v = vatSchema.parse(input);
-    if (v.status === "declaree" && !v.declared_period) return { error: "finance.vat.periodRequired" };
-    if (v.status === "recuperee" && !v.recovered_on) return { error: "finance.vat.dateRequired" };
+    const err = checkVat(v);
+    if (err) return err;
     const id = uuid.parse(invoiceId);
     const res = await dbAsCurrentUser((tx) => tx`
       INSERT INTO vat_recoveries (tenant_id, invoice_id, status, declared_period, recovered_on, notes)
@@ -89,6 +96,29 @@ export async function setVatRecoveryAction(invoiceId: string, input: z.input<typ
       ON CONFLICT (invoice_id) DO UPDATE SET status = EXCLUDED.status, declared_period = EXCLUDED.declared_period,
         recovered_on = EXCLUDED.recovered_on, notes = EXCLUDED.notes`);
     if (res.count === 0) throw forbidden();
+  });
+}
+
+/**
+ * Mise à jour groupée du suivi de TVA (déclaration d'une période, remboursement reçu, TVA écartée) sur une sélection de factures
+ * fournisseur validées avec TVA. Les notes existantes sont conservées ; les factures hors périmètre (RLS, statut) sont ignorées.
+ */
+export async function setVatRecoveryBulkAction(invoiceIds: string[], input: z.input<typeof vatSchema>): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const ids = z.array(uuid).min(1).max(500).safeParse([...new Set(invoiceIds)]);
+    if (!ids.success) return { error: "finance.vat.noSelection" };
+    const v = vatSchema.parse(input);
+    const err = checkVat(v);
+    if (err) return err;
+    const res = await dbAsCurrentUser((tx) => tx`
+      INSERT INTO vat_recoveries (tenant_id, invoice_id, status, declared_period, recovered_on)
+      SELECT i.tenant_id, i.id, ${v.status}, ${v.declared_period}, ${v.recovered_on} FROM invoices i
+      WHERE i.id = ANY(${ids.data}::uuid[]) AND i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
+      ON CONFLICT (invoice_id) DO UPDATE SET status = EXCLUDED.status,
+        declared_period = CASE WHEN EXCLUDED.status = 'a_recuperer' THEN NULL ELSE coalesce(EXCLUDED.declared_period, vat_recoveries.declared_period) END,
+        recovered_on = EXCLUDED.recovered_on`);
+    if (res.count === 0) return { error: "finance.vat.noneUpdated" };
   });
 }
 

@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -9,7 +9,7 @@ import { SidePanel } from "@/components/ui/side-panel";
 import type { Option } from "@/components/records/record-form";
 import {
   allocatePaymentAction, closeMonthAction, invoiceToPayrollAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
-  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, validateBudgetAction,
+  recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, setVatRecoveryBulkAction, validateBudgetAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
 import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
@@ -280,4 +280,53 @@ export function InvoiceToPayroll({ invoiceId, number, after }: { invoiceId: stri
   const router = useRouter();
   return <ActionButtons items={[{ label: t("requalify"), variant: "outline", confirm: t("requalifyConfirm", { number }),
     action: async () => { const r = await invoiceToPayrollAction(invoiceId); if (r?.ok && after) router.push(after); return r; } }]} />;
+}
+
+/**
+ * Barre d'actions groupées du suivi de TVA : les cases « ids » du tableau sont rattachées à ce formulaire (attribut form),
+ * puis déclarées sur une période, marquées récupérées à une date, écartées ou remises « à récupérer ».
+ */
+export function VatBulkBar({ formId }: { formId: string }) {
+  const t = useTranslations();
+  const [st, setSt] = useState<VatRecoveryStatus>("declaree");
+  const [per, setPer] = useState("");
+  const [rec, setRec] = useState("");
+  const [n, setN] = useState(0);
+  const { pending, state, run } = useRun();
+  const boxes = () => [...document.querySelectorAll<HTMLInputElement>(`input[form="${formId}"][name="ids"]`)];
+  const count = () => setN(boxes().filter((b) => b.checked).length);
+  // Les cases du tableau sont hors du formulaire (attribut form) : leurs changements remontent au document, pas au formulaire
+  useEffect(() => {
+    const onChange = (e: Event) => { if ((e.target as HTMLInputElement)?.getAttribute?.("form") === formId) count(); };
+    document.addEventListener("change", onChange);
+    return () => document.removeEventListener("change", onChange);
+  });
+  return (
+    <form id={formId} className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-border bg-surface-2 p-3 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const ids = new FormData(e.currentTarget).getAll("ids").map(String);
+        run(() => setVatRecoveryBulkAction(ids, { status: st, declared_period: per, recovered_on: rec }), () => { for (const b of boxes()) b.checked = false; setN(0); });
+      }}>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" aria-label={t("finance.vat.selectAll")} className="h-4 w-4"
+          onChange={(e) => { for (const b of boxes()) b.checked = e.currentTarget.checked; count(); }} />
+        <span>{t("finance.vat.selected", { n })}</span>
+      </label>
+      <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.bulkStatus")}</span>
+        <Select value={st} onChange={(e) => setSt(e.target.value as VatRecoveryStatus)} className="h-9">
+          {VAT_RECOVERY_STATUSES.map((s) => <option key={s} value={s}>{t(`enums.vatRecovery.${s}`)}</option>)}
+        </Select></label>
+      {(st === "declaree" || st === "recuperee") && (
+        <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.period")}{st === "declaree" ? " *" : ""}</span>
+          <Input type="month" value={per} onChange={(e) => setPer(e.target.value)} required={st === "declaree"} className="h-9" /></label>
+      )}
+      {st === "recuperee" && (
+        <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.recoveredOn")} *</span>
+          <Input type="date" value={rec} onChange={(e) => setRec(e.target.value)} required className="h-9" /></label>
+      )}
+      <Button type="submit" size="sm" disabled={pending || n === 0}>{t("finance.vat.apply", { n })}</Button>
+      <InlineErr state={state} />
+    </form>
+  );
 }
