@@ -3422,5 +3422,67 @@
       "check": "Check",
       "validate": "Validate"
     }
+  },
+  "invoiceDash": {
+    "lateBy": "{days} d late",
+    "amount": "Amount incl. tax",
+    "amountSub": "excl. tax {ht} · VAT {tax}",
+    "converted": "≈ {amount} at the rate of {date}",
+    "collected": "Collected",
+    "paid": "Paid",
+    "paymentsSub": "{n} payment(s) · last on {date}",
+    "noPayment": "no payment allocated",
+    "settledRing": "{pct} % settled (payments and credit notes)",
+    "openTile": "Outstanding incl. tax",
+    "isCredit": "credit note: nothing to settle",
+    "notValidated": "computed after validation",
+    "creditedSub": "after {amount} of credit notes",
+    "noCredit": "payments and credit notes deducted",
+    "settled": "settled",
+    "dueTile": "Due date",
+    "issued": "issued on {date}",
+    "vatBadge": "VAT {status}",
+    "focus": "To do now",
+    "allClear": "Nothing to do: invoice up to date",
+    "cancelled": "Invoice cancelled.",
+    "cycle": "Invoice cycle ({ok}/{total})",
+    "done": "done",
+    "todo": "to do",
+    "settlement": "Settlement",
+    "settlementChart": "Breakdown of the amount incl. tax: settled, credit notes, outstanding",
+    "credited": "Credit notes",
+    "open": "Outstanding",
+    "creditNote": "Credit note {number}",
+    "step": {
+      "lines": "Detailed lines",
+      "matched": "Matched with the order",
+      "validated": "Validated",
+      "due": "Due date set",
+      "settled": "Settled",
+      "vat": "VAT recovered or classified"
+    },
+    "f": {
+      "issues": "{n} line(s) differing from the order",
+      "issuesSub": "Different price or quantity invoiced above what was received",
+      "due": "Set the due date",
+      "dueSub": "Without a due date, the invoice is left out of reminders and forecasts",
+      "validate": "Validate the invoice",
+      "validateSub": "Draft: not counted in invoiced amounts or receivables",
+      "dunning": "Remind the client: {amount} due",
+      "pay": "Pay the supplier: {amount} due",
+      "soonClient": "Payment expected: {amount}",
+      "soonSupplier": "Payment to plan: {amount}",
+      "vat": "VAT to recover: {amount}",
+      "fx": "Date the {from} → {to} rate",
+      "fxSub": "Without a dated rate, the project equivalent is unreliable"
+    },
+    "cta": {
+      "check": "Check",
+      "fill": "Fill in",
+      "validate": "Validate",
+      "receivables": "Receivables",
+      "pay": "Pay",
+      "open": "Open"
+    }
   }
 }

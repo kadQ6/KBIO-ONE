@@ -3422,5 +3422,67 @@
       "check": "Vérifier",
       "validate": "Valider"
     }
+  },
+  "invoiceDash": {
+    "lateBy": "en retard de {days} j",
+    "amount": "Montant TTC",
+    "amountSub": "HT {ht} · TVA {tax}",
+    "converted": "≈ {amount} au taux du {date}",
+    "collected": "Encaissé",
+    "paid": "Payé",
+    "paymentsSub": "{n} paiement(s) · dernier le {date}",
+    "noPayment": "aucun paiement affecté",
+    "settledRing": "{pct} % réglés (paiements et avoirs)",
+    "openTile": "Reste dû TTC",
+    "isCredit": "avoir : pas de solde à régler",
+    "notValidated": "calculé après validation",
+    "creditedSub": "après {amount} d'avoirs",
+    "noCredit": "paiements et avoirs déduits",
+    "settled": "soldée",
+    "dueTile": "Échéance",
+    "issued": "émise le {date}",
+    "vatBadge": "TVA {status}",
+    "focus": "À faire maintenant",
+    "allClear": "Rien à faire : facture à jour",
+    "cancelled": "Facture annulée.",
+    "cycle": "Cycle de la facture ({ok}/{total})",
+    "done": "fait",
+    "todo": "à faire",
+    "settlement": "Règlement",
+    "settlementChart": "Répartition du montant TTC : réglé, avoirs, reste dû",
+    "credited": "Avoirs",
+    "open": "Reste dû",
+    "creditNote": "Avoir {number}",
+    "step": {
+      "lines": "Lignes détaillées",
+      "matched": "Rapprochée de la commande",
+      "validated": "Validée",
+      "due": "Échéance renseignée",
+      "settled": "Soldée",
+      "vat": "TVA récupérée ou classée"
+    },
+    "f": {
+      "issues": "{n} ligne(s) en écart avec la commande",
+      "issuesSub": "Prix différent ou quantité facturée au-delà du reçu",
+      "due": "Renseigner l'échéance",
+      "dueSub": "Sans échéance, la facture n'entre pas dans les relances ni le prévisionnel",
+      "validate": "Valider la facture",
+      "validateSub": "Brouillon : non comptée dans le facturé ni les créances",
+      "dunning": "Relancer le client : {amount} dus",
+      "pay": "Payer le fournisseur : {amount} dus",
+      "soonClient": "Encaissement attendu : {amount}",
+      "soonSupplier": "Paiement à prévoir : {amount}",
+      "vat": "TVA à récupérer : {amount}",
+      "fx": "Dater le taux {from} → {to}",
+      "fxSub": "Sans taux daté, la contre-valeur projet n'est pas fiable"
+    },
+    "cta": {
+      "check": "Vérifier",
+      "fill": "Renseigner",
+      "validate": "Valider",
+      "receivables": "Créances",
+      "pay": "Payer",
+      "open": "Ouvrir"
+    }
   }
 }

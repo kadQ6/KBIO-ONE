@@ -5,12 +5,13 @@ import { DeleteRow, InvoiceActions, InvoiceToPayroll, LinesFromPo } from "@/comp
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
-import { Alert, Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { Alert, Badge, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { poLineMatch } from "@/lib/domain/finance";
 import { loadOptions } from "@/lib/queries/options";
+import { InvoiceDashboard, loadInvoiceDashboard } from "./invoice-dashboard";
 
 export const metadata = { title: "Facture" };
 type R = Record<string, unknown>;
@@ -31,7 +32,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           WHERE x.po_line_id = l.po_line_id AND x.id <> l.id AND xi.status = 'validee' AND xi.kind = 'facture' AND xi.id <> l.invoice_id) AS billed_other
       FROM invoice_lines l LEFT JOIN po_lines pl ON pl.id = l.po_line_id WHERE l.invoice_id = ${id} ORDER BY l.position, l.created_at`;
     const options = await loadOptions(tx, ["organizations", "pos", "poLines"], { projectId: String(inv.project_id), poId: (inv.po_id as string | null) ?? undefined });
-    return { inv, lines, options };
+    const dash = await loadInvoiceDashboard(tx, id);
+    return { inv, lines, options, dash };
   });
   if (!data) notFound();
   const { inv, lines } = data;
@@ -48,7 +50,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted">
+      <nav id="facture-entete" className="mb-1 scroll-mt-20 text-xs text-muted">
         <Link href={`/projects/${inv.project_id}?tab=finances`} className="hover:underline">{String(inv.project_code)} — {t("nav.finance")}</Link> / {String(inv.number)}
       </nav>
       <PageHeader title={`${t(inv.direction === "client" ? "finance.invoices.client" : "finance.invoices.supplier")} ${inv.number}`}
@@ -64,16 +66,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
           {inv.direction === "fournisseur" && inv.kind === "facture" && inv.status !== "annulee" && can(user.role, "hr.costs")
             && <InvoiceToPayroll invoiceId={id} number={String(inv.number)} after="/finance?view=paie" />}</span> : null} />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
-        {([["fields.issue_date", fmt.dateTime(new Date(String(inv.issue_date)), { dateStyle: "medium" })], ["fields.amount_ht", money(inv.amount_ht)],
-          ["fields.tax_amount", money(inv.tax_amount)], ["fields.amount_ttc", money(inv.amount_ttc)]] as const).map(([k, v]) => (
-          <Card key={k}><dl><dt className="text-xs text-muted">{t(k)}</dt><dd className="mt-1 font-semibold">{v}</dd></dl></Card>
-        ))}
-      </div>
+      <InvoiceDashboard inv={inv} lineCount={lines.length} issues={issues} dash={data.dash} today={new Date().toISOString().slice(0, 10)} />
 
       {issues > 0 && <Alert tone="warn" className="mb-4">{t("finance.invoices.lines.issues", { n: issues })}</Alert>}
 
-      <section>
+      <section id="facture-lignes" className="scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("finance.invoices.lines.title")}</h2>
           {edit && <span className="inline-flex flex-wrap gap-2">

@@ -132,7 +132,7 @@ test.describe("recette 3 — achats et finances (lot 3)", () => {
       await submit(page);
     }
     await expect(page.getByRole("row").filter({ hasText: "Prestation installation" })).toContainText(/2[\s ]500,00/);
-    await expect(page.locator("dd", { hasText: /^3[\s ]600,00/ })).toBeVisible();
+    await expect(page.getByText(/^3[\s ]600,00[\s ]€$/)).toBeVisible();
     await page.goto(`${projectUrl}?tab=finances`);
     await expect(page.getByRole("row").filter({ hasText: `FC-${id}` }).getByRole("link", { name: "Détail (2)" })).toBeVisible();
     await page.getByRole("row").filter({ hasText: `FF-${id}` }).getByRole("link", { name: /Détail/ }).click();
