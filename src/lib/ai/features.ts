@@ -169,8 +169,12 @@ async function runTool(name: string, raw: unknown, c: ToolCtx): Promise<unknown>
       if (!p) return { erreur: "Projet introuvable ou non accessible." };
       const f = (await loadFinance(tx, [String(p.id)])).get(String(p.id));
       if (!f) return { erreur: "Aucune donnée financière." };
-      return { projet: p.code, devise: p.currency, calcule_le: today, indicateurs: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v === null ? null : String(v)])),
-        note: "Valeurs calculées par K'BIO ONE (fonctions déterministes) ; citer « calcul K'BIO ONE du " + today + " »." };
+      // Coûts RH : montants réservés aux rôles habilités (salaires) ; les autres rôles reçoivent des indicateurs hors coût RH
+      const hrCosts = can(c.role, "hr.costs");
+      const entries = Object.entries(f).filter(([k]) => k !== "hrDetail" && (hrCosts || (k !== "hrCommitted" && k !== "hrIncurred")));
+      return { projet: p.code, devise: p.currency, calcule_le: today, indicateurs: Object.fromEntries(entries.map(([k, v]) => [k, v === null ? null : String(v)])),
+        note: "Valeurs calculées par K'BIO ONE (fonctions déterministes) ; citer « calcul K'BIO ONE du " + today + " »."
+          + (hrCosts ? "" : " Coûts RH exclus (confidentiels pour ce rôle) : engagé, encouru et marge sont hors salaires.") };
     }
     case "mes_priorites": {
       const [acts, ms, risks, res] = await Promise.all([

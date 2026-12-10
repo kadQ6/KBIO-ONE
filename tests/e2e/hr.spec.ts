@@ -83,6 +83,10 @@ test.describe("RH projets (Ressources)", () => {
     await login(page, "cdp@exemple.test");
     await page.goto(`${projectHref}?tab=finances`);
     await expect(page.getByRole("heading", { name: "Coûts RH" })).toBeVisible();
+    // Confidentialité : charge en mois-ETP seulement, aucun montant RH (le salaire ne peut pas être déduit)
+    await expect(page.locator("#couts-rh")).toContainText("Charge affectée (mois-ETP)");
+    await expect(page.locator("#couts-rh")).not.toContainText("Engagé (mois affectés)");
+    await expect(page.locator("#couts-rh")).toContainText("Les montants RH sont confidentiels");
     await page.goto(personUrl);
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.getByText("Salaire brut mensuel")).toHaveCount(0);

@@ -120,9 +120,12 @@ const errText = (e: MailError) => `${e.kind}: ${e.message}`.slice(0, 2000);
 /** Enregistre (ou met à jour) la connexion puis la teste réellement ; le statut reflète le résultat. */
 export async function saveMailConnection(ctx: DbContext, rawConfig: unknown, password: string | null): Promise<{ ok: true; messages: number } | { ok: false; kind: string }> {
   const cfg = mailConfigSchema.parse(rawConfig);
+  let target = false; // serveur ou identifiant modifié
   const id = await withUser(ctx, async (tx) => {
-    const [ex] = await tx`SELECT id FROM connections WHERE provider = 'mail' AND user_id = ${ctx.userId}`;
+    const [ex] = await tx`SELECT id, config FROM connections WHERE provider = 'mail' AND user_id = ${ctx.userId}`;
     if (ex) {
+      const old = (ex.config ?? {}) as Partial<MailConfig>;
+      target = (["username", "imap_host", "imap_port", "smtp_host", "smtp_port"] as const).some((k) => String(old[k] ?? "") !== String(cfg[k]));
       await tx`UPDATE connections SET config = ${tx.json(cfg as never)}, status = 'non_teste' WHERE id = ${ex.id}`;
       return String(ex.id);
     }
@@ -130,6 +133,11 @@ export async function saveMailConnection(ctx: DbContext, rawConfig: unknown, pas
     await tx`INSERT INTO connections (id, tenant_id, user_id, provider, config) VALUES (${nid}, ${ctx.tenantId}, ${ctx.userId}, 'mail', ${tx.json(cfg as never)})`;
     return nid;
   });
+  // Le mot de passe enregistré n'est jamais envoyé à un autre serveur ou pour un autre identifiant : il doit être ressaisi
+  if (target && !password) {
+    await withSystem((tx) => tx`DELETE FROM connection_secrets WHERE connection_id = ${id}`, "connector");
+    return finishTest(ctx, id, new MailError("config", "mot de passe à ressaisir après changement de serveur ou d'identifiant"));
+  }
   if (password) {
     const enc = encryptSecret(password);
     await withSystem((tx) => tx`INSERT INTO connection_secrets (connection_id, secret_enc) VALUES (${id}, ${enc})

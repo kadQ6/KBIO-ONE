@@ -8,7 +8,7 @@ export async function loadHrCosts(tx: Tx, projects: { id: string; currency: stri
   const out = new Map<string, HrProjectCost>();
   if (projects.length === 0) return out;
   const rows = await tx<(HrCostRow & { project_id: string })[]>`SELECT project_id, to_char(month, 'YYYY-MM-DD') AS month, currency, counted,
-    amount::text AS amount, unpriced FROM app.project_hr_costs(${projects.map((p) => p.id)}::uuid[])`;
+    amount::text AS amount, unpriced, fte::text AS fte FROM app.project_hr_costs(${projects.map((p) => p.id)}::uuid[])`;
   const ccys = [...new Set([...rows.map((r) => r.currency).filter(Boolean), ...projects.map((p) => p.currency)])] as string[];
   const rates = ccys.length > 1 ? await tx<FxRate[]>`SELECT base_currency, quote_currency, rate::text AS rate, rate_date::text AS rate_date, source FROM fx_rates
     WHERE base_currency = ANY(${ccys}) AND quote_currency = ANY(${ccys})` : [];

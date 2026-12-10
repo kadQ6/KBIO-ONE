@@ -41,8 +41,10 @@ export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?
   return { fin, contracts, budgets, budget, budgetLines, invoices, expenses, freePayments, invoicePayments, monthly, hasOffer: !!offer?.has, options };
 }
 
-export async function FinanceTab({ projectId, currency, data, canEdit }: {
+export async function FinanceTab({ projectId, currency, data, canEdit, hrCosts }: {
   projectId: string; currency: string; data: Awaited<ReturnType<typeof loadProjectFinanceTab>>; canEdit: boolean;
+  /** Montants RH (admin, direction, finance) ; sinon charge en mois-ETP seulement, coût RH non compté (confidentialité des salaires) */
+  hrCosts: boolean;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
@@ -196,20 +198,23 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
         </section>
       ))}
 
-      {hr && (hr.committed.gt(0) || hr.excluded.gt(0) || hr.unpriced > 0 || hr.missingFx.length > 0) && (
-        <section>
+      {hr && (hr.fte.gt(0) || hr.committed.gt(0) || hr.excluded.gt(0) || hr.unpriced > 0 || hr.missingFx.length > 0) && (
+        <section id="couts-rh">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{t("hr.project.title")}</h2>
             <a href="/resources?tab=hr" className="text-xs text-accent hover:underline">{t("hr.title")} →</a>
           </div>
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {([[t("hr.project.committed"), hr.committed], [t("hr.project.incurred"), hr.incurred], [t("hr.project.excluded"), hr.excluded]] as const).map(([k, v]) => (
+            {hrCosts && ([[t("hr.project.committed"), hr.committed], [t("hr.project.incurred"), hr.incurred], [t("hr.project.excluded"), hr.excluded]] as const).map(([k, v]) => (
               <div key={k} className="rounded-lg border border-border bg-surface p-3"><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold">{money(v.toString())}</dd></div>
             ))}
+            {([[t("hr.project.fte"), hr.fte], [t("hr.project.fteIncurred"), hr.fteIncurred]] as const).map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-border bg-surface p-3"><dt className="text-xs text-muted">{k}</dt><dd className="font-semibold">{fmt.number(v.toNumber(), { maximumFractionDigits: 2 })}</dd></div>
+            ))}
           </dl>
-          <p className="mt-1 text-xs text-muted">{t("hr.project.hint")}</p>
-          {hr.unpriced > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.unpriced", { n: hr.unpriced })}</p>}
-          {hr.missingFx.length > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.missingFx", { pairs: hr.missingFx.join(", ") })}</p>}
+          <p className="mt-1 text-xs text-muted">{t(hrCosts ? "hr.project.hint" : "hr.project.hintNoCost")}</p>
+          {hrCosts && hr.unpriced > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.unpriced", { n: hr.unpriced })}</p>}
+          {hrCosts && hr.missingFx.length > 0 && <p className="mt-1 text-xs text-danger">{t("hr.project.missingFx", { pairs: hr.missingFx.join(", ") })}</p>}
         </section>
       )}
 

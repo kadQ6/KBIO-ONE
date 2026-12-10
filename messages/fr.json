@@ -2618,9 +2618,12 @@
       "committed": "Engagé (mois affectés)",
       "incurred": "Réalisé (mois écoulés)",
       "excluded": "Hors finance (refacturé)",
-      "hint": "Coût agrégé des personnes affectées (détail individuel réservé à admin, direction, finance). Inclus dans l'engagé, l'encouru et le budget mensuel.",
+      "hint": "Coût = coût employeur mensuel × % d'affectation. Montants visibles par admin, direction et finance uniquement ; inclus dans l'engagé, l'encouru et le budget mensuel.",
       "unpriced": "{n} affectation(s) sans coût mensuel renseigné : non comptées.",
-      "missingFx": "Taux de change manquant ({pairs}) : coût non converti, non compté."
+      "missingFx": "Taux de change manquant ({pairs}) : coût non converti, non compté.",
+      "fte": "Charge affectée (mois-ETP)",
+      "fteIncurred": "Dont mois écoulés (mois-ETP)",
+      "hintNoCost": "Les montants RH sont confidentiels (admin, direction, finance) : seule la charge affectée est affichée, et l'engagé, l'encouru et la marge de ce projet sont présentés hors coûts RH."
     },
     "err": {
       "overAllocated": "Affectation totale supérieure à 100 % sur au moins un mois.",

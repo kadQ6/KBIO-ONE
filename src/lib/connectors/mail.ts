@@ -1,4 +1,6 @@
 import "server-only";
+import { lookup } from "node:dns/promises";
+import { BlockList, isIP } from "node:net";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
@@ -36,6 +38,26 @@ export class MailError extends Error {
 const isLocal = (h: string) => h === "127.0.0.1" || h === "localhost" || h === "::1";
 const insecureAllowed = (h: string) => isLocal(h) && process.env.MAIL_ALLOW_INSECURE_LOCALHOST === "1";
 
+// Adresses non publiques refusées (réseau interne du serveur, base, métadonnées cloud) : le mot de passe enregistré ne peut
+// être envoyé qu'à un serveur de messagerie public. Exception : serveur local de test (MAIL_ALLOW_INSECURE_LOCALHOST=1).
+const PRIVATE = new BlockList();
+for (const [a, n] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.168.0.0", 16],
+  ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4]] as const) PRIVATE.addSubnet(a, n, "ipv4");
+for (const [a, n] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) PRIVATE.addSubnet(a, n, "ipv6");
+export function isPrivateAddress(ip: string): boolean {
+  const v4 = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip)?.[1];
+  if (v4) return PRIVATE.check(v4, "ipv4");
+  const fam = isIP(ip);
+  return fam === 0 || PRIVATE.check(ip, fam === 4 ? "ipv4" : "ipv6");
+}
+/** Refuse un hôte qui résout vers une adresse non publique. */
+export async function assertPublicHost(h: string): Promise<void> {
+  if (insecureAllowed(h)) return;
+  let addrs: { address: string }[];
+  try { addrs = await lookup(h, { all: true }); } catch (e) { throw classify(e); }
+  if (addrs.length === 0 || addrs.some((a) => isPrivateAddress(a.address))) throw new MailError("config", "serveur interne ou adresse non publique refusé");
+}
+
 export function classify(e: unknown): MailError {
   if (e instanceof MailError) return e;
   const err = e as { code?: string; authenticationFailed?: boolean; responseCode?: number; message?: string; responseText?: string };
@@ -72,6 +94,8 @@ function smtpTransport(cfg: MailConfig, password: string) {
 
 /** Vérification réelle : connexion IMAP + dossier existant + authentification SMTP. */
 export async function testMail(cfg: MailConfig, password: string): Promise<{ messages: number }> {
+  await assertPublicHost(cfg.imap_host);
+  await assertPublicHost(cfg.smtp_host);
   const c = imapClient(cfg, password);
   let messages = 0;
   try {
@@ -88,6 +112,7 @@ export interface FetchResult { uidvalidity: number; lastUid: number; messages: R
 
 /** Lecture ciblée : un dossier, messages postérieurs au curseur et à la fenêtre `since`, `max` par passage (lecture seule). */
 export async function fetchMail(cfg: MailConfig, password: string, cursor: { uidvalidity: number | null; lastUid: number }, since: Date, max = 50): Promise<FetchResult> {
+  await assertPublicHost(cfg.imap_host);
   const c = imapClient(cfg, password);
   try {
     await c.connect();
@@ -126,6 +151,7 @@ export async function parseMail(raw: Buffer): Promise<ParsedMail> {
 
 export interface OutgoingMail { to: string[]; cc: string[]; subject: string; text: string; messageId: string; inReplyTo?: string | null }
 export async function sendMail(cfg: MailConfig, password: string, m: OutgoingMail): Promise<{ accepted: string[]; rejected: string[] }> {
+  await assertPublicHost(cfg.smtp_host);
   try {
     const info = await smtpTransport(cfg, password).sendMail({
       from: cfg.from_name ? { name: cfg.from_name, address: cfg.from_address } : cfg.from_address,

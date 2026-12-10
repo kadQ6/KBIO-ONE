@@ -61,18 +61,30 @@ describe("RH projets", () => {
     await A(f.users.adminA, (tx) => tx`INSERT INTO hr_allocations (tenant_id, person_id, project_id, month, percent) VALUES (${f.tenantA}, ${ext}, ${p1}, '2026-10-01', 100)`);
   });
 
-  it("coût agrégé par projet : visible du chef de projet sans détail individuel ; technicien et autre tenant : rien", async () => {
-    const rows = await A(cdp, (tx) => tx`SELECT project_id, to_char(month, 'YYYY-MM') AS m, currency, counted, amount::text AS amount, unpriced
+  it("coût agrégé par projet : chef de projet → charge en mois-ETP sans montant (salaire non déductible) ; finance → montants ; technicien et autre tenant : rien", async () => {
+    const rows = await A(cdp, (tx) => tx`SELECT project_id, to_char(month, 'YYYY-MM') AS m, currency, counted, amount::text AS amount, unpriced, fte::text AS fte
       FROM app.project_hr_costs(${[p1, p2]}::uuid[]) ORDER BY counted DESC`);
-    // p2 hors périmètre du chef de projet ; Charles 50 % × 4 000 (compté), Nathan 100 % × 6 000 (hors finance)
+    // p2 hors périmètre du chef de projet ; Charles 50 % (compté), Nathan 100 % (hors finance) : aucun montant ni devise
     expect(rows).toEqual([
-      { project_id: p1, m: "2026-10", currency: "EUR", counted: true, amount: "2000.00", unpriced: 0 },
-      { project_id: p1, m: "2026-10", currency: "EUR", counted: false, amount: "6000.00", unpriced: 0 },
+      { project_id: p1, m: "2026-10", currency: null, counted: true, amount: "0.00", unpriced: 0, fte: "0.50" },
+      { project_id: p1, m: "2026-10", currency: null, counted: false, amount: "0.00", unpriced: 0, fte: "1.00" },
     ]);
+    const adm = await A(f.users.adminA, (tx) => tx`SELECT currency, counted, amount::text AS amount, fte::text AS fte
+      FROM app.project_hr_costs(${[p1]}::uuid[]) ORDER BY counted DESC`);
+    expect(adm).toEqual([{ currency: "EUR", counted: true, amount: "2000.00", fte: "0.50" }, { currency: "EUR", counted: false, amount: "6000.00", fte: "1.00" }]);
     const fin = await A(f.users.financeA, (tx) => tx`SELECT amount::text AS a FROM app.project_hr_costs(${[p2]}::uuid[])`);
     expect(fin.map((r) => r.a)).toEqual(["2000.00"]);
     expect((await A(f.users.techA, (tx) => tx`SELECT * FROM app.project_hr_costs(${[p1]}::uuid[])`)).length).toBe(0);
     expect((await asUser(f.users.adminB, f.tenantB, (tx) => tx`SELECT * FROM app.project_hr_costs(${[p1]}::uuid[])`)).length).toBe(0);
+  });
+
+  it("relevé bancaire importé : lisible par finance, pas par un chef de projet (salaires)", async () => {
+    const id = randomUUID(), hash = randomUUID().replace(/-/g, "").padEnd(64, "0");
+    await A(f.users.financeA, (tx) => tx`INSERT INTO documents (id, tenant_id, filename, mime_type, size_bytes, sha256, storage_key, category)
+      VALUES (${id}, ${f.tenantA}, 'releve [FICTIF].csv', 'text/csv', 10, ${hash}, ${`${f.tenantA}/${hash}`}, 'releve_bancaire')`);
+    expect((await A(f.users.adminA, (tx) => tx`SELECT id FROM documents WHERE id = ${id}`)).length).toBe(1);
+    expect((await A(cdp, (tx) => tx`SELECT id FROM documents WHERE id = ${id}`)).length).toBe(0);
+    expect((await A(f.users.techA, (tx) => tx`SELECT id FROM documents WHERE id = ${id}`)).length).toBe(0);
   });
 
   it("notes de frais rattachées à la personne", async () => {

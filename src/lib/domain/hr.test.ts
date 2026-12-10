@@ -24,8 +24,8 @@ describe("RH — calculs", () => {
   it("coût projet : conversion datée, engagé / réalisé, hors finance, taux manquant signalé", () => {
     const rates = [{ base_currency: "EUR", quote_currency: "DJF", rate: "195", rate_date: "2026-01-01", source: "BCD" }];
     const r = projectHrCost([
-      { month: "2026-10-01", currency: "EUR", counted: true, amount: "1000", unpriced: 0 },
-      { month: "2027-01-01", currency: "EUR", counted: true, amount: "1000", unpriced: 1 },
+      { month: "2026-10-01", currency: "EUR", counted: true, amount: "1000", unpriced: 0, fte: "0.5" },
+      { month: "2027-01-01", currency: "EUR", counted: true, amount: "1000", unpriced: 1, fte: "1" },
       { month: "2026-10-01", currency: "EUR", counted: false, amount: "500", unpriced: 0 },
       { month: "2026-10-01", currency: "USD", counted: true, amount: "100", unpriced: 0 },
     ], "DJF", rates, "2026-12-05");
@@ -35,6 +35,12 @@ describe("RH — calculs", () => {
     expect(r.unpriced).toBe(1);
     expect(r.missingFx).toEqual(["USD→DJF"]);
     expect(r.byMonth.get("2027-01-01")!.toString()).toBe("195000");
+    expect([r.fte.toString(), r.fteIncurred.toString()]).toEqual(["1.5", "0.5"]);
+  });
+
+  it("rôle sans accès aux coûts : montants à zéro, seule la charge en mois-ETP est comptée", () => {
+    const r = projectHrCost([{ month: "2026-10-01", currency: null, counted: true, amount: "0", unpriced: 0, fte: "0.25" }], "DJF", [], "2026-12-05");
+    expect([r.committed.toString(), r.incurred.toString(), r.unpriced, r.fte.toString()]).toEqual(["0", "0", 0, "0.25"]);
   });
 
   it("finance projet : le coût RH s'ajoute à l'engagé et à l'encouru", () => {

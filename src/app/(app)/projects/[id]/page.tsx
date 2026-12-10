@@ -355,7 +355,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       {tab === "reporting" && reports && <ReportingTab projectId={id} rows={reports} canEdit={canWrite} />}
       {tab === "documents" && documents && <DocumentsTab projectId={id} data={documents} canEdit={canWrite} canInbox={can(user.role, "inbox.use")} />}
-      {tab === "finances" && finance && <FinanceTab projectId={id} currency={String(p.currency)} data={finance} canEdit={can(user.role, "finance.edit")} />}
+      {tab === "finances" && finance && <FinanceTab projectId={id} currency={String(p.currency)} data={finance} canEdit={can(user.role, "finance.edit")} hrCosts={can(user.role, "hr.costs")} />}
 
       {TAB_LOT[tab] !== undefined && (
         <EmptyState title={t(`projects.tabs.${tab}`)} action={canManage && HIDEABLE.has(tab) ? <TabToggle projectId={id} tab={tab} hidden={false} label={t("projects.hideTab")} /> : undefined}>

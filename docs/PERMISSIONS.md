@@ -41,7 +41,7 @@ module ne voit donc que les lignes de son périmètre.
 - **Commandes fournisseur** : toute commande, quel que soit son montant, est approuvée par la direction (`purchases.approve`, contrôlé aussi en base) ; l'envoi d'une commande approuvée est ouvert à la direction et à la finance (`purchases.send`).
 - **Technicien** : interventions et terrain ; pas de finances (y compris via l'assistant IA, outil refusé).
 - **Lecture** : consultation seule ; aucune action d'écriture n'est proposée ni acceptée.
-- **RH** : salaires et coûts individuels (`hr_cost_rates`) réservés à admin, direction, finance ; le chef de projet voit les fiches (sans salaire), gère les affectations de ses projets et ne lit que le coût RH agrégé de ses projets (`app.project_hr_costs`). Indisponibilités (sans motif) : gérées par admin, direction, finance ; missions : rôles RH ou chef de projet pour ses projets. Technicien et lecture : aucun accès RH.
+- **RH** : salaires et coûts individuels (`hr_cost_rates`) réservés à admin, direction, finance ; le chef de projet voit les fiches (sans salaire), gère les affectations de ses projets et ne lit, pour ses projets, que la charge affectée en mois-ETP (`app.project_hr_costs` : montants, devise et affectations sans coût masqués hors admin, direction, finance — un montant agrégé permettait de déduire le salaire d'une personne seule affectée ; audit 2026-12-10). Pour ces rôles, l'engagé, l'encouru et la marge projet sont hors coûts RH, y compris dans le contexte IA. Indisponibilités (sans motif) : gérées par admin, direction, finance ; missions : rôles RH ou chef de projet pour ses projets. Technicien et lecture : aucun accès RH.
 - **Journal d'audit** : append-only (aucune modification ni suppression possible, même par le propriétaire applicatif).
 - **IA** : désactivée par défaut ; activation et autorisation d'envoi de données réservées à l'administrateur (`settings.manage`).
   Les outils de l'assistant s'exécutent sous la RLS de l'utilisateur ; une action n'est jamais créée sans confirmation humaine.
@@ -54,3 +54,5 @@ module ne voit donc que les lignes de son périmètre.
 - **Importer** : type marqué importable **et** capacité d'écriture du type (`RECORD_DEFS[kind].capability`) ; dans une fiche projet, droit d'écriture sur le projet. Chaque ligne repasse par `saveRecordAction` (mêmes contrôles qu'une saisie).
 - **Déposer un document** : `inbox.use`.
 - Jamais exportés/importés : RH (salaires, absences, coûts), paie, comptes bancaires.
+- **Documents** (audit 2026-12-10) : relevés bancaires importés (`category = 'releve_bancaire'`) lisibles uniquement par admin, direction, finance et leur auteur.
+- **Messagerie** (audit 2026-12-10) : le mot de passe enregistré n'est jamais réutilisé après changement de serveur, de port ou d'identifiant (à ressaisir) ; serveurs résolvant vers une adresse non publique refusés (hors serveur local de test).

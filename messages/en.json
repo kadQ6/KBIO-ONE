@@ -2618,9 +2618,12 @@
       "committed": "Committed (allocated months)",
       "incurred": "Actual (elapsed months)",
       "excluded": "Excluded (re-invoiced)",
-      "hint": "Aggregated cost of allocated people (individual detail restricted to admin, management, finance). Included in committed, incurred and the monthly budget.",
+      "hint": "Cost = monthly employer cost × allocation %. Amounts visible to admin, management and finance only; included in committed, incurred and monthly budget.",
       "unpriced": "{n} allocation(s) without monthly cost: not counted.",
-      "missingFx": "Missing exchange rate ({pairs}): cost not converted, not counted."
+      "missingFx": "Missing exchange rate ({pairs}): cost not converted, not counted.",
+      "fte": "Allocated load (FTE-months)",
+      "fteIncurred": "Of which past months (FTE-months)",
+      "hintNoCost": "HR amounts are confidential (admin, management, finance): only the allocated load is shown, and this project's committed, incurred and margin exclude HR costs."
     },
     "err": {
       "overAllocated": "Total allocation above 100% on at least one month.",

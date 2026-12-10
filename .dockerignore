@@ -10,3 +10,6 @@ test-results
 playwright-report
 coverage
 shots
+**/.env
+**/.env.*
+!**/.env.example

@@ -48,7 +48,7 @@ export function loadByMonth(allocs: { month: string; percent: Num }[]): Map<stri
   return out;
 }
 
-export interface HrCostRow { month: string; currency: string | null; counted: boolean; amount: Num; unpriced: number }
+export interface HrCostRow { month: string; currency: string | null; counted: boolean; amount: Num; unpriced: number; fte?: Num }
 export interface HrProjectCost {
   /** Tous mois affectés (engagé) / mois écoulés jusqu'au mois courant inclus (réalisé) — uniquement les personnes comptées en finance */
   committed: Decimal; incurred: Decimal;
@@ -57,14 +57,18 @@ export interface HrProjectCost {
   byMonth: Map<string, Decimal>;
   unpriced: number;
   missingFx: string[];
+  /** Charge affectée en mois-ETP (toutes personnes) et part des mois écoulés : seule donnée RH renvoyée aux rôles sans accès aux coûts */
+  fte: Decimal; fteIncurred: Decimal;
 }
 
 /** Agrège le coût RH d'un projet en devise projet. */
 export function projectHrCost(rows: HrCostRow[], projectCurrency: string, rates: FxRate[], today: string): HrProjectCost {
   const cur = monthOf(today);
-  const out: HrProjectCost = { committed: D(0), incurred: D(0), excluded: D(0), byMonth: new Map(), unpriced: 0, missingFx: [] };
+  const out: HrProjectCost = { committed: D(0), incurred: D(0), excluded: D(0), byMonth: new Map(), unpriced: 0, missingFx: [], fte: D(0), fteIncurred: D(0) };
   for (const r of rows) {
     out.unpriced += r.unpriced;
+    out.fte = out.fte.plus(r.fte ?? 0);
+    if (r.month <= cur) out.fteIncurred = out.fteIncurred.plus(r.fte ?? 0);
     if (!r.currency || D(r.amount).isZero()) continue;
     const fx = findRate(rates, r.currency, projectCurrency, monthEnd(r.month) < today ? monthEnd(r.month) : today);
     if (!fx) { const k = `${r.currency}→${projectCurrency}`; if (!out.missingFx.includes(k)) out.missingFx.push(k); continue; }
