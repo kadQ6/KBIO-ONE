@@ -212,7 +212,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
         </section>
       )}
 
-      <section>
+      <section id="notes-de-frais" className="scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("finance.expenses.title")}</h2>
           {canEdit && <CreateRecordButton kind="expense" title={t("finance.expenses.new")} label={t("finance.expenses.new")} size="sm" variant="outline" context={ctx} options={data.options} defaults={{ currency }} />}

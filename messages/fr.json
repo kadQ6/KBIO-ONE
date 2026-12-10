@@ -1511,23 +1511,31 @@
       "showAll": "Afficher aussi les TVA récupérées ou non récupérables",
       "showOpen": "Afficher seulement les TVA à récupérer",
       "lateTitle": "TVA à récupérer en retard",
-      "lateLine": "{count, plural, one {# facture fournisseur} other {# factures fournisseur}} — TVA non récupérée depuis plus d'un mois",
+      "lateLine": "{count, plural, one {# pièce} other {# pièces}} (factures fournisseur, notes de frais) — TVA non récupérée depuis plus d'un mois",
       "periodRequired": "Indiquez la période de déclaration.",
       "dateRequired": "Indiquez la date de récupération.",
-      "notEligible": "Seule une facture fournisseur validée avec TVA peut être suivie.",
-      "dateBeforeInvoice": "La date de récupération est antérieure à la facture.",
-      "noSelection": "Sélectionnez au moins une facture.",
-      "noneUpdated": "Aucune facture modifiée (hors périmètre ou non éligible).",
+      "notEligible": "Seule une facture fournisseur validée ou une note de frais approuvée avec TVA peut être suivie.",
+      "dateBeforeInvoice": "La date de récupération est antérieure à la date de la pièce.",
+      "noSelection": "Sélectionnez au moins une pièce.",
+      "noneUpdated": "Aucune pièce modifiée (hors périmètre ou non éligible).",
       "selectAll": "Tout sélectionner",
       "selected": "{n} sélectionnée(s)",
       "bulkStatus": "Nouveau statut",
-      "apply": "Appliquer à {n} facture(s)",
-      "select": "Sélectionner la facture {number}",
+      "apply": "Appliquer à {n} pièce(s)",
+      "select": "Sélectionner la pièce {number}",
       "filter": {
         "open": "À traiter (à récupérer et déclarées)",
         "all": "Toutes"
       },
-      "listTotal": "TVA listée"
+      "listTotal": "TVA listée",
+      "source": "Pièce",
+      "sources": {
+        "all": "Factures et notes de frais",
+        "facture": "Factures fournisseur",
+        "note": "Notes de frais"
+      },
+      "item": "Pièce",
+      "noteBadge": "Note de frais"
     },
     "direction": {
       "title": "Indicateurs direction",
@@ -3575,7 +3583,7 @@
   },
   "vatDash": {
     "toRecover": "TVA restant à récupérer",
-    "invoices": "{n} facture(s)",
+    "invoices": "{n} pièce(s)",
     "others": "autres devises : {list}",
     "late": "{n} en retard ({amount})",
     "declared": "Déclarée, non remboursée",
@@ -3587,7 +3595,7 @@
     "shareRing": "{pct} % de la TVA suivie récupérée",
     "focus": "À faire maintenant",
     "allClear": "Rien à faire : TVA à jour",
-    "empty": "Aucune TVA sur facture fournisseur validée.",
+    "empty": "Aucune TVA sur facture fournisseur validée ni sur note de frais approuvée.",
     "recoveredChart": "Récupérations",
     "recoveredChartLabel": "TVA récupérée par mois sur 6 mois, en {currency}",
     "byPeriod": "Par période de déclaration (récupéré / déclaré)",
@@ -3595,11 +3603,11 @@
     "periodBar": "{pct} % récupérés",
     "f": {
       "late": "{n} TVA en retard à déclarer",
-      "lateSub": "Plus d'un mois après la date de facture, toujours « à récupérer »",
+      "lateSub": "Plus d'un mois après la date de la pièce, toujours « à récupérer »",
       "prev": "Préparer la déclaration de {month}",
-      "prevSub": "{n} facture(s) du mois · {amount} de TVA",
+      "prevSub": "{n} pièce(s) du mois · {amount} de TVA",
       "stale": "Période {period} : remboursement non reçu",
-      "staleSub": "{n} facture(s) déclarée(s) · {amount} en attente"
+      "staleSub": "{n} pièce(s) déclarée(s) · {amount} en attente"
     },
     "cta": {
       "declare": "Déclarer",
@@ -3607,11 +3615,12 @@
       "follow": "Suivre"
     },
     "upstream": "TVA pas encore récupérable",
-    "upstreamHint": "Seule la TVA des factures fournisseur validées entre dans le suivi. La TVA ci-dessous est portée par des commandes non encore facturées, des factures brouillon, ou manque sur une facture validée alors que sa commande en contient.",
+    "upstreamHint": "Seule la TVA des factures fournisseur validées et des notes de frais approuvées entre dans le suivi. La TVA ci-dessous est portée par des commandes non encore facturées, des factures brouillon, des notes de frais à approuver, ou manque sur une facture validée alors que sa commande en contient.",
     "up": {
       "po": "Commande : TVA sur la part non encore facturée (validez la facture fournisseur pour la suivre)",
       "draft": "Facture brouillon : à valider pour entrer dans le suivi",
-      "notax": "Facture validée sans TVA alors que la commande en porte : vérifier la facture (montant de TVA de la commande indiqué)"
+      "notax": "Facture validée sans TVA alors que la commande en porte : vérifier la facture (montant de TVA de la commande indiqué)",
+      "expense": "Note de frais soumise : à approuver pour entrer dans le suivi"
     }
   }
 }

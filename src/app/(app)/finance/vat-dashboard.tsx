@@ -21,29 +21,28 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
 
   const data = await dbAsCurrentUser(async (tx) => {
     const scope = entity ? tx`p.legal_entity_id = ${entity}` : tx`true`;
-    const rows = await tx`SELECT coalesce(v.status, 'a_recuperer') AS status, i.currency, count(*)::int AS n, sum(i.tax_amount)::text AS amount,
-        count(*) FILTER (WHERE coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree') AND (i.issue_date + interval '1 month')::date < current_date)::int AS late,
-        coalesce(sum(i.tax_amount) FILTER (WHERE coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree') AND (i.issue_date + interval '1 month')::date < current_date), 0)::text AS late_amount,
-        count(*) FILTER (WHERE v.status = 'recuperee' AND v.recovered_on >= current_date - interval '12 months')::int AS rec12_n,
-        coalesce(sum(i.tax_amount) FILTER (WHERE v.status = 'recuperee' AND v.recovered_on >= current_date - interval '12 months'), 0)::text AS rec12,
-        count(*) FILTER (WHERE coalesce(v.status, 'a_recuperer') = 'a_recuperer' AND to_char(i.issue_date, 'YYYY-MM') = ${prevMonth})::int AS prev_n,
-        coalesce(sum(i.tax_amount) FILTER (WHERE coalesce(v.status, 'a_recuperer') = 'a_recuperer' AND to_char(i.issue_date, 'YYYY-MM') = ${prevMonth}), 0)::text AS prev_amount
-      FROM invoices i JOIN projects p ON p.id = i.project_id LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
-      WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0 AND ${scope}
+    const rows = await tx`SELECT i.status AS status, i.currency, count(*)::int AS n, sum(i.tax_amount)::text AS amount,
+        count(*) FILTER (WHERE i.status IN ('a_recuperer','declaree') AND (i.doc_date + interval '1 month')::date < current_date)::int AS late,
+        coalesce(sum(i.tax_amount) FILTER (WHERE i.status IN ('a_recuperer','declaree') AND (i.doc_date + interval '1 month')::date < current_date), 0)::text AS late_amount,
+        count(*) FILTER (WHERE i.status = 'recuperee' AND i.recovered_on >= current_date - interval '12 months')::int AS rec12_n,
+        coalesce(sum(i.tax_amount) FILTER (WHERE i.status = 'recuperee' AND i.recovered_on >= current_date - interval '12 months'), 0)::text AS rec12,
+        count(*) FILTER (WHERE i.status = 'a_recuperer' AND to_char(i.doc_date, 'YYYY-MM') = ${prevMonth})::int AS prev_n,
+        coalesce(sum(i.tax_amount) FILTER (WHERE i.status = 'a_recuperer' AND to_char(i.doc_date, 'YYYY-MM') = ${prevMonth}), 0)::text AS prev_amount
+      FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) i JOIN projects p ON p.id = i.project_id WHERE ${scope}
       GROUP BY 1, 2`;
-    const monthly = await tx`SELECT to_char(v.recovered_on, 'YYYY-MM') AS month, i.currency, sum(i.tax_amount)::text AS amount
-      FROM vat_recoveries v JOIN invoices i ON i.id = v.invoice_id JOIN projects p ON p.id = i.project_id
+    const monthly = await tx`SELECT to_char(v.recovered_on, 'YYYY-MM') AS month, v.currency, sum(v.tax_amount)::text AS amount
+      FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) v JOIN projects p ON p.id = v.project_id
       WHERE v.status = 'recuperee' AND v.recovered_on >= ${`${months[0]}-01`}::date AND ${scope} GROUP BY 1, 2`;
-    const periods = await tx`SELECT v.declared_period AS period, i.currency, count(*)::int AS n,
-        sum(i.tax_amount)::text AS declared, coalesce(sum(i.tax_amount) FILTER (WHERE v.status = 'recuperee'), 0)::text AS recovered,
+    const periods = await tx`SELECT v.declared_period AS period, v.currency, count(*)::int AS n,
+        sum(v.tax_amount)::text AS declared, coalesce(sum(v.tax_amount) FILTER (WHERE v.status = 'recuperee'), 0)::text AS recovered,
         count(*) FILTER (WHERE v.status = 'declaree')::int AS waiting
-      FROM vat_recoveries v JOIN invoices i ON i.id = v.invoice_id JOIN projects p ON p.id = i.project_id
+      FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) v JOIN projects p ON p.id = v.project_id
       WHERE v.declared_period IS NOT NULL AND v.status IN ('declaree','recuperee') AND ${scope}
       GROUP BY 1, 2 ORDER BY 1 DESC, 2 LIMIT 24`;
     // En amont : TVA pas encore récupérable (commandes non entièrement facturées, factures brouillon) et anomalies (facture validée sans TVA
     // alors que sa commande en porte) — explique pourquoi la TVA d'une commande n'apparaît pas encore dans la liste.
     const upstream = await tx`SELECT * FROM (
-        SELECT 'po' AS kind, po.id, po.reference AS label, o.name AS org, pr.code AS project, po.currency,
+        SELECT 'po' AS kind, po.id, po.project_id AS pid, po.reference AS label, o.name AS org, pr.code AS project, po.currency,
           sum((l.quantity - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
             WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0)) * l.unit_price * l.tax_pct / 100)::numeric(18,2) AS tax
         FROM purchase_orders po JOIN po_lines l ON l.po_id = po.id JOIN organizations o ON o.id = po.supplier_org_id JOIN projects p ON p.id = po.project_id
@@ -51,15 +50,19 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
         WHERE po.status IN ('approuvee','envoyee','recue_partielle','recue') AND l.tax_pct > 0 AND ${scope}
         GROUP BY po.id, po.reference, o.name, pr.code, po.currency
         UNION ALL
-        SELECT 'draft', i.id, i.number, o.name, p.code, i.currency, i.tax_amount FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
+        SELECT 'draft', i.id, i.project_id, i.number, o.name, p.code, i.currency, i.tax_amount FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
         WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'brouillon' AND i.tax_amount > 0 AND ${scope}
         UNION ALL
-        SELECT 'notax', i.id, i.number, o.name, p.code, i.currency,
+        SELECT 'notax', i.id, i.project_id, i.number, o.name, p.code, i.currency,
           (SELECT sum(l.quantity * l.unit_price * l.tax_pct / 100) FROM po_lines l WHERE l.po_id = i.po_id)::numeric(18,2)
         FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id
         WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount = 0 AND i.po_id IS NOT NULL
           AND EXISTS (SELECT 1 FROM po_lines l WHERE l.po_id = i.po_id AND l.tax_pct > 0) AND ${scope}
-      ) x WHERE tax > 0 ORDER BY kind DESC, tax DESC LIMIT 30`;
+        UNION ALL
+        SELECT 'expense', e.id, e.project_id, e.label, coalesce(hp.full_name, u.full_name), p.code, e.currency, e.tax_amount
+        FROM expenses e JOIN projects p ON p.id = e.project_id LEFT JOIN hr_people hp ON hp.id = e.person_id LEFT JOIN users u ON u.id = e.employee_id
+        WHERE e.status = 'soumise' AND e.tax_amount > 0 AND ${scope}
+      ) x WHERE tax > 0 ORDER BY CASE kind WHEN 'po' THEN 1 WHEN 'notax' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, tax DESC LIMIT 30`;
     return { rows, monthly, periods, upstream };
   });
 
@@ -150,7 +153,7 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
             {data.upstream.map((u) => (
               <li key={`${u.kind}-${u.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
-                  <a href={u.kind === "po" ? `/purchases/orders/${u.id}` : `/finance/invoices/${u.id}`} className="font-medium text-accent hover:underline">{String(u.label)}</a>
+                  <a href={u.kind === "po" ? `/purchases/orders/${u.id}` : u.kind === "expense" ? `/projects/${u.pid}?tab=finances#notes-de-frais` : `/finance/invoices/${u.id}`} className="font-medium text-accent hover:underline">{String(u.label)}</a>
                   <span className="text-muted"> · {String(u.org)} · {String(u.project)}</span>
                   <span className="block text-xs text-muted">{t(`vatDash.up.${u.kind}`)}</span>
                 </span>

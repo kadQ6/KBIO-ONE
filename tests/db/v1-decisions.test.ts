@@ -78,4 +78,25 @@ describe("TVA récupérable", () => {
     const res = await A(f.users.techA, (tx) => tx`UPDATE vat_recoveries SET notes = 'x' WHERE invoice_id = ${supInv}`);
     expect(res.count).toBe(0);
   });
+
+  it("notes de frais : approuvée avec TVA suivie, soumise refusée ; une seule pièce par suivi ; vue vat_items sous RLS", async () => {
+    const sub = randomUUID(), ok = randomUUID();
+    await A(f.users.financeA, async (tx) => {
+      await tx`INSERT INTO expenses (id, tenant_id, project_id, spent_on, category, label, currency, amount_ttc, tax_amount)
+        VALUES (${sub}, ${f.tenantA}, ${project}, '2026-06-10', 'hebergement', 'Hôtel [FICTIF]', 'EUR', 120, 20),
+               (${ok}, ${f.tenantA}, ${project}, '2026-06-12', 'repas', 'Repas [FICTIF]', 'EUR', 60, 10)`;
+      await tx`UPDATE expenses SET status = 'approuvee' WHERE id = ${ok}`;
+    });
+    await expect(A(f.users.financeA, (tx) => tx`INSERT INTO vat_recoveries (tenant_id, expense_id) VALUES (${f.tenantA}, ${sub})`)).rejects.toThrow(/TVA récupérable : note/);
+    await expect(A(f.users.financeA, (tx) => tx`INSERT INTO vat_recoveries (tenant_id, invoice_id, expense_id) VALUES (${f.tenantA}, ${supInv}, ${ok})`)).rejects.toThrow();
+    await expect(A(f.users.financeA, (tx) => tx`INSERT INTO vat_recoveries (tenant_id, expense_id, status, recovered_on) VALUES (${f.tenantA}, ${ok}, 'recuperee', '2026-06-01')`)).rejects.toThrow(/antérieure/);
+    await A(f.users.financeA, (tx) => tx`INSERT INTO vat_recoveries (tenant_id, expense_id, status, declared_period) VALUES (${f.tenantA}, ${ok}, 'declaree', '2026-07')`);
+    const items = await A(f.users.financeA, (tx) => tx`SELECT source, id, status FROM vat_items WHERE project_id = ${project} ORDER BY source`);
+    expect(items.map((x) => [x.source, x.status])).toEqual([["facture", "recuperee"], ["note", "declaree"]]);
+    expect(items.some((x) => x.id === sub)).toBe(false);
+    const tech = await A(f.users.techA, (tx) => tx`SELECT count(*)::int AS n FROM vat_items WHERE project_id = ${project}`);
+    expect(tech[0]!.n).toBe(0);
+    const other = await asUser(f.users.adminB, f.tenantB, (tx) => tx`SELECT count(*)::int AS n FROM vat_items`);
+    expect(other[0]!.n).toBe(0);
+  });
 });

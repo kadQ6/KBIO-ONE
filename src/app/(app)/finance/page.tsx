@@ -27,7 +27,7 @@ type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
 const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
-type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string; mode?: string; from?: string; to?: string };
+type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string; source?: string; mode?: string; from?: string; to?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("finance.view");
@@ -52,6 +52,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const payrollMode = (PAYROLL_MODES as readonly string[]).includes(sp.mode ?? "") ? (sp.mode as PayrollMode) : "personnes";
   const payFrom = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.from ?? "") ? sp.from! : `${today.slice(0, 4)}-01`;
   const payTo = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.to ?? "") ? sp.to! : today.slice(0, 7);
+  const vatSource = sp.source === "facture" || sp.source === "note" ? sp.source : "all";
   const vatPeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.period ?? "") ? sp.period! : null;
 
   const data = await dbAsCurrentUser(async (tx) => {
@@ -79,8 +80,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status IN ('brouillon','validee') AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
           AND (i.status = 'brouillon' OR i.amount_ttc > coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0))
         ORDER BY (i.status = 'brouillon') DESC, i.due_date NULLS LAST LIMIT 40`;
-      r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM invoices i JOIN projects p ON p.id = i.project_id LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
-        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0 AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
+      r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) i JOIN projects p ON p.id = i.project_id
+        WHERE i.status IN ('a_recuperer','declaree')
           AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} GROUP BY i.currency`;
       r.health = await tx`SELECT p.id, p.status,
           (SELECT count(*)::int FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule') AND m.due_date < current_date) AS late_ms,
@@ -97,17 +98,16 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           AND ${view === "creances" ? tx`i.due_date < current_date` : tx`true`}
         ORDER BY i.due_date NULLS LAST LIMIT 500`;
     } else if (view === "tva") {
-      // TVA des factures fournisseur validées ; absence de suivi = « à récupérer »
-      r.vat = await tx`SELECT i.id, i.number, i.issue_date::text AS issue_date, i.currency, i.tax_amount::text AS tax_amount, o.name AS org_name,
+      // TVA des factures fournisseur validées et des notes de frais approuvées/remboursées ; absence de suivi = « à récupérer »
+      r.vat = await tx`SELECT x.source, x.id, x.ref AS number, x.doc_date::text AS issue_date, x.currency, x.tax_amount::text AS tax_amount, x.party AS org_name,
           p.code AS project_code, p.id AS pid, le.code AS entity_code,
-          coalesce(v.status, 'a_recuperer') AS vat_status, v.declared_period, v.recovered_on::text AS recovered_on, v.notes AS vat_notes
-        FROM invoices i JOIN organizations o ON o.id = i.org_id JOIN projects p ON p.id = i.project_id JOIN legal_entities le ON le.id = p.legal_entity_id
-        LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
-        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
-          AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
-          AND ${vatStatus === "all" ? tx`true` : vatStatus === "open" ? tx`coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')` : tx`coalesce(v.status, 'a_recuperer') = ${vatStatus}`}
-          AND ${vatPeriod ? tx`v.declared_period = ${vatPeriod}` : tx`true`}
-        ORDER BY i.issue_date LIMIT 500`;
+          x.status AS vat_status, x.declared_period, x.recovered_on::text AS recovered_on, x.notes AS vat_notes
+        FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) x JOIN projects p ON p.id = x.project_id JOIN legal_entities le ON le.id = p.legal_entity_id
+        WHERE ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
+          AND ${vatSource === "all" ? tx`true` : tx`x.source = ${vatSource}`}
+          AND ${vatStatus === "all" ? tx`true` : vatStatus === "open" ? tx`x.status IN ('a_recuperer','declaree')` : tx`x.status = ${vatStatus}`}
+          AND ${vatPeriod ? tx`x.declared_period = ${vatPeriod}` : tx`true`}
+        ORDER BY x.doc_date LIMIT 500`;
     } else if (view === "paiements") {
       r.payments = await tx`SELECT p.*, o.name AS org_name, le.code AS entity_code, ba.name AS account_name,
           (SELECT coalesce(sum(amount), 0)::text FROM payment_allocations WHERE payment_id = p.id) AS allocated,
@@ -339,6 +339,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
                   {(["open", "a_recuperer", "declaree", "recuperee", "non_recuperable", "all"] as const).map((x) =>
                     <option key={x} value={x}>{x === "open" || x === "all" ? t(`finance.vat.filter.${x}`) : t(`enums.vatRecovery.${x}`)}</option>)}
                 </select></label>
+              <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.source")}</span>
+                <select name="source" defaultValue={vatSource} className="h-9 rounded-md border border-border bg-surface px-2">
+                  {(["all", "facture", "note"] as const).map((x) => <option key={x} value={x}>{t(`finance.vat.sources.${x}`)}</option>)}
+                </select></label>
               <label className="space-y-0.5"><span className="block text-xs text-muted">{t("finance.vat.period")}</span>
                 <input type="month" name="period" defaultValue={vatPeriod ?? ""} className="h-9 rounded-md border border-border bg-surface px-2" /></label>
               <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
@@ -352,7 +356,9 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <DataTable rows={rows} rowKey={(x) => String(x.v.id)} columns={[
                 ...(canEdit ? [{ key: "sel", header: "", className: "w-8", render: ({ v }: { v: Record<string, unknown> }) =>
                   <input type="checkbox" name="ids" value={String(v.id)} form="tva-groupe" className="h-4 w-4" aria-label={t("finance.vat.select", { number: String(v.number) })} /> }] : []),
-                { key: "n", header: t("fields.number"), render: ({ v }) => <Link href={`/finance/invoices/${v.id}`} className="hover:underline"><span className="font-medium">{String(v.number)}</span><span className="block text-xs text-muted">{String(v.org_name)} · {String(v.project_code)} · {String(v.entity_code)}</span></Link> },
+                { key: "n", header: t("finance.vat.item"), render: ({ v }) => <Link href={v.source === "note" ? `/projects/${v.pid}?tab=finances#notes-de-frais` : `/finance/invoices/${v.id}`} className="hover:underline">
+                  {v.source === "note" && <span className="block text-xs text-muted">{t("finance.vat.noteBadge")}</span>}
+                  <span className="font-medium">{String(v.number)}</span><span className="block text-xs text-muted">{[v.org_name, v.project_code, v.entity_code].filter(Boolean).map(String).join(" · ")}</span></Link> },
                 { key: "date", header: t("fields.issue_date"), className: "whitespace-nowrap", render: ({ v, late }) => <>{d(v.issue_date)}{late
                   ? <span className="block"><Badge tone="danger">{t("finance.vat.late", { date: d(vatLateFrom(String(v.issue_date))) })}</Badge></span> : null}</> },
                 { key: "tva", header: t("fields.tax_amount"), className: "text-right whitespace-nowrap font-medium", render: ({ v }) => money(v.tax_amount, String(v.currency)) },

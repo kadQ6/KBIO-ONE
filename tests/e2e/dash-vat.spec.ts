@@ -39,19 +39,19 @@ test.describe("Finances › TVA récupérable : tableau de bord et gestion group
 
     // Sélection des deux factures → déclarées sur la période courante
     const bar = page.locator("#tva-groupe");
-    for (const n of [`TV1-${id}`, `TV2-${id}`]) await page.getByLabel(`Sélectionner la facture ${n}`).check();
+    for (const n of [`TV1-${id}`, `TV2-${id}`]) await page.getByLabel(`Sélectionner la pièce ${n}`).check();
     await expect(bar.getByText("2 sélectionnée(s)")).toBeVisible();
     await bar.getByLabel("Nouveau statut").selectOption("declaree");
     await bar.locator("input[type=month]").fill(period);
-    await bar.getByRole("button", { name: "Appliquer à 2 facture(s)" }).click();
+    await bar.getByRole("button", { name: "Appliquer à 2 pièce(s)" }).click();
     for (const n of [`TV1-${id}`, `TV2-${id}`]) await expect(page.getByRole("row").filter({ hasText: n })).toContainText(`Déclarée en ${period}`);
 
     // Filtre statut + période, puis remboursement reçu
     await page.goto(`/finance?view=tva&status=declaree&period=${period}`);
-    for (const n of [`TV1-${id}`, `TV2-${id}`]) await page.getByLabel(`Sélectionner la facture ${n}`).check();
+    for (const n of [`TV1-${id}`, `TV2-${id}`]) await page.getByLabel(`Sélectionner la pièce ${n}`).check();
     await bar.getByLabel("Nouveau statut").selectOption("recuperee");
     await bar.locator("input[type=date]").fill(iso());
-    await bar.getByRole("button", { name: "Appliquer à 2 facture(s)" }).click();
+    await bar.getByRole("button", { name: "Appliquer à 2 pièce(s)" }).click();
     await expect(page.getByRole("row").filter({ hasText: `TV1-${id}` })).toHaveCount(0);
     await page.goto(`/finance?view=tva&status=recuperee&period=${period}`);
     for (const n of [`TV1-${id}`, `TV2-${id}`]) await expect(page.getByRole("row").filter({ hasText: n })).toContainText("Récupérée");
@@ -97,4 +97,46 @@ test("TVA d'une commande non encore facturée : remontée dans « TVA pas encore
   const up = page.locator("#tva-amont");
   await expect(up.getByRole("heading", { name: "TVA pas encore récupérable" })).toBeVisible();
   await expect(up.getByRole("listitem").filter({ hasText: `PT-${id}` })).toContainText(/200/);
+});
+
+test("TVA des notes de frais : soumise en amont, approuvée → suivie, filtrée et déclarée", async ({ page }) => {
+  test.setTimeout(120_000);
+  const label = `[FICTIF] Hôtel mission ${uniq()}`;
+  const period = iso().slice(0, 7);
+  await login(page, "finance@exemple.test");
+  await page.goto("/projects?q=bloc%20op%C3%A9ratoire");
+  await page.getByRole("link", { name: PROJECT, exact: true }).click();
+  await page.waitForURL(/\/projects\/[0-9a-f-]{36}/);
+  const finances = `${page.url().split("?")[0]}?tab=finances`;
+  await page.goto(finances);
+  await page.getByRole("button", { name: "Nouvelle note de frais" }).click();
+  await page.fill("dialog[open] #f-expense-spent_on", iso(-3));
+  await page.fill("dialog[open] #f-expense-label", label);
+  await page.fill("dialog[open] #f-expense-amount_ttc", "24000");
+  await page.fill("dialog[open] #f-expense-tax_amount", "4000");
+  await page.locator("dialog[open] button[type=submit]").click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+
+  // Soumise : TVA signalée en amont, pas encore dans le suivi
+  await page.goto("/finance?view=tva&source=note&status=all");
+  await expect(page.locator("#tva-amont")).toContainText(label);
+  await expect(page.getByRole("row").filter({ hasText: label })).toHaveCount(0);
+
+  // Approuvée : entre dans le suivi (filtre Notes de frais), puis déclarée par la sélection groupée
+  await page.goto(finances);
+  await page.getByRole("row").filter({ hasText: label }).getByRole("button", { name: "Approuver" }).click();
+  await expect(page.getByRole("row").filter({ hasText: label })).toContainText("Approuvée");
+  await page.goto("/finance?view=tva&source=note");
+  const row = page.getByRole("row").filter({ hasText: label });
+  await expect(row).toContainText("Note de frais");
+  await expect(row).toContainText(/4[\s  ]000/);
+  await page.getByLabel(`Sélectionner la pièce ${label}`).check();
+  const bar = page.locator("#tva-groupe");
+  await bar.getByLabel("Nouveau statut").selectOption("declaree");
+  await bar.locator("input[type=month]").fill(period);
+  await bar.getByRole("button", { name: "Appliquer à 1 pièce(s)" }).click();
+  await expect(row).toContainText(`Déclarée en ${period}`);
+  // Les factures fournisseur seules n'affichent pas la note
+  await page.goto("/finance?view=tva&source=facture&status=all");
+  await expect(page.getByRole("row").filter({ hasText: label })).toHaveCount(0);
 });

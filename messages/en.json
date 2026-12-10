@@ -1511,23 +1511,31 @@
       "showAll": "Also show recovered or non-recoverable VAT",
       "showOpen": "Show only VAT to recover",
       "lateTitle": "Overdue VAT recovery",
-      "lateLine": "{count, plural, one {# supplier invoice} other {# supplier invoices}} — VAT not recovered for over a month",
+      "lateLine": "{count, plural, one {# document} other {# documents}} (supplier invoices, expenses) — VAT not recovered for over a month",
       "periodRequired": "Enter the declaration period.",
       "dateRequired": "Enter the recovery date.",
-      "notEligible": "Only a validated supplier invoice with VAT can be tracked.",
-      "dateBeforeInvoice": "The recovery date is before the invoice date.",
-      "noSelection": "Select at least one invoice.",
-      "noneUpdated": "No invoice updated (out of scope or not eligible).",
+      "notEligible": "Only a validated supplier invoice or an approved expense with VAT can be tracked.",
+      "dateBeforeInvoice": "The recovery date is before the document date.",
+      "noSelection": "Select at least one document.",
+      "noneUpdated": "No document updated (out of scope or not eligible).",
       "selectAll": "Select all",
       "selected": "{n} selected",
       "bulkStatus": "New status",
-      "apply": "Apply to {n} invoice(s)",
-      "select": "Select invoice {number}",
+      "apply": "Apply to {n} document(s)",
+      "select": "Select document {number}",
       "filter": {
         "open": "To process (to recover and declared)",
         "all": "All"
       },
-      "listTotal": "Listed VAT"
+      "listTotal": "Listed VAT",
+      "source": "Document",
+      "sources": {
+        "all": "Invoices and expenses",
+        "facture": "Supplier invoices",
+        "note": "Expenses"
+      },
+      "item": "Document",
+      "noteBadge": "Expense"
     },
     "direction": {
       "title": "Management indicators",
@@ -3575,7 +3583,7 @@
   },
   "vatDash": {
     "toRecover": "VAT still to recover",
-    "invoices": "{n} invoice(s)",
+    "invoices": "{n} document(s)",
     "others": "other currencies: {list}",
     "late": "{n} late ({amount})",
     "declared": "Declared, not refunded",
@@ -3587,7 +3595,7 @@
     "shareRing": "{pct} % of tracked VAT recovered",
     "focus": "To do now",
     "allClear": "Nothing to do: VAT up to date",
-    "empty": "No VAT on validated supplier invoices.",
+    "empty": "No VAT on validated supplier invoices or approved expenses.",
     "recoveredChart": "Recoveries",
     "recoveredChartLabel": "VAT recovered per month over 6 months, in {currency}",
     "byPeriod": "By declaration period (recovered / declared)",
@@ -3595,11 +3603,11 @@
     "periodBar": "{pct} % recovered",
     "f": {
       "late": "{n} late VAT to declare",
-      "lateSub": "More than one month after the invoice date, still “to recover”",
+      "lateSub": "More than a month after the document date, still “to recover”",
       "prev": "Prepare the {month} return",
-      "prevSub": "{n} invoice(s) of the month · {amount} VAT",
+      "prevSub": "{n} document(s) this month · {amount} VAT",
       "stale": "Period {period}: refund not received",
-      "staleSub": "{n} declared invoice(s) · {amount} pending"
+      "staleSub": "{n} declared document(s) · {amount} pending"
     },
     "cta": {
       "declare": "Declare",
@@ -3607,11 +3615,12 @@
       "follow": "Follow"
     },
     "upstream": "VAT not yet recoverable",
-    "upstreamHint": "Only VAT on validated supplier invoices is tracked. The VAT below sits on orders not yet invoiced, draft invoices, or is missing from a validated invoice while its order carries some.",
+    "upstreamHint": "Only VAT on validated supplier invoices and approved expenses is tracked. The VAT below sits on orders not yet invoiced, draft invoices, expenses awaiting approval, or is missing from a validated invoice whose order carries it.",
     "up": {
       "po": "Order: VAT on the part not yet invoiced (validate the supplier invoice to track it)",
       "draft": "Draft invoice: validate it to start tracking",
-      "notax": "Validated invoice without VAT while its order carries some: check the invoice (order VAT shown)"
+      "notax": "Validated invoice without VAT while its order carries some: check the invoice (order VAT shown)",
+      "expense": "Submitted expense: approve it to track its VAT"
     }
   }
 }

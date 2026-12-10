@@ -43,12 +43,10 @@ export async function FinanceDashboard({ entity }: { entity: string | null }) {
           (a.opening_balance + coalesce((SELECT sum(amount) FROM bank_transactions WHERE bank_account_id = a.id AND booked_on >= a.opening_date), 0))::text AS balance,
           (SELECT count(*)::int FROM bank_transactions WHERE bank_account_id = a.id AND payment_id IS NULL AND payroll_payment_id IS NULL) AS pending
         FROM bank_accounts a WHERE a.archived_at IS NULL AND ${entPay} ORDER BY a.name`,
-      tx`SELECT i.currency, sum(i.tax_amount)::text AS amount, count(*)::int AS n
-        FROM invoices i LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
-        WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0 AND ${entInv}
-          AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
-          AND (i.issue_date + make_interval(months => ${VAT_RECOVERY_LATE_MONTHS}))::date < current_date
-        GROUP BY i.currency ORDER BY i.currency`,
+      tx`SELECT x.currency, sum(x.tax_amount)::text AS amount, count(*)::int AS n
+        FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) x WHERE ${entInv} AND x.status IN ('a_recuperer','declaree')
+          AND (x.doc_date + make_interval(months => ${VAT_RECOVERY_LATE_MONTHS}))::date < current_date
+        GROUP BY x.currency ORDER BY x.currency`,
       // Clôture du mois précédent : entités ayant eu des paiements ce mois-là sans clôture enregistrée
       tx`SELECT le.id, le.code FROM legal_entities le
         WHERE ${entity ? tx`le.id = ${entity}` : tx`true`}

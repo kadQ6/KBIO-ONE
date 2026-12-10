@@ -94,10 +94,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.due_date < current_date ORDER BY i.due_date LIMIT 500` : [];
     // TVA récupérable en retard (décision V1 : 1 mois après la date de facture)
     const vatLate = financeView ? await tx`SELECT i.currency, sum(i.tax_amount)::text AS amount, count(*)::int AS n
-      FROM invoices i LEFT JOIN vat_recoveries v ON v.invoice_id = i.id
-      WHERE i.direction = 'fournisseur' AND i.kind = 'facture' AND i.status = 'validee' AND i.tax_amount > 0
-        AND coalesce(v.status, 'a_recuperer') IN ('a_recuperer','declaree')
-        AND (i.issue_date + make_interval(months => ${VAT_RECOVERY_LATE_MONTHS}))::date < current_date
+      FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) i WHERE i.status IN ('a_recuperer','declaree')
+        AND (i.doc_date + make_interval(months => ${VAT_RECOVERY_LATE_MONTHS}))::date < current_date
       GROUP BY i.currency ORDER BY i.currency` : [];
     // Encaissements : 6 derniers mois par devise, et mois précédent jusqu'au même jour (comparaison à date)
     const cash = financeView ? await tx`SELECT to_char(paid_on, 'YYYY-MM') AS month, currency, sum(amount)::text AS amount,
