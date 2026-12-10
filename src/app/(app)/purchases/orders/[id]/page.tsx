@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { OrgLink } from "@/components/ui/org-link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
@@ -11,8 +13,9 @@ import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Commande" };
+export const generateMetadata = titled("purchaseOrder");
 type R = Record<string, unknown>;
 
 /** Fiche commande (2026-12-09) : tableau de bord (flux demande → facture), lignes et réceptions, factures rattachées (si droits finances). */
@@ -48,12 +51,10 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted">
-        <Link href={`/projects/${po.project_id}?tab=achats`} className="hover:underline">{String(po.project_code)} — {t("finance.po.title")}</Link> / {String(po.reference)}
-      </nav>
+      <Breadcrumbs items={[{ label: t("nav.purchases"), href: "/purchases?view=commandes" }, { label: `${String(po.project_code)} — ${t("finance.po.title")}`, href: `/projects/${po.project_id}?tab=achats` }, { label: String(po.reference), mono: true }]} />
       <PageHeader title={t("poDash.title", { ref: String(po.reference) })}
         description={<span className="inline-flex flex-wrap items-center gap-2"><StatusBadge kind="poStatus" value={String(po.status)} />
-          <span>{[po.supplier_name, `${po.project_code} — ${po.project_title}`].join(" · ")}</span></span>} />
+          <OrgLink id={po.supplier_org_id} name={po.supplier_name} /><span>· {`${po.project_code} — ${po.project_title}`}</span></span>} />
 
       <PoDashboard po={po as R} lines={data.lines as R[]} receipts={data.receipts as R[]} invoices={data.invoices as R[]} seeFinance={seeFinance}
         projectCurrency={currency} today={today} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} canEdit={canEdit} />

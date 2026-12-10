@@ -1,8 +1,9 @@
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { MembersClient, type InvitationRow, type MemberRow } from "./members-client";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Membres" };
+export const generateMetadata = titled("members");
 
 export default async function MembersPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   const me = await requirePage("members.manage");

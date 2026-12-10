@@ -1,9 +1,10 @@
 "use client";
 import { submitKeepingValues } from "@/lib/form";
-import { useActionState, useEffect, useState, useTransition } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Plus } from "lucide-react";
+import { ArchiveButton } from "@/components/records/archive-toggle";
 import { Button } from "@/components/ui/button";
 import { Alert, Badge } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/field";
@@ -55,7 +56,6 @@ export function EntitiesClient({ rows, openNew }: { rows: EntityRow[]; openNew: 
   const t = useTranslations();
   const router = useRouter();
   const [editing, setEditing] = useState<EntityRow | null | undefined>(openNew ? null : undefined);
-  const [, start] = useTransition();
   const close = () => { setEditing(undefined); router.replace("/settings/entities"); };
   return (
     <>
@@ -83,9 +83,7 @@ export function EntitiesClient({ rows, openNew }: { rows: EntityRow[]; openNew: 
                   <td className="px-3 py-2">{r.currency}</td>
                   <td className="space-x-1 px-3 py-2 text-right">
                     <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>{t("common.edit")}</Button>
-                    <Button size="sm" variant="ghost" onClick={() => start(async () => { await setLegalEntityArchivedAction(r.id, !r.archived_at); })}>
-                      {r.archived_at ? t("common.restore") : t("common.archive")}
-                    </Button>
+                    <ArchiveButton archived={!!r.archived_at} action={() => setLegalEntityArchivedAction(r.id, !r.archived_at)} />
                   </td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { isoDay } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -17,8 +18,9 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { checklistProgress, labourOf } from "@/lib/domain/gmao";
 import { loadIntervention } from "@/lib/queries/biomedical";
 import { loadOptions } from "@/lib/queries/options";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Intervention" };
+export const generateMetadata = titled("intervention");
 
 export default async function InterventionPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePage("biomedical.view");
@@ -47,9 +49,7 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted">
-        <Link href="/biomedical?view=interventions" className="hover:underline">{t("bio.title")}</Link> / <span className="font-mono">{String(itv.code)}</span>
-      </nav>
+      <Breadcrumbs items={[{ label: t("bio.title"), href: "/biomedical" }, { label: t("bio.views.interventions"), href: "/biomedical?view=interventions" }, { label: String(itv.code), mono: true }]} />
       <PageHeader title={String(itv.title)} description={<span className="inline-flex flex-wrap items-center gap-2">
           <StatusBadge kind="interventionStatus" value={String(itv.status)} />
           <span>{String(itv.code)} · <Link href={`/projects/${itv.project_id}?tab=technique`} className="hover:underline">{String(itv.project_code)}</Link>

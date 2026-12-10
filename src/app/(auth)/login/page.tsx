@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Connexion" };
+export const generateMetadata = titled("login");
 
 export default async function LoginPage() {
   if (await getCurrentUser()) redirect("/today");

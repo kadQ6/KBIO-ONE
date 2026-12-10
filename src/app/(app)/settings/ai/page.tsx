@@ -7,8 +7,9 @@ import { aiStatus } from "@/lib/ai/client";
 import { modelFor } from "@/lib/ai/guard";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser, requireUser } from "@/lib/auth/session";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Assistant IA" };
+export const generateMetadata = titled("settingsAi");
 export const dynamic = "force-dynamic";
 
 export default async function AiSettingsPage() {

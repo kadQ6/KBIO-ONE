@@ -3,8 +3,9 @@ import { EmptyState } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { EntitiesClient, type EntityRow } from "./entities-client";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Entités juridiques" };
+export const generateMetadata = titled("entities");
 
 export default async function EntitiesPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
   await requirePage("entities.manage");

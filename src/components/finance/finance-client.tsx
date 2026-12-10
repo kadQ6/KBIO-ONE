@@ -1,6 +1,8 @@
 "use client";
+
+import { DeleteButton, useRun } from "@/components/actions/use-run";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -14,18 +16,6 @@ import {
 import type { ActionState } from "@/lib/actions/result";
 import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
 import { localIsoDay } from "@/lib/domain/today";
-
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run };
-}
 
 function InlineErr({ state }: { state: ActionState }) {
   const t = useTranslations();
@@ -59,16 +49,7 @@ export function PoActions({ id, status, canApprove, canSend }: { id: string; sta
 }
 
 export function DeleteRow({ kind, id }: { kind: Parameters<typeof deleteFinanceRowAction>[0]; id: string }) {
-  const t = useTranslations("common");
-  const { pending, state, run } = useRun();
-  return (
-    <span className="inline-flex items-center gap-1">
-      <InlineErr state={state} />
-      <button type="button" disabled={pending} aria-label={t("delete")} title={t("delete")}
-        onClick={() => { if (confirm(t("confirmDelete"))) run(() => deleteFinanceRowAction(kind, id)); }}
-        className="rounded px-1.5 text-muted hover:bg-danger/10 hover:text-danger">×</button>
-    </span>
-  );
+  return <DeleteButton action={() => deleteFinanceRowAction(kind, id)} errorFirst />;
 }
 
 export function InvoiceActions({ id, status, deletable }: { id: string; status: string; deletable: boolean }) {
@@ -201,12 +182,13 @@ export function Reconcile({ transactionId, paymentId, label }: { transactionId: 
 
 export function CloseMonth({ entities }: { entities: Option[] }) {
   const t = useTranslations("finance.close");
+  const tc = useTranslations("common");
   const [entity, setEntity] = useState(entities[0]?.value ?? "");
   const [month, setMonth] = useState("");
   const { pending, state, run } = useRun();
   return (
     <form className="flex flex-wrap items-end gap-2 text-sm" onSubmit={(e) => { e.preventDefault(); if (confirm(t("confirm"))) run(() => closeMonthAction(entity, month)); }}>
-      <Select aria-label="Entité" value={entity} onChange={(e) => setEntity(e.target.value)} className="h-9 w-56">
+      <Select aria-label={tc("entity")} value={entity} onChange={(e) => setEntity(e.target.value)} className="h-9 w-56">
         {entities.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
       </Select>
       <label className="space-y-1"><span className="block text-xs text-muted">{t("month")}</span>

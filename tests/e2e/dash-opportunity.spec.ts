@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import postgres from "postgres";
 import { login, uniq } from "./helpers";
 
 const iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
@@ -35,5 +36,8 @@ test.describe("Fiche opportunité : tableau de bord", () => {
     await expect(page.getByText("Aucun fournisseur consulté.")).toBeVisible();
     // La fiche détaillée reste affichée sous le tableau de bord
     await expect(page.locator("#opportunite-fiche")).toBeVisible();
+    // Nettoyage : archivage, pour ne pas évincer les échéances des recettes suivantes dans « Aujourd'hui » (liste bornée)
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    await sql`UPDATE opportunities SET archived_at = now() WHERE title = ${`[FICTIF] Tableau opp ${id}`}`.finally(() => sql.end());
   });
 });

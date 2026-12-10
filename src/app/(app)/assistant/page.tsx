@@ -6,8 +6,9 @@ import { aiStatus } from "@/lib/ai/client";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { AssistantPanels, AssistantTiles, loadAssistantRuns } from "./dashboard";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Assistant" };
+export const generateMetadata = titled("assistant");
 export const dynamic = "force-dynamic";
 
 export default async function AssistantPage() {

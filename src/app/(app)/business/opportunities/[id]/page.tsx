@@ -1,6 +1,9 @@
 import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { ViewTabs } from "@/components/ui/view-tabs";
+import { OrgLink } from "@/components/ui/org-link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
@@ -90,11 +93,11 @@ export default async function OpportunityPage({ params, searchParams }: { params
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs text-muted"><Link href="/business?view=pipeline" className="hover:underline">{t("business.opportunities")}</Link></p>
+          <Breadcrumbs items={[{ label: t("business.title"), href: "/business" }, { label: t("business.opportunities"), href: "/business?view=pipeline" }, { label: String(o.title) }]} />
           <div className="flex flex-wrap items-center gap-3"><h1 className="mt-1 text-xl font-semibold tracking-tight">{String(o.title)}</h1><FavoriteButton kind="opportunity" id={id} initial={fav} /></div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <StatusBadge kind="opportunityStage" value={String(o.stage)} />
-            {o.client_name ? <span>{String(o.client_name)}</span> : null}
+            {o.client_name ? <span><OrgLink id={o.client_org_id} name={o.client_name} /></span> : null}
             <span>· {String(o.entity_code)}</span>
             {o.country ? <span>· {String(o.country)}</span> : null}
             {o.project_id ? <Link href={`/projects/${o.project_id}`} className="text-accent hover:underline">· {t("business.converted")} {String(o.project_code)}</Link> : null}
@@ -109,14 +112,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
         </div>
       </div>
 
-      <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label={String(o.title)}>
-        {TABS.map((x) => (
-          <Link key={x} href={`/business/opportunities/${id}?tab=${x}`} aria-current={tab === x ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === x ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {t(`business.tabs.${x}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("business.tabsLabel")} current={tab}
+        tabs={TABS.map((x) => ({ key: x, label: t(`business.tabs.${x}`), href: `/business/opportunities/${id}?tab=${x}` }))} />
 
       {tab === "synthese" && dash && <OpportunityDashboard id={id} o={o as R} dash={dash} today={today} canEdit={editable} />}
       {tab === "synthese" && (
@@ -128,14 +125,14 @@ export default async function OpportunityPage({ params, searchParams }: { params
             <Card>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 {[
-                  [t("projects.client"), o.client_name ?? "—"], [t("projects.entity"), `${o.entity_code} — ${o.entity_name}`],
+                  [t("projects.client"), o.client_name ? <OrgLink key="c" id={o.client_org_id} name={o.client_name} className="text-accent hover:underline" /> : "—"], [t("projects.entity"), `${o.entity_code} — ${o.entity_name}`],
                   [t("fields.owner_id"), o.owner_name ?? "—"], [t("fields.project_type"), t(`enums.projectType.${o.project_type}`)],
                   [t("fields.estimated_amount"), o.estimated_amount ? money(o.estimated_amount, String(o.currency)) : "—"],
                   [t("fields.probability"), o.probability !== null ? `${o.probability} %` : "—"],
                   [t("fields.deadline"), d(o.deadline)], [t("fields.funding"), o.funding ?? "—"],
                   [t("fields.next_action"), o.next_action ? `${o.next_action} · ${d(o.next_action_date)}` : "—"],
                   [t("fields.go_decision"), o.go_decision ? `${t(`enums.goDecision.${o.go_decision}`)}${o.go_rationale ? ` — ${o.go_rationale}` : ""}` : "—"],
-                ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{String(k)}</dt><dd>{String(v)}</dd></div>)}
+                ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{String(k)}</dt><dd>{v !== null && typeof v === "object" ? v : String(v)}</dd></div>)}
               </dl>
               {o.source_url ? <a href={String(o.source_url)} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-accent hover:underline">{t("fields.source_url")} ↗</a> : null}
               {o.close_reason ? <p className="mt-3 text-sm text-danger">{String(o.close_reason)}</p> : null}

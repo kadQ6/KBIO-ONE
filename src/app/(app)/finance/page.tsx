@@ -21,8 +21,9 @@ import { PAYROLL_MODES, PayrollOverview, type PayrollMode } from "./payroll-view
 import { FinanceDashboard } from "./finance-dashboard";
 import { cn, isoDay } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Finances" };
+export const generateMetadata = titled("finance");
 const VIEWS = ["tableau", "tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
 type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */

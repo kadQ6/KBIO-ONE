@@ -9,8 +9,9 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { HOSTINGER_DEFAULTS } from "@/lib/connectors/mail";
 import { secretKey } from "@/lib/crypto";
 import { withSystem } from "@/lib/db";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Connexion messagerie" };
+export const generateMetadata = titled("mailConnection");
 export const dynamic = "force-dynamic";
 
 export default async function MailConnectionPage() {

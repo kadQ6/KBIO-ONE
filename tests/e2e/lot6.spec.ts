@@ -69,6 +69,8 @@ test.describe("recette 6 — journal → action et risque → Aujourd'hui → ra
     await expect(page.locator("li", { hasText: `Retard mise en service ${id}` }).first().getByText("criticité 25")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Sources citées" })).toBeVisible();
     await expect(page.getByText("Valeurs calculées par K'BIO ONE")).toBeVisible();
+    await expect(page.locator("#rapport-a-faire").getByRole("link", { name: "Relire et valider le brouillon" })).toBeVisible();
+    await expect(page.locator("#rapport-a-faire").getByText(/actions? en retard$/).first()).toBeVisible();
     // IA non configurée : aucun bouton de synthèse
     await expect(page.getByRole("button", { name: "Synthèse IA" })).toHaveCount(0);
     // La source ouvre l'enregistrement d'origine
@@ -80,6 +82,7 @@ test.describe("recette 6 — journal → action et risque → Aujourd'hui → ra
     await page.getByRole("button", { name: "Valider le rapport" }).click();
     await expect(page.getByText("Validé", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Supprimer" })).toHaveCount(0);
+    await expect(page.locator("#rapport-a-faire").getByRole("link", { name: "Relire et valider le brouillon" })).toHaveCount(0);
     // Le rapport validé est un instantané : clore l'action ne le modifie pas (et libère « Aujourd'hui » pour les autres parcours)
     await page.goto("/today?vue=tout");
     await page.locator("li", { hasText: `Relancer transporteur ${id}` }).getByRole("button", { name: "Fait" }).click();

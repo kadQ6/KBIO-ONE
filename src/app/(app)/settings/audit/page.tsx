@@ -3,8 +3,9 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { EmptyState } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Journal d'audit" };
+export const generateMetadata = titled("audit");
 const PAGE_SIZE = 50;
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ before?: string }> }) {

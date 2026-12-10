@@ -19,8 +19,9 @@ import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Projets" };
+export const generateMetadata = titled("projects");
 type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string; view?: string; project?: string; kind?: string; owner?: string; reset?: string };
 const ACTIVITY_KINDS = ["note", "evenement", "decision", "reunion", "visite", "incident", "livraison"] as const;
 

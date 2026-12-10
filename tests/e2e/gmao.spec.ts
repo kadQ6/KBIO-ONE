@@ -74,6 +74,9 @@ test.describe("GMAO par projet", () => {
     await page.goto(base);
     await expect(page.getByText("Disponibilité", { exact: true })).toBeVisible();
     await expect(page.getByText("Définitions des indicateurs")).toBeVisible();
+    // Format tableau de bord : tuiles et « À faire maintenant » (le préventif échu y figure)
+    await expect(page.getByText(/^Disponibilité \d{4}$/)).toBeVisible();
+    await expect(page.locator("#base-a-faire").getByText(/^Préventif échu/).first()).toBeVisible();
 
     // Budget : ligne « Pièces » (remplacée si elle existe) et coût saisi
     const year = new Date().getUTCFullYear();
@@ -140,6 +143,8 @@ test.describe("GMAO — référentiels d'intervention", () => {
     await page.fill("dialog[open] #f-gmaoProtocolItem-criterion_source", "[FICTIF] Notice fabricant");
     await submit();
     await expect(page.getByText("≤ 100 µA")).toBeVisible();
+    await expect(page.locator("#protocole-a-faire").getByText("Protocole complet, aucune checklist en attente.")).toBeVisible();
+    await expect(page.getByText("Jamais utilisé en intervention").first()).toBeVisible();
 
     await page.goto(`${base}?tab=referentiels`);
     await page.getByRole("button", { name: "Nouvel instrument" }).click();
@@ -148,12 +153,15 @@ test.describe("GMAO — référentiels d'intervention", () => {
     await submit();
     await expect(page.getByRole("row").filter({ hasText: code }).getByText("Non étalonné")).toBeVisible();
     await page.getByRole("link", { name: code }).click();
+    await expect(page.locator("#outil-a-faire").getByText("Aucun étalonnage enregistré")).toBeVisible();
     await page.getByRole("button", { name: "Enregistrer un étalonnage" }).click();
     await page.fill("dialog[open] #f-toolCalibration-calibrated_on", iso(-30));
     await page.fill("dialog[open] #f-toolCalibration-due_on", iso(335));
     await page.fill("dialog[open] #f-toolCalibration-certificate_ref", `[FICTIF] CERT-${id}`);
     await submit();
     await expect(page.getByText("Étalonnage valide")).toBeVisible();
+    await expect(page.locator("#outil-a-faire").getByText("Instrument utilisable, rien à faire.")).toBeVisible();
+    await expect(page.getByText("335 j restants")).toBeVisible();
 
     // Intervention préventive : intervenant, ECME, checklist
     await page.goto(`${base}?tab=interventions`);

@@ -21,8 +21,9 @@ import { loadComparisonData } from "@/lib/queries/business";
 import { PURCHASE_GRID_STATUSES, loadPurchaseLines, parseGridFilters } from "@/lib/queries/purchases";
 import { PurchasesDashboard } from "./dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Achats" };
+export const generateMetadata = titled("purchases");
 type SP = { q?: string; status?: string; project?: string; entity?: string; view?: string; opp?: string; ccy?: string };
 const VIEWS = ["comparateur", "commandes", "fournisseurs", "fx"] as const;
 type View = (typeof VIEWS)[number];

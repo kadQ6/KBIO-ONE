@@ -1,6 +1,8 @@
 "use client";
+
+import { ActionError, DeleteButton, useRun } from "@/components/actions/use-run";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/field";
@@ -9,25 +11,7 @@ import {
   deleteGmaoRowAction, releasePartReservationAction, interventionFromWorkOrderAction, interventionFromWorkshopAction, setWorkshopStatusAction, transferStockAction, setChecklistResultAction, setProjectSiteAction, setWorkOrderStatusAction, startChecklistAction,
   type GmaoDeletable, uploadModelDocumentAction,
 } from "@/lib/actions/gmao";
-import type { ActionState } from "@/lib/actions/result";
 import { MODEL_DOC_TYPES, WORKSHOP_OUTCOMES, WORKSHOP_TRANSITIONS, WO_TRANSITIONS, type WorkshopStatus, type WoStatus } from "@/lib/domain/gmao";
-
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run };
-}
-
-function Err({ state }: { state: ActionState }) {
-  const t = useTranslations();
-  return state?.error ? <span className="text-xs text-danger" role="alert">{t(state.error)}</span> : null;
-}
 
 /** Actions d'une demande / OT : transitions autorisées ; résolution et rejet demandent un texte ; création de l'intervention. */
 export function WorkOrderActions({ id, status, hasIntervention }: { id: string; status: WoStatus; hasIntervention: boolean }) {
@@ -46,7 +30,7 @@ export function WorkOrderActions({ id, status, hasIntervention }: { id: string; 
           <Button type="submit" size="sm" variant="outline" disabled={pending || !text.trim()}>{t(`to.${ask}`)}</Button>
           <Button size="sm" variant="ghost" onClick={() => setAsk(null)}>{t("cancel")}</Button>
         </span>
-        <Err state={state} />
+        <ActionError state={state} />
       </form>
     );
   }
@@ -60,22 +44,13 @@ export function WorkOrderActions({ id, status, hasIntervention }: { id: string; 
         <Button key={s} size="sm" variant="ghost" disabled={pending}
           onClick={() => (s === "resolu" || s === "rejete" ? setAsk(s) : run(() => setWorkOrderStatusAction(id, s)))}>{t(`to.${s}`)}</Button>
       ))}
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }
 
 export function GmaoDelete({ kind, id }: { kind: GmaoDeletable; id: string }) {
-  const t = useTranslations("common");
-  const { pending, state, run } = useRun();
-  return (
-    <span className="inline-flex items-center gap-1">
-      <button type="button" disabled={pending} aria-label={t("delete")} title={t("delete")}
-        onClick={() => { if (confirm(t("confirmDelete"))) run(() => deleteGmaoRowAction(kind, id)); }}
-        className="rounded px-1.5 text-muted hover:bg-danger/10 hover:text-danger">×</button>
-      <Err state={state} />
-    </span>
-  );
+  return <DeleteButton action={() => deleteGmaoRowAction(kind, id)} />;
 }
 
 export function ProjectSiteLink({ projectId, sites }: { projectId: string; sites: Option[] }) {
@@ -89,7 +64,7 @@ export function ProjectSiteLink({ projectId, sites }: { projectId: string; sites
         {sites.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </Select>
       <Button type="submit" size="sm" variant="outline" disabled={pending || !site}>{t("gmao.sites.add")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -100,7 +75,7 @@ export function ProjectSiteUnlink({ projectId, siteId }: { projectId: string; si
   return (
     <span className="inline-flex items-center gap-1">
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => setProjectSiteAction(projectId, siteId, false))}>{t("remove")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }
@@ -125,7 +100,7 @@ export function StartChecklist({ interventionId, protocols, equipment }: { inter
         </Select>
       )}
       <Button type="submit" size="sm" variant="outline" disabled={pending || !protocol}>{t("startChecklist")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -148,7 +123,7 @@ export function ChecklistItemForm({ item }: { item: CheckItem }) {
       </Select>
       <Input className="h-8 w-44" value={comment} onChange={(e) => setComment(e.target.value)} aria-label={t("comment")} placeholder={t("comment")} />
       <Button type="submit" size="sm" variant="ghost" disabled={pending}>{t("save")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -185,7 +160,7 @@ export function StockTransfer({ projectId, parts, stores, today }: { projectId: 
       <label className="flex flex-col text-xs">{t("date")}<Input className="h-8 w-40" type="date" required value={day} onChange={(e) => setDay(e.target.value)} /></label>
       <Button type="submit" size="sm" disabled={pending || !part || !qty}>{t("doTransfer")}</Button>
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -210,7 +185,7 @@ export function WorkshopActions({ id, status, hasIntervention, today }: { id: st
         <Input className="h-8 w-36" value={to} onChange={(e) => setTo(e.target.value)} aria-label={t("returnedTo")} placeholder={t("returnedTo")} />
         <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("confirmExit")}</Button>
         <Button size="sm" variant="ghost" onClick={() => setExit(false)}>{t("cancel")}</Button>
-        <Err state={state} />
+        <ActionError state={state} />
       </form>
     );
   }
@@ -223,7 +198,7 @@ export function WorkshopActions({ id, status, hasIntervention, today }: { id: st
       {WORKSHOP_TRANSITIONS[status].map((s) => (
         <Button key={s} size="sm" variant="ghost" disabled={pending} onClick={() => (s === "sorti" ? setExit(true) : run(() => setWorkshopStatusAction(id, s)))}>{t(`to.${s}`)}</Button>
       ))}
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }
@@ -252,7 +227,7 @@ export function ModelDocUpload({ manufacturer, model }: { manufacturer: string; 
         </Select></label>
       <Button type="submit" size="sm" disabled={pending}>{t("upload")}</Button>
       <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>{t("cancel")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -264,7 +239,7 @@ export function ReleaseReservation({ id }: { id: string }) {
   return (
     <span className="inline-flex items-center gap-1">
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm(t("confirmRelease"))) run(() => releasePartReservationAction(id)); }}>{t("release")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }

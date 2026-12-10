@@ -60,7 +60,7 @@ test.describe("paie (retour utilisateur 2026-12-06)", () => {
 
     // L'organisation « Paie » n'est plus dans l'annuaire ; le technicien n'a pas accès à la paie
     await page.goto(`/resources?tab=organizations&q=${encodeURIComponent(`Paie ${id}`)}`);
-    await expect(page.getByRole("button", { name: org })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: org })).toHaveCount(0);
     await login(page, "tech@exemple.test");
     await page.goto("/finance?view=paie");
     await expect(page.getByText(`BULLETINS-${id}`)).toHaveCount(0);

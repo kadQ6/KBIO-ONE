@@ -112,3 +112,11 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 ### Date du jour et fuseau (audit 2026-12-10)
 - Ne jamais écrire `new Date().toISOString().slice(0, 10)` pour « aujourd'hui » (jour UTC). Serveur : `await serverToday()` (`src/lib/time/server.ts`, fuseau du cookie `kbio_tz`, Europe/Paris par défaut) ; client : `localIsoDay()` ; scripts : `isoDayIn(DEFAULT_TIME_ZONE)`.
 - `dbAsCurrentUser` fixe `TimeZone` de la transaction sur ce fuseau : `current_date` et les conversions `timestamptz → date` suivent le jour de l'utilisateur.
+
+### Composants communs et fiches (lot E, audit 2026-12-10)
+- Actions côté client : `useRun`, `ActionError`, `DeleteButton` (`src/components/actions/use-run.tsx`) ; archivage `ArchiveButton` / `ArchiveToggle` (`components/records/archive-toggle.tsx`). Le résultat d'une action est toujours affiché (un refus de droit n'est jamais muet) ; ne plus recopier ces helpers dans les modules.
+- Navigation : fil d'Ariane `Breadcrumbs` (`components/ui/breadcrumbs.tsx`) sur toutes les fiches ; onglets de fiche par `ViewTabs` (projet, opportunité, base GMAO compris) ; nom d'organisation cliquable `OrgLink` vers la fiche 360°.
+- Titres d'onglet du navigateur : `export const generateMetadata = titled("<clé>")` (`src/i18n/metadata.ts`, clés `meta.*`) ; aucun titre ni `aria-label` en dur.
+- Fiche organisation 360° : `/resources/organizations/[id]` — `loadOrganization` (`src/lib/queries/organizations.ts`, une rubrique chargée seulement si le rôle a la capacité, puis RLS), agrégats purs `src/lib/domain/organization.ts` (par devise, décimal).
+- Format tableau de bord des fiches (tuiles + « À faire maintenant ») : organisation, base GMAO (`bases/[id]/base-dashboard.tsx`, `loadBaseFocus`), instrument (`tools/[id]/tool-dashboard.tsx`), protocole (`protocols/[id]/protocol-dashboard.tsx`, utilisations par `loadProtocol`), message Inbox (`inbox/[id]/item-dashboard.tsx`), rapport projet (`reports/[reportId]/report-dashboard.tsx`, masqué à l'impression).
+

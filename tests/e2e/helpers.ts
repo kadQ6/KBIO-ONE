@@ -21,7 +21,7 @@ export async function createOrg(page: Page, name: string, kind: "Fournisseur" | 
   await page.locator("dialog[open] button[type=submit]").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.goto(`/resources?tab=organizations&q=${encodeURIComponent(name)}`);
-  await expect(page.getByRole("button", { name })).toBeVisible();
+  await expect(page.getByRole("link", { name })).toBeVisible();
 }
 
 /** Nettoyage de fin de recette : clôt les risques [test] créés, pour ne pas évincer ceux des recettes suivantes dans Aujourd'hui. */

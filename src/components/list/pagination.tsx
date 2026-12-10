@@ -19,7 +19,7 @@ export async function Pagination({ page, hasMore, params, basePath }: { page: nu
     return `${basePath}?${sp.toString()}`;
   };
   return (
-    <nav className="mt-3 flex items-center justify-end gap-3 text-sm" aria-label="Pagination">
+    <nav className="mt-3 flex items-center justify-end gap-3 text-sm" aria-label={t("pagination")}>
       {page > 1 && <Link href={href(page - 1)} className="text-accent hover:underline">← {t("previous")}</Link>}
       <span className="text-muted">{t("page", { page })}</span>
       {hasMore && <Link href={href(page + 1)} className="text-accent hover:underline">{t("next")} →</Link>}

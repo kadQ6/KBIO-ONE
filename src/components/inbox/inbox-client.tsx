@@ -1,7 +1,9 @@
 "use client";
+
+import { useRun } from "@/components/actions/use-run";
 import { submitKeepingValues } from "@/lib/form";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { RefreshCw, Send, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,17 +17,6 @@ import {
 } from "@/lib/actions/inbox";
 import type { ActionState } from "@/lib/actions/result";
 
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run };
-}
 const lbl = "block space-y-1 text-sm";
 
 /* ------------------------------------------------------------------ Capture */

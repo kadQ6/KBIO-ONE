@@ -12,8 +12,9 @@ import { projectHealth } from "@/lib/domain/today";
 import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Planning" };
+export const generateMetadata = titled("planning");
 /** Au-delà, la frise devient illisible : les projets suivants sont signalés (filtrer par entité), jamais masqués en silence. */
 const MAX_PROJECTS = 200;
 type SP = { zoom?: string; entity?: string };

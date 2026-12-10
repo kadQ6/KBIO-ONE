@@ -3,8 +3,9 @@ import { Alert } from "@/components/ui/feedback";
 import { findInvitation } from "@/lib/auth/login";
 import { isRole } from "@/lib/auth/permissions";
 import { InviteForm } from "./invite-form";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Invitation" };
+export const generateMetadata = titled("invite");
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;

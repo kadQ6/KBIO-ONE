@@ -8,8 +8,9 @@ import { Alert, Card, PageHeader } from "@/components/ui/feedback";
 import { dbAsCurrentUser, requireUser } from "@/lib/auth/session";
 import { loadAgenda } from "@/lib/connectors/calendar-service";
 import { secretKey } from "@/lib/crypto";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Agenda" };
+export const generateMetadata = titled("agenda");
 export const dynamic = "force-dynamic";
 
 export default async function AgendaPage() {

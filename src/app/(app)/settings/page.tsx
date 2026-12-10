@@ -6,8 +6,9 @@ import { dbAsCurrentUser, requireUser } from "@/lib/auth/session";
 import { addDays, trendPct } from "@/lib/domain/today";
 import { cn } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Paramètres" };
+export const generateMetadata = titled("settings");
 export const dynamic = "force-dynamic";
 
 /** Un membre actif sans connexion depuis ce délai (jours) est signalé. */

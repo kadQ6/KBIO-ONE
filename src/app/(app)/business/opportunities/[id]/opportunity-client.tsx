@@ -1,4 +1,6 @@
 "use client";
+
+import { ActionError, DeleteButton, useRun } from "@/components/actions/use-run";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
@@ -12,26 +14,8 @@ import {
   deleteBusinessRowAction, previewQuoteImportAction, rfqSupplierStepAction, setMatchAction, uploadQuoteFileAction, validateProposalVersionAction,
   type ImportPreview,
 } from "@/lib/actions/business";
-import type { ActionState } from "@/lib/actions/result";
 import { OPPORTUNITY_TRANSITIONS, STAGES_REQUIRING_REASON, type OpportunityStage } from "@/lib/domain/business";
 import { IMPORT_FIELDS, type ImportField, type Mapping } from "@/lib/domain/quote-import";
-
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run };
-}
-
-function Err({ state }: { state: ActionState }) {
-  const t = useTranslations();
-  return state?.error ? <Alert tone="danger">{t(state.error)}</Alert> : null;
-}
 
 export function StageChanger({ oppId, stage, goDecision }: { oppId: string; stage: OpportunityStage; goDecision: string | null }) {
   const t = useTranslations();
@@ -48,7 +32,7 @@ export function StageChanger({ oppId, stage, goDecision }: { oppId: string; stag
       <Button variant="outline" size="sm" onClick={() => setOpen(true)}>{t("business.changeStage")}</Button>
       <SidePanel open={open} onClose={() => setOpen(false)} title={t("business.changeStage")}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (target) run(() => changeOpportunityStageAction(oppId, target, reason, stage === "go_nogo" ? go : null), () => setOpen(false)); }}>
-          <Err state={state} />
+          <ActionError block state={state} />
           <label className="block space-y-1 text-sm">
             <span className="font-medium">{t("fields.stage")} *</span>
             <Select required value={target} onChange={(e) => setTarget(e.target.value as OpportunityStage)}>
@@ -83,7 +67,7 @@ export function ConvertButton({ oppId }: { oppId: string }) {
   const { pending, state, run } = useRun();
   return (
     <div className="space-y-2">
-      <Err state={state} />
+      <ActionError block state={state} />
       <Button variant="accent" size="sm" disabled={pending}
         onClick={() => run(() => convertOpportunityAction(oppId), (r) => router.push(`/projects/${r?.data?.projectId}`))}>{t("business.convert")}</Button>
     </div>
@@ -91,16 +75,7 @@ export function ConvertButton({ oppId }: { oppId: string }) {
 }
 
 export function RowDelete({ kind, id }: { kind: "requirement" | "quoteLine" | "proposalLine" | "rfqSupplier"; id: string }) {
-  const t = useTranslations();
-  const { pending, state, run } = useRun();
-  return (
-    <span className="inline-flex items-center gap-1">
-      {state?.error && <span className="text-xs text-danger">{t(state.error)}</span>}
-      <button type="button" disabled={pending} aria-label={t("common.delete")} title={t("common.delete")}
-        onClick={() => { if (confirm(t("common.confirmDelete"))) run(() => deleteBusinessRowAction(kind, id)); }}
-        className="rounded px-1.5 text-muted hover:bg-danger/10 hover:text-danger">×</button>
-    </span>
-  );
+  return <DeleteButton action={() => deleteBusinessRowAction(kind, id)} errorFirst />;
 }
 
 export function SupplierSteps({ id, status }: { id: string; status: string }) {
@@ -163,7 +138,7 @@ export function NewVersionButtons({ oppId, hasVersions, canBest }: { oppId: stri
       {canBest && <Button size="sm" disabled={pending} onClick={() => go("best")}>{t("business.offer.createFromBest")}</Button>}
       {hasVersions && <Button size="sm" variant="outline" disabled={pending} onClick={() => go("copy")}>{t("business.offer.createCopy")}</Button>}
       <Button size="sm" variant="outline" disabled={pending} onClick={() => go("empty")}>{t("business.offer.create")}</Button>
-      <Err state={state} />
+      <ActionError block state={state} />
     </div>
   );
 }
@@ -174,7 +149,7 @@ export function ValidateVersionButton({ versionId }: { versionId: string }) {
   return (
     <span className="inline-flex flex-col gap-1">
       <Button size="sm" variant="accent" disabled={pending} onClick={() => run(() => validateProposalVersionAction(versionId))}>{t("business.offer.validate")}</Button>
-      <Err state={state} />
+      <ActionError block state={state} />
     </span>
   );
 }

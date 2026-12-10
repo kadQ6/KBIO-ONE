@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { OrgLink } from "@/components/ui/org-link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DeleteRow, InvoiceActions, InvoicePersonPicker, InvoiceToPayroll, LinesFromPo } from "@/components/finance/finance-client";
@@ -13,8 +14,9 @@ import { poLineMatch } from "@/lib/domain/finance";
 import { loadOptions } from "@/lib/queries/options";
 import { InvoiceDashboard, loadInvoiceDashboard } from "./invoice-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Facture" };
+export const generateMetadata = titled("invoice");
 type R = Record<string, unknown>;
 
 /** Facture détaillée : lignes (quantité, prix, remise, TVA), totaux recalculés, rapprochement avec la commande (fournisseur). */
@@ -55,13 +57,15 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <nav id="facture-entete" className="mb-1 scroll-mt-20 text-xs text-muted">
-        <Link href={`/projects/${inv.project_id}?tab=finances`} className="hover:underline">{String(inv.project_code)} — {t("nav.finance")}</Link> / {String(inv.number)}
-      </nav>
+      <div id="facture-entete" className="scroll-mt-20">
+        <Breadcrumbs items={[{ label: t("nav.finance"), href: inv.direction === "client" ? "/finance?view=creances" : "/finance?view=fournisseurs" },
+          { label: `${String(inv.project_code)} — ${t("nav.finance")}`, href: `/projects/${inv.project_id}?tab=finances` }, { label: String(inv.number), mono: true }]} />
+      </div>
       <PageHeader title={`${t(inv.direction === "client" ? "finance.invoices.client" : "finance.invoices.supplier")} ${inv.number}`}
         description={<span className="inline-flex flex-wrap items-center gap-2"><StatusBadge kind="invoiceStatus" value={String(inv.status)} />
           {inv.kind === "avoir" ? <Badge tone="info">{t("enums.invoiceKind.avoir")}</Badge> : null}
-          <span>{[inv.org_name, inv.po_ref ? `${t("fields.po_id")} ${inv.po_ref}` : null,
+          <OrgLink id={inv.org_id} name={inv.org_name} />
+          <span>{[inv.po_ref ? `${t("fields.po_id")} ${inv.po_ref}` : null,
             inv.draft_number ? t("finance.invoices.draftRef", { ref: String(inv.draft_number) }) : null,
             inv.status === "brouillon" && String(inv.number).startsWith("PROV-") ? t("finance.invoices.provisional") : null].filter(Boolean).join(" · ")}</span></span>}
         actions={can(user.role, "finance.edit") ? <span className="inline-flex flex-wrap gap-2">

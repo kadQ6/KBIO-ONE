@@ -7,10 +7,13 @@ import { aiStatus } from "@/lib/ai/client";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { reportSources, sourceHref, type ReportContent } from "@/lib/reporting/report";
+import { titled } from "@/i18n/metadata";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { ReportDashboard } from "./report-dashboard";
 
 const ENUM: Record<string, string> = { decisions: "activityKind", journal: "activityKind", overdue: "actionStatus", done: "actionStatus", reservations: "reservationStatus", milestones: "milestoneStatus" };
 
-export const metadata = { title: "Rapport projet" };
+export const generateMetadata = titled("report");
 export const dynamic = "force-dynamic";
 
 export default async function ReportPage({ params }: { params: Promise<{ id: string; reportId: string }> }) {
@@ -38,14 +41,19 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
   ];
   return (
     <>
+      <div id="rapport-entete" className="scroll-mt-20 print:hidden">
+        <Breadcrumbs items={[{ label: t("projects.title"), href: "/projects" }, { label: c.project.code, href: `/projects/${id}`, mono: true },
+          { label: t("projects.tabs.reporting"), href: `/projects/${id}?tab=reporting` }, { label: `${d(c.period.start)} → ${d(c.period.end)}` }]} />
+      </div>
       <PageHeader title={t("reports.title", { code: c.project.code })} description={`${c.project.title} · ${d(c.period.start)} → ${d(c.period.end)}`}
         actions={<ReportButtons id={reportId} projectId={id} canEdit={!!r.can_write} draft={draft} aiAvailable={st.ok} />} />
-      <p className="mb-4 text-sm print:hidden"><Link href={`/projects/${id}?tab=reporting`} className="text-accent hover:underline">← {t("projects.tabs.reporting")}</Link></p>
       <div className="mb-4 flex flex-wrap gap-2 text-xs text-muted">
         <Badge tone={draft ? "neutral" : "ok"}>{t(`reports.status.${r.status}`)}</Badge>
         <span>{t("reports.computedAt", { date: fmt.dateTime(new Date(c.generatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>
         {r.validated_at ? <span>{t("reports.validatedBy", { name: String(r.validated_name ?? ""), date: fmt.dateTime(new Date(String(r.validated_at)), { dateStyle: "medium" }) })}</span> : null}
       </div>
+
+      <ReportDashboard projectId={id} c={c} draft={draft} canWrite={!!r.can_write} aiAvailable={st.ok} hasSummary={!!r.ai_summary} />
 
       <div className="grid gap-4">
         <Card>
@@ -60,7 +68,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         </Card>
 
         {(r.ai_summary || (draft && st.ok)) && (
-          <Card>
+          <Card id="synthese-ia" className="scroll-mt-20">
             <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">{t("reports.aiSummary")} <Badge tone="info">{t("ai.generated")}</Badge></h2>
             {r.ai_summary ? <>
               <CitedText text={String(r.ai_summary)} sources={sources} />
@@ -70,7 +78,7 @@ export default async function ReportPage({ params }: { params: Promise<{ id: str
         )}
 
         {c.missing.length > 0 && (
-          <Alert tone="warn"><p className="font-medium">{t("reports.missing")}</p>
+          <Alert tone="warn" className="scroll-mt-20"><p id="donnees-manquantes" className="scroll-mt-20 font-medium">{t("reports.missing")}</p>
             <ul className="mt-1 list-disc pl-5">{c.missing.map((m, i) => <li key={i}>{t(`reports.miss.${m.key}`, { n: "n" in m ? m.n : 0 })}</li>)}</ul></Alert>
         )}
 

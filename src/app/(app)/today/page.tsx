@@ -19,8 +19,9 @@ import { aiStatus } from "@/lib/ai/client";
 import { loadOptions } from "@/lib/queries/options";
 import { CompleteActionButton, TodayActionControls } from "./today-client";
 import { NextDays, calendarWindow, loadDayItems } from "./next-days";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Aujourd'hui" };
+export const generateMetadata = titled("today");
 export const dynamic = "force-dynamic";
 type R = Record<string, unknown>;
 

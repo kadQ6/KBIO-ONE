@@ -11,8 +11,9 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { ViewTabs } from "@/components/ui/view-tabs";
 import { InboxDashboard } from "./dashboard";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Inbox" };
+export const generateMetadata = titled("inbox");
 export const dynamic = "force-dynamic";
 type SP = { view?: string; q?: string; page?: string; capture?: string };
 const VIEWS = ["tableau", "a_traiter", "rattache", "ignore", "brouillons"] as const;

@@ -1,4 +1,6 @@
 "use client";
+
+import { ActionError, useRun } from "@/components/actions/use-run";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
@@ -13,25 +15,7 @@ import {
   generateReportAction, linkProjectEquipmentAction, previewEquipmentImportAction, setInterventionStatusAction, uploadEquipmentFileAction,
   uploadInterventionPhotoAction, type EquipmentPreview,
 } from "@/lib/actions/biomedical";
-import type { ActionState } from "@/lib/actions/result";
 import { EQUIPMENT_FIELDS, SIGNER_ROLES, type EquipmentMapping } from "@/lib/domain/biomedical";
-
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run, setState };
-}
-
-function Err({ state }: { state: ActionState }) {
-  const t = useTranslations();
-  return state?.error ? <span className="text-xs text-danger" role="alert">{t(state.error)}</span> : null;
-}
 
 /** Extrait le code équipement d'un contenu QR (URL …/b/CODE) ou d'une saisie. */
 export function codeFromScan(text: string): string {
@@ -91,7 +75,7 @@ export function AddEquipmentByCode({ interventionId, projectId }: { intervention
       <Input className="h-8 w-48 font-mono uppercase" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("bio.equipment.codePlaceholder")} aria-label={t("bio.equipment.codePlaceholder")} />
       <ScanButton onCode={(c) => { setCode(c); submit(c); }} />
       <Button type="submit" size="sm" variant="outline" disabled={pending || !code}>{t("common.add")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -102,7 +86,7 @@ export function BioDelete({ kind, id, extra, label }: { kind: Parameters<typeof 
   return (
     <span className="inline-flex items-center gap-1">
       <Button size="sm" variant="ghost" disabled={pending} onClick={() => { if (confirm(t("confirmDelete"))) run(() => deleteBioRowAction(kind, id, extra)); }}>{label ?? t("remove")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }
@@ -121,7 +105,7 @@ export function InterventionStatusButtons({ id, status, canValidate }: { id: str
         <Button key={i.to} size="sm" variant={i.variant} disabled={pending}
           onClick={() => { if (!i.confirm || confirm(t("bio.itv.confirm"))) run(() => setInterventionStatusAction(id, i.to)); }}>{i.label}</Button>
       ))}
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }
@@ -214,7 +198,7 @@ export function AddSignature({ interventionId }: { interventionId: string }) {
       <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{t("bio.itv.sign")}</Button>
       <SidePanel open={open} onClose={() => setOpen(false)} title={t("bio.itv.signatures")}>
         <SignatureForm pending={pending} onSubmit={(s) => run(() => addSignatureAction(interventionId, s), () => setOpen(false))} />
-        <Err state={state} />
+        <ActionError state={state} />
       </SidePanel>
     </>
   );
@@ -232,7 +216,7 @@ export function PhotoUpload({ interventionId }: { interventionId: string }) {
       <Input type="file" name="file" accept="image/jpeg,image/png,image/webp" capture="environment" required className="h-9 max-w-64" aria-label={t("bio.itv.addPhoto")} />
       <Input name="caption" placeholder={t("bio.itv.caption")} aria-label={t("bio.itv.caption")} className="h-9 w-48" maxLength={300} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("bio.itv.addPhoto")}</Button>
-      <Err state={state} />
+      <ActionError state={state} />
     </form>
   );
 }
@@ -244,7 +228,7 @@ export function GenerateReport({ interventionId }: { interventionId: string }) {
     <span className="inline-flex items-center gap-2">
       <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => generateReportAction(interventionId))}>{pending ? t("common.loading") : t("bio.itv.generate")}</Button>
       {state?.ok && state.data?.documentId && <a className="text-xs text-accent hover:underline" href={`/documents/${state.data.documentId}`}>{t("bio.itv.downloadPv", { n: state.data.reportNo ?? "" })}</a>}
-      <Err state={state} />
+      <ActionError state={state} />
     </span>
   );
 }

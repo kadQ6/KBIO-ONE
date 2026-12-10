@@ -5,8 +5,9 @@ import { requireUser, dbAsCurrentUser } from "@/lib/auth/session";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn } from "@/lib/utils";
 import { SearchDashboard } from "./dashboard";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Recherche" };
+export const generateMetadata = titled("search");
 type Hit = { type: string; id: string; label: string; sub: string | null; href: string; rank: number };
 
 /** Recherche globale : chaque sous-requête est filtrée par RLS (aucune fuite inter-tenant/projet). */
@@ -20,7 +21,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     (SELECT 'project' AS type, p.id, p.code || ' — ' || p.title AS label, p.status::text AS sub, '/projects/' || p.id AS href, ts_rank(p.search, q.q) AS rank
        FROM projects p, q WHERE p.search @@ q.q ORDER BY rank DESC LIMIT 10)
     UNION ALL
-    (SELECT 'organization', o.id, o.name, o.city, '/resources?tab=organizations&q=' || o.name, ts_rank(o.search, q.q)
+    (SELECT 'organization', o.id, o.name, o.city, '/resources/organizations/' || o.id, ts_rank(o.search, q.q)
        FROM organizations o, q WHERE o.search @@ q.q AND o.archived_at IS NULL ORDER BY 6 DESC LIMIT 10)
     UNION ALL
     (SELECT 'contact', c.id, concat_ws(' ', c.first_name, c.last_name), c.job_title, '/resources?tab=contacts&q=' || c.last_name, ts_rank(c.search, q.q)

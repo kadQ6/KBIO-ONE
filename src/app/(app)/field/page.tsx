@@ -6,8 +6,9 @@ import { FieldPanels, FieldTiles, loadField } from "./dashboard";
 import { PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Terrain" };
+export const generateMetadata = titled("field");
 
 /** Interface terrain : saisie d'interventions hors ligne (brouillons locaux) et synchronisation explicite. */
 export default async function FieldPage() {

@@ -1,6 +1,9 @@
 import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { ViewTabs } from "@/components/ui/view-tabs";
+import { OrgLink } from "@/components/ui/org-link";
 import { Gantt, buildGanttRows } from "@/components/planning/gantt";
 import { ganttWindow, ganttZoomFor } from "@/lib/domain/gantt";
 import { notFound } from "next/navigation";
@@ -112,12 +115,12 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     <>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-xs text-muted"><Link href="/projects" className="hover:underline">{t("projects.title")}</Link> / {p.code}</p>
+          <Breadcrumbs items={[{ label: t("projects.title"), href: "/projects" }, { label: String(p.code), mono: true }]} />
           <div className="flex flex-wrap items-center gap-3"><h1 className="mt-1 text-xl font-semibold tracking-tight">{p.title}</h1><FavoriteButton kind="project" id={id} initial={fav} /></div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
             <StatusBadge kind="projectStatus" value={p.status} />
             <span>{t(`enums.projectType.${p.project_type}`)}</span>
-            {p.client_name && <span>· {p.client_name}</span>}
+            {p.client_name && <span>· <OrgLink id={p.client_org_id} name={p.client_name} /></span>}
             <span>· {p.entity_code}</span>
             {p.country && <span>· {p.country}</span>}
           </div>
@@ -131,14 +134,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         )}
       </div>
 
-      <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("projects.title")}>
-        {visibleTabs.map((x) => (
-          <Link key={x} href={`/projects/${id}?tab=${x}`} aria-current={tab === x ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === x ? "border-accent font-medium" : "border-transparent text-muted hover:border-border hover:text-fg")}>
-            {t(`projects.tabs.${x}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("projects.tabsLabel", { code: String(p.code) })} current={tab}
+        tabs={visibleTabs.map((x) => ({ key: x, label: t(`projects.tabs.${x}`), href: `/projects/${id}?tab=${x}` }))} />
 
       {/* Barre « Fichiers » de l'onglet : export / import limités au projet, dépôt de documents vers K'Inbox */}
       {(TAB_IO[tab] !== undefined) && (() => {
@@ -154,10 +151,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
             <Card>
               <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
                 {[
-                  [t("projects.client"), p.client_name ?? "—"], [t("projects.entity"), `${p.entity_code} — ${p.entity_name}`],
+                  [t("projects.client"), p.client_name ? <OrgLink key="c" id={p.client_org_id} name={p.client_name} className="text-accent hover:underline" /> : "—"], [t("projects.entity"), `${p.entity_code} — ${p.entity_name}`],
                   [t("projects.manager"), p.manager_name ?? "—"], [t("projects.dates"), `${d(p.start_date)} → ${d(p.end_date)}`],
                   [t("fields.currency"), p.currency], [t("fields.contract_ref"), p.contract_ref ?? "—"],
-                ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{k}</dt><dd>{String(v)}</dd></div>)}
+                ].map(([k, v]) => <div key={String(k)}><dt className="text-xs text-muted">{k}</dt><dd>{v !== null && typeof v === "object" ? v : String(v)}</dd></div>)}
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-muted">{t("projects.sites")}</dt>
                   <dd>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OrgLink } from "@/components/ui/org-link";
 import { getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
@@ -21,8 +22,9 @@ import { HrTab, loadHrTab } from "./hr-tab";
 import { ResourcesDashboard } from "./dashboard";
 import { DocumentsDashboard } from "./documents-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Ressources" };
+export const generateMetadata = titled("resources");
 type Tab = "tableau" | "organizations" | "contacts" | "sites" | "hr" | "documents";
 type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string; month?: string; from?: string; to?: string };
 const monthParam = (v: string | undefined, fallback: string) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : fallback);
@@ -164,9 +166,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
         <EmptyState title={sp.q || kind || archived ? t("resources.emptyFiltered") : t(tab === "organizations" ? "resources.emptyOrganizations" : tab === "contacts" ? "resources.emptyContacts" : "resources.emptySites")} />
       ) : tab === "organizations" ? (
         <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
-          { key: "name", header: t("fields.name"), render: (r) => canEdit
-            ? <EditRecordTrigger kind="organization" title={String(r.name)} initial={r}>{String(r.name)}</EditRecordTrigger>
-            : <span className="font-medium">{String(r.name)}</span> },
+          { key: "name", header: t("fields.name"), render: (r) => <OrgLink id={r.id} name={r.name} className="font-medium text-accent hover:underline" /> },
           { key: "kinds", header: t("fields.kinds"), render: (r) => <span className="flex flex-wrap gap-1">{(r.kinds as string[]).map((k) => <Badge key={k}>{t(`enums.orgKind.${k}`)}</Badge>)}</span> },
           { key: "loc", header: t("fields.city"), hideOnMobile: true, render: (r) => [r.city, r.country].filter(Boolean).join(", ") },
           { key: "contacts", header: t("resources.linkedContacts"), hideOnMobile: true, render: (r) => <Link className="text-accent hover:underline" href={`/resources?tab=contacts&q=${encodeURIComponent(String(r.name))}`}>{String(r.contact_count)}</Link> },
@@ -178,7 +178,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
             const label = [r.first_name, r.last_name].filter(Boolean).join(" ");
             return canEdit ? <EditRecordTrigger kind="contact" title={label} initial={r} options={data.options}>{label}</EditRecordTrigger> : <span className="font-medium">{label}</span>;
           } },
-          { key: "org", header: t("fields.organization_id"), render: (r) => (r.organization_name as string) ?? "—" },
+          { key: "org", header: t("fields.organization_id"), render: (r) => r.organization_name ? <OrgLink id={r.organization_id} name={r.organization_name} /> : "—" },
           { key: "job", header: t("fields.job_title"), hideOnMobile: true, render: (r) => (r.job_title as string) ?? "" },
           { key: "email", header: t("fields.email"), hideOnMobile: true, render: (r) => r.email ? <a className="text-accent hover:underline" href={`mailto:${r.email}`}>{String(r.email)}</a> : "" },
           { key: "phone", header: t("fields.phone"), hideOnMobile: true, render: (r) => r.phone ? <a href={`tel:${r.phone}`}>{String(r.phone)}</a> : "" },
@@ -190,7 +190,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
             ? <EditRecordTrigger kind="site" title={String(r.name)} initial={r} options={data.options}
                 extra={<LocationsPanel siteId={String(r.id)} locations={data.locations.filter((l) => l.site_id === r.id)} />}>{String(r.name)}</EditRecordTrigger>
             : <span className="font-medium">{String(r.name)}</span> },
-          { key: "org", header: t("fields.organization_id"), render: (r) => (r.organization_name as string) ?? "—" },
+          { key: "org", header: t("fields.organization_id"), render: (r) => r.organization_name ? <OrgLink id={r.organization_id} name={r.organization_name} /> : "—" },
           { key: "loc", header: t("fields.city"), hideOnMobile: true, render: (r) => [r.city, r.country].filter(Boolean).join(", ") },
           { key: "locs", header: t("resources.locations"), hideOnMobile: true, render: (r) => String(data.locations.filter((l) => l.site_id === r.id).length) },
           ...archiveCol,

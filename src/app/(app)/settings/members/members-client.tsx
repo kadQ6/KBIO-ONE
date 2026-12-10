@@ -21,7 +21,7 @@ function InviteForm() {
     return (
       <div className="space-y-3">
         <Alert tone="ok">{t("settings.member.inviteSent")}</Alert>
-        <Input readOnly value={state.data.link} onFocus={(e) => e.currentTarget.select()} aria-label="Lien" />
+        <Input readOnly value={state.data.link} onFocus={(e) => e.currentTarget.select()} aria-label={t("common.inviteLink")} />
         <p className="text-xs text-muted">{t("settings.member.inviteNoEmail")}</p>
       </div>
     );

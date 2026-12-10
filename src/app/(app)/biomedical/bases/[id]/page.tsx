@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { OrgLink } from "@/components/ui/org-link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
+import { ViewTabs } from "@/components/ui/view-tabs";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AddEquipmentByCode, BioDelete, EquipmentImport } from "@/components/biomedical/bio-client";
@@ -16,13 +19,18 @@ import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { CRITICALITIES, EQUIPMENT_STATUSES } from "@/lib/domain/biomedical";
 import { COST_CATEGORIES, WO_PRIORITIES, WO_STATUSES, isLate, toolValidity, type WoLite, type WoStatus, type WorkshopStatus } from "@/lib/domain/gmao";
-import { loadBaseHeader, loadBaseSites, loadBudget, loadExtraIndicators, loadKpis, loadModelDocs, loadParc, loadPlanning, loadReferentials, loadStock, loadWorkOrders, loadWorkshop } from "@/lib/queries/gmao";
+import { loadBaseFocus, loadBaseHeader, loadBaseSites, loadBudget, loadExtraIndicators, loadKpis, loadModelDocs, loadParc, loadPlanning, loadReferentials, loadStock, loadWorkOrders, loadWorkshop } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
+import { BaseDashboard } from "./base-dashboard";
 
-export const metadata = { title: "GMAO" };
+/** ECME dont l'étalonnage échoit dans ce délai : signalés dans « À faire maintenant ». */
+const TOOL_WARN_DAYS = 30;
+
+export const generateMetadata = titled("gmaoBase");
 const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "atelier", "stock", "documents", "referentiels", "budget"] as const;
 type Tab = (typeof TABS)[number];
 type SP = { tab?: string; year?: string; q?: string; status?: string; crit?: string; site?: string; priority?: string; page?: string; all?: string };
@@ -62,6 +70,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
     if (tab === "tableau") {
       const b = r.budget as Awaited<ReturnType<typeof loadBudget>>;
       r.extra = await loadExtraIndicators(tx, id, year, r.kpis as Awaited<ReturnType<typeof loadKpis>>, Number(b.actual), (head.settings?.hourly_rate as string) ?? null);
+      r.focus = await loadBaseFocus(tx, id, todayIso, TOOL_WARN_DAYS);
     }
     if (tab === "documents") r.docs = await loadModelDocs(tx, id);
     if (tab === "parc") {
@@ -102,20 +111,15 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
 
   return (
     <>
-      <PageHeader title={`${t("gmao.title")} — ${p.code}`} description={<>{String(p.title)}{p.client_name ? ` · ${p.client_name}` : ""} · <Link href={`/projects/${id}`} className="text-accent underline">{t("gmao.openProject")}</Link></>}
+      <Breadcrumbs items={[{ label: t("bio.title"), href: "/biomedical" }, { label: t("bio.views.bases"), href: "/biomedical?view=bases" }, { label: String(p.code), mono: true }]} />
+      <PageHeader title={`${t("gmao.title")} — ${p.code}`} description={<>{String(p.title)}{p.client_name ? <> · <OrgLink id={p.client_org_id} name={p.client_name} /></> : ""} · <Link href={`/projects/${id}`} className="text-accent underline">{t("gmao.openProject")}</Link></>}
         actions={<div className="flex flex-wrap items-center gap-2">
           {ioKind ? <DataMenu kind={ioKind} projectId={id} {...dataAccess(user.role, ioKind)} /> : <DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />}
           {canManage ? <EditRecordTrigger kind="gmaoSettings" title={t("gmao.settings.title")} initial={settingsInitial} context={ctx}
             className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("gmao.settings.title")}</EditRecordTrigger> : null}
         </div>} />
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border" aria-label={t("gmao.title")}>
-        {TABS.map((v) => (
-          <Link key={v} href={`/biomedical/bases/${id}?tab=${v}&year=${year}`} aria-current={tab === v ? "page" : undefined}
-            className={cn("whitespace-nowrap border-b-2 px-3 py-2 text-sm", tab === v ? "border-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
-            {t(`gmao.tabs.${v}`)}
-          </Link>
-        ))}
-      </nav>
+      <ViewTabs label={t("gmao.title")} current={tab}
+        tabs={TABS.map((v) => ({ key: v, label: t(`gmao.tabs.${v}`), href: `/biomedical/bases/${id}?tab=${v}&year=${year}` }))} />
 
       {tab === "tableau" && (() => {
         const k = data.x.kpis as Awaited<ReturnType<typeof loadKpis>>;
@@ -143,7 +147,9 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
         ];
         return (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2"><h2 className="text-sm font-semibold">{t("gmao.kpi.title")}</h2>{yearNav}</div>
+            <div className="flex items-center justify-end gap-2">{yearNav}</div>
+            <BaseDashboard id={id} k={k} budget={b} focus={data.x.focus as Awaited<ReturnType<typeof loadBaseFocus>>} target={target} today={todayIso} year={year} money={money} />
+            <h2 className="text-sm font-semibold">{t("gmao.kpi.title")}</h2>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
               {tiles.map(([label, value, sub, tone]) => (
                 <Card key={label}><dl>

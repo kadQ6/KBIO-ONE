@@ -1,27 +1,15 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+
+import { useRun } from "@/components/actions/use-run";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select } from "@/components/ui/field";
 import { SidePanel } from "@/components/ui/side-panel";
 import { changeProjectStatusAction, removeProjectMemberAction, setActionStatusAction, toggleProjectTabAction } from "@/lib/actions/records";
-import type { ActionState } from "@/lib/actions/result";
 import { ACTION_STATUSES, type ProjectStatus } from "@/lib/domain/enums";
 import { PROJECT_TRANSITIONS } from "@/lib/domain/projects";
-
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: () => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(); router.refresh(); }
-  });
-  return { pending, state, run };
-}
 
 export function StatusChanger({ projectId, status }: { projectId: string; status: ProjectStatus }) {
   const t = useTranslations();

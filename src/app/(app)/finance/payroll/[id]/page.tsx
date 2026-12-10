@@ -14,8 +14,9 @@ import { splitPayrollByProject } from "@/lib/domain/payroll";
 import { loadOptions } from "@/lib/queries/options";
 import { PayrollDashboard, loadPayrollDashboard } from "./payroll-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Paie" };
+export const generateMetadata = titled("payroll");
 type R = Record<string, unknown>;
 
 /**

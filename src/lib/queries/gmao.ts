@@ -172,8 +172,18 @@ export async function loadProtocol(tx: Tx, id: string) {
   const [protocol] = await tx`SELECT p.*, pr.code AS project_code, app.project_manage_ok(p.tenant_id, p.project_id) AS manage
     FROM gmao_protocols p JOIN projects pr ON pr.id = p.project_id WHERE p.id = ${id}`;
   if (!protocol) return null;
-  const items = await tx`SELECT * FROM gmao_protocol_items WHERE protocol_id = ${id} ORDER BY position, created_at`;
-  return { protocol, items };
+  const [items, uses, failing] = await Promise.all([
+    tx`SELECT * FROM gmao_protocol_items WHERE protocol_id = ${id} ORDER BY position, created_at`,
+    // Checklists issues du protocole : intervention, équipement, points non conformes et obligatoires manquants
+    tx`SELECT c.id, c.protocol_revision, i.id AS intervention_id, i.code, i.title, i.started_on::text AS started_on, i.status, e.code AS equipment_code,
+         count(r.id) FILTER (WHERE r.outcome = 'nok')::int AS nok, count(r.id) FILTER (WHERE r.required AND r.outcome IS NULL)::int AS missing
+       FROM intervention_checklists c JOIN interventions i ON i.id = c.intervention_id LEFT JOIN equipment e ON e.id = c.equipment_id
+       LEFT JOIN checklist_results r ON r.checklist_id = c.id
+       WHERE c.protocol_id = ${id} AND i.status <> 'annulee' GROUP BY c.id, i.id, e.code ORDER BY i.started_on DESC NULLS LAST, c.created_at DESC LIMIT 300`,
+    tx`SELECT r.label, count(*)::int AS n FROM checklist_results r JOIN intervention_checklists c ON c.id = r.checklist_id
+       WHERE c.protocol_id = ${id} AND r.outcome = 'nok' GROUP BY r.label ORDER BY n DESC, r.label LIMIT 3`,
+  ]);
+  return { protocol, items, uses, failing };
 }
 
 /** Instrument : étalonnages et interventions où il a été utilisé (traçabilité en cas d'étalonnage non conforme). */
@@ -319,4 +329,26 @@ export async function loadEquipmentModelDocs(tx: Tx, manufacturer: string | null
   if (!manufacturer?.trim()) return [];
   return tx`SELECT md.*, d.filename FROM model_documents md JOIN documents d ON d.id = md.document_id
     WHERE md.model_key IN (app.model_key(${manufacturer}, ${model}), app.model_key(${manufacturer}, '')) ORDER BY md.doc_type, md.title`;
+}
+
+/** Tableau de bord d'une base : listes « à faire maintenant » (bornées) — équipements en panne, demandes prioritaires ouvertes, préventifs échus, ECME à étalonner, pièces sous le seuil. */
+export async function loadBaseFocus(tx: Tx, projectId: string, today: string, toolDays: number) {
+  const [down, urgent, pm, tools, [stock]] = await Promise.all([
+    tx`SELECT e.id, e.code, e.designation, e.criticality,
+         (SELECT min(w.reported_at) FROM work_orders w WHERE w.equipment_id = e.id AND w.status IN ('demande','planifie','en_cours'))::text AS since
+       FROM equipment e WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND e.status = 'en_panne'
+       ORDER BY array_position(ARRAY['vitale','haute','moyenne','faible'], e.criticality), e.code LIMIT 5`,
+    tx`SELECT id, code, title, priority, status, reported_at::text AS reported_at FROM work_orders
+       WHERE project_id = ${projectId} AND status IN ('demande','planifie','en_cours') AND priority IN ('urgente','haute')
+       ORDER BY priority = 'urgente' DESC, reported_at LIMIT 5`,
+    tx`SELECT mp.id, mp.label, mp.next_due_on::text AS due, e.id AS equipment_id, e.code FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
+       WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND mp.active AND mp.next_due_on < ${today}::date ORDER BY mp.next_due_on LIMIT 5`,
+    tx`SELECT id, code, designation, calibration_due_on::text AS due FROM tools
+       WHERE project_id = ${projectId} AND status IN ('disponible','en_etalonnage') AND calibration_due_on <= ${today}::date + ${toolDays}::int
+       ORDER BY calibration_due_on LIMIT 5`,
+    tx`WITH base AS (SELECT part_id, sum(quantity) AS lvl FROM stock_movements WHERE project_id = ${projectId} GROUP BY part_id)
+       SELECT count(*)::int AS n FROM stock_levels sl JOIN parts p ON p.id = sl.part_id AND p.archived_at IS NULL
+       LEFT JOIN base b ON b.part_id = sl.part_id WHERE sl.project_id = ${projectId} AND sl.min_qty IS NOT NULL AND coalesce(b.lvl, 0) < sl.min_qty`,
+  ]);
+  return { down, urgent, pm, tools, lowStock: Number(stock?.n ?? 0) };
 }

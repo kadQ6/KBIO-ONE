@@ -1,6 +1,7 @@
 import { FavoriteButton } from "@/components/favorites/favorites-client";
 import { isFavorite } from "@/lib/queries/favorites";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { isoDay } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -19,8 +20,9 @@ import { planState } from "@/lib/domain/biomedical";
 import { loadEquipmentModelDocs } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Équipement" };
+export const generateMetadata = titled("equipment");
 
 export default async function EquipmentPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePage("biomedical.view");
@@ -65,7 +67,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted"><Link href="/biomedical" className="hover:underline">{t("bio.title")}</Link> / <span className="font-mono">{String(eq.code)}</span></nav>
+      <Breadcrumbs items={[{ label: t("bio.title"), href: "/biomedical" }, { label: t("bio.views.parc"), href: "/biomedical?view=parc" }, { label: String(eq.code), mono: true }]} />
       <PageHeader title={String(eq.designation)} description={<span className="inline-flex flex-wrap items-center gap-2">
         <StatusBadge kind="equipmentStatus" value={String(eq.status)} /><StatusBadge kind="criticality" value={String(eq.criticality)} />
         <span>{[eq.manufacturer, eq.model, eq.serial_number ? `SN ${eq.serial_number}` : null].filter(Boolean).join(" · ")}</span></span>}

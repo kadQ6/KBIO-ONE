@@ -25,8 +25,10 @@ test.describe("recette 5 — K'Inbox et messagerie (lot 5)", () => {
     // proposition seulement : rien n'est rattaché avant validation
     await expect(page.getByText("À traiter", { exact: true })).toBeVisible();
     await expect(page.locator("#attach-project_id option:checked")).toContainText(PROJECT);
+    await expect(page.locator("#message-a-faire").getByRole("link", { name: `Rattacher au projet ${PROJECT}` })).toBeVisible();
     await page.getByRole("button", { name: "Valider le rattachement" }).click();
     await expect(page.getByRole("heading", { name: "Rattaché à" })).toBeVisible();
+    await expect(page.locator("#message-a-faire").getByText("Message traité.")).toBeVisible();
 
     // Retrouver l'original et sa provenance dans le projet
     await page.getByRole("link", { name: new RegExp(`${PROJECT} — `) }).click();

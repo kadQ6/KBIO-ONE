@@ -20,8 +20,9 @@ import { toPrefixQuery } from "@/lib/queries/search";
 import { isoDay } from "@/lib/utils";
 import { BioDashboard } from "./dashboard-view";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Biomédical" };
+export const generateMetadata = titled("biomedical");
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
 const VIEWS = ["tableau", "parc", "bases", "stock", "interventions", "maintenance", "qualification"] as const;
 /** Tableau de bord (par défaut), puis trois rubriques : Inventaire (parc, bases GMAO, stock), Interventions (réalisées, préventif planifié), Qualification (MES, contrôles, autorisations). */

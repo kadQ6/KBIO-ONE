@@ -20,8 +20,9 @@ import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
 import { BusinessDashboard } from "./dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Business" };
+export const generateMetadata = titled("business");
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
 const VIEWS = ["tableau", "pipeline", "prospects", "consultations", "offres"] as const;
 /** Anciennes adresses conservées (favoris, liens). Les taux de change sont dans Achats › Taux de change. */

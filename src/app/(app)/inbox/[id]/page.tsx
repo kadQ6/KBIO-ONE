@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ExtractButton } from "@/components/ai/ai-client";
@@ -11,8 +12,12 @@ import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { emailOf, replySubject, type Suggestion } from "@/lib/domain/inbox";
 import { loadOptions } from "@/lib/queries/options";
+import { titled } from "@/i18n/metadata";
+import { OrgLink } from "@/components/ui/org-link";
+import { requestTimeZone, serverToday } from "@/lib/time/server";
+import { ItemDashboard } from "./item-dashboard";
 
-export const metadata = { title: "Inbox" };
+export const generateMetadata = titled("inbox");
 export const dynamic = "force-dynamic";
 
 export default async function InboxItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -48,15 +53,18 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
   const { it, mine, atts, s, sugProjects, options, ai } = data;
   const ex = it.ai_extraction as Extraction | null;
   const top = s.projects?.[0]?.id;
+  const topCode = sugProjects.find((x) => x.id === top)?.code as string | undefined ?? null;
   const reasonText = (r: { kind: string; value: string }) => t(`inbox.reason.${r.kind}`, { value: r.value });
 
   return (
     <>
+      <Breadcrumbs items={[{ label: t("nav.inbox"), href: "/inbox" }, { label: String(it.subject || t("inbox.item.noSubject")) }]} />
       <PageHeader title={String(it.subject || t("inbox.item.noSubject"))}
         description={<span className="inline-flex flex-wrap items-center gap-2"><Badge>{t(`enums.inboxSource.${it.source}`)}</Badge><StatusBadge kind="inboxStatus" value={String(it.status)} />
           <span>{t("inbox.item.receivedOn", { date: dt(it.received_at) })}</span></span>}
         actions={mine ? <ItemButtons id={id} status={String(it.status)} /> : undefined} />
-      <p className="mb-4 text-sm"><Link href="/inbox" className="text-accent hover:underline">← {t("inbox.title")}</Link></p>
+      <ItemDashboard it={it} atts={atts} ignored={s.ignored_attachments ?? []} topCode={topCode}
+        confidence={s.confidence ?? "aucune"} drafts={data.drafts} mine={mine} ai={ai} extracted={!!ex} today={await serverToday()} timeZone={await requestTimeZone()} />
       <div className="grid gap-4 xl:grid-cols-5">
         <div className="space-y-4 xl:col-span-3">
           <Card className="space-y-2 text-sm">
@@ -68,7 +76,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             <Alert tone="info">{t("inbox.item.untrusted")}</Alert>
             {it.body_text ? <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-surface-2 p-3 font-sans text-sm">{String(it.body_text)}</pre> : null}
           </Card>
-          <Card className="space-y-2 text-sm">
+          <Card id="pieces" className="scroll-mt-20 space-y-2 text-sm">
             <h2 className="font-semibold">{t("inbox.item.attachments")} ({atts.length})</h2>
             <ul className="space-y-1">{atts.map((a) => (
               <li key={String(a.document_id)} className="flex flex-wrap items-center gap-2">
@@ -84,14 +92,14 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             <Card className="space-y-1 text-sm">
               <h2 className="font-semibold">{t("inbox.item.attachedTitle")}</h2>
               <p><Link href={`/projects/${it.project_id}?tab=documents`} className="text-accent hover:underline">{String(it.project_code)} — {String(it.project_title)}</Link></p>
-              {it.org_name && <p className="text-muted">{String(it.org_name)}</p>}
+              {it.org_name && <p className="text-muted"><OrgLink id={it.organization_id} name={it.org_name} /></p>}
               {it.contact_name && <p className="text-muted">{String(it.contact_name)}</p>}
               {it.eq_code && <p><Link href={`/biomedical/equipment/${it.equipment_id}`} className="font-mono text-xs hover:underline">{String(it.eq_code)}</Link></p>}
               {it.activity_id && <p><Link href={`/projects/${it.project_id}?tab=journal`} className="text-xs text-accent hover:underline">{t("inbox.item.journalEntry")}</Link></p>}
               <p className="text-xs text-muted">{t("inbox.item.processedBy", { name: String(it.processed_name ?? "—"), date: dt(it.processed_at) })}</p>
             </Card>
           )}
-          <Card className="space-y-2 text-sm">
+          <Card id="suggestion" className="scroll-mt-20 space-y-2 text-sm">
             <h2 className="flex items-center gap-2 font-semibold">{t("inbox.item.suggestion")} <StatusBadge kind="confidence" value={s.confidence ?? "aucune"} /></h2>
             {(s.projects ?? []).length === 0 ? <p className="text-muted">{t("inbox.item.noSuggestion")}</p> : (
               <ul className="space-y-1">{s.projects.map((p) => {
@@ -103,7 +111,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             <p className="text-xs text-muted">{t("inbox.item.suggestionHint")}</p>
           </Card>
           {mine && (ai || ex) && (
-            <Card className="space-y-2 text-sm">
+            <Card id="extraction" className="scroll-mt-20 space-y-2 text-sm">
               <h2 className="flex flex-wrap items-center gap-2 font-semibold">{t("inbox.ai.title")} {ex ? <Badge tone="info">{t("inbox.ai.unvalidated")}</Badge> : null}</h2>
               {ex ? (
                 <>
@@ -128,7 +136,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             </Card>
           )}
           {mine && options && it.status !== "ignore" && (
-            <Card className="space-y-2 text-sm">
+            <Card id="rattacher" className="scroll-mt-20 space-y-2 text-sm">
               <h2 className="font-semibold">{it.status === "rattache" ? t("inbox.item.reassign") : t("inbox.item.attachTitle")}</h2>
               <AttachForm itemId={id} reassign={it.status === "rattache"} options={{ projects: options.projects, organizations: options.organizations ?? [], contacts: options.contacts ?? [], equipment: options.equipment ?? [] }}
                 defaults={it.status === "rattache"
@@ -137,7 +145,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
             </Card>
           )}
           {mine && it.source === "email" && (
-            <Card className="space-y-2 text-sm">
+            <Card id="reponse" className="scroll-mt-20 space-y-2 text-sm">
               <h2 className="font-semibold">{t("inbox.draft.title")}</h2>
               <DraftButton label={t("inbox.draft.reply")} projects={options?.projects ?? []}
                 init={{ to: emailOf(String(it.sender ?? "")) ?? "", subject: replySubject(String(it.subject ?? "")), project_id: (it.project_id as string) ?? (top ?? null),

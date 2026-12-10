@@ -37,7 +37,7 @@ export async function SearchDashboard() {
         (SELECT 'project' AS type, id, code || ' — ' || title AS label, '/projects/' || id AS href, updated_at FROM projects WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
         UNION ALL (SELECT 'equipment', id, code || ' — ' || designation, '/biomedical/equipment/' || id, updated_at FROM equipment WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
         UNION ALL (SELECT 'intervention', id, code || ' — ' || title, '/biomedical/interventions/' || id, updated_at FROM interventions WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
-        UNION ALL (SELECT 'organization', id, name, '/resources?tab=organizations&q=' || name, updated_at FROM organizations WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
+        UNION ALL (SELECT 'organization', id, name, '/resources/organizations/' || id, updated_at FROM organizations WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
         UNION ALL (SELECT 'contact', id, concat_ws(' ', first_name, last_name), '/resources?tab=contacts&q=' || last_name, updated_at FROM contacts WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
         UNION ALL (SELECT 'site', id, name, '/resources?tab=sites&q=' || name, updated_at FROM sites WHERE updated_at >= ${d14}::date ORDER BY updated_at DESC LIMIT 200)
       ) r ORDER BY updated_at DESC`;

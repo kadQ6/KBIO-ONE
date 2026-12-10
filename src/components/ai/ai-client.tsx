@@ -1,4 +1,6 @@
 "use client";
+
+import { useRun } from "@/components/actions/use-run";
 import { submitKeepingValues } from "@/lib/form";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,17 +18,6 @@ import type { ActionState } from "@/lib/actions/result";
 import type { ActionProposal } from "@/lib/ai/features";
 import { sourceHref, type SourceRef } from "@/lib/reporting/report";
 
-function useRun() {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<ActionState>();
-  const run = (fn: () => Promise<ActionState>, after?: (r: ActionState) => void) => start(async () => {
-    const r = await fn();
-    setState(r);
-    if (r?.ok) { after?.(r); router.refresh(); }
-  });
-  return { pending, state, run };
-}
 const lbl = "block space-y-1 text-sm";
 
 /** Texte avec citations [Sn] rendues en liens vers l'enregistrement source. */

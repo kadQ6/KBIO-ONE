@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/ui/breadcrumbs";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AllocationForm, HrDelete } from "@/components/hr/hr-client";
@@ -15,8 +16,9 @@ import { loadOptions } from "@/lib/queries/options";
 import { loadPerson } from "@/lib/queries/hr";
 import { PersonDashboard } from "./person-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "RH — personne" };
+export const generateMetadata = titled("person");
 type R = Record<string, unknown>;
 
 /** Fiche RH : employeur, coût employeur mensuel (rôles habilités), affectations mensuelles par projet, bilan et notes de frais. */
@@ -60,7 +62,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted"><Link href="/resources?tab=hr" className="hover:underline">{t("resources.title")} — {t("hr.title")}</Link></nav>
+      <Breadcrumbs items={[{ label: t("resources.title"), href: "/resources?tab=tableau" }, { label: t("hr.title"), href: "/resources?tab=hr" }, { label: String(p.full_name) }]} />
       <PageHeader title={String(p.full_name)}
         description={<span className="inline-flex flex-wrap items-center gap-2">{p.employer_org_id ? <Badge tone="info">{t("hr.external")}</Badge> : null}
           {p.archived_at ? <Badge tone="neutral">{t("common.archived")}</Badge> : null}

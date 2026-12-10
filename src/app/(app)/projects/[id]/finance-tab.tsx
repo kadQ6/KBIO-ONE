@@ -120,7 +120,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit, hrCosts }
     <div className="space-y-6">
       <FinanceKpis fin={data.fin} currency={currency} />
 
-      <section>
+      <section id="contrats" className="scroll-mt-20">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("finance.contracts")}</h2>
           {canEdit && <CreateRecordButton kind="contract" title={t("finance.newContract")} label={t("finance.newContract")} size="sm" variant="outline" context={ctx} options={data.options} defaults={{ currency }} />}

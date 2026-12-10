@@ -13,8 +13,9 @@ import { loadOptions } from "@/lib/queries/options";
 import { isoDay } from "@/lib/utils";
 import { ExpenseDashboard, loadExpenseDashboard } from "./expense-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { titled } from "@/i18n/metadata";
 
-export const metadata = { title: "Note de frais" };
+export const generateMetadata = titled("expense");
 type R = Record<string, unknown>;
 
 /** Fiche note de frais (2026-12-10) : tableau de bord (montant, TVA récupérable, remboursement, notes de la personne), puis le détail. */
