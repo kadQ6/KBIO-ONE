@@ -153,7 +153,7 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
             {data.upstream.map((u) => (
               <li key={`${u.kind}-${u.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span className="min-w-0">
-                  <a href={u.kind === "po" ? `/purchases/orders/${u.id}` : u.kind === "expense" ? `/projects/${u.pid}?tab=finances#notes-de-frais` : `/finance/invoices/${u.id}`} className="font-medium text-accent hover:underline">{String(u.label)}</a>
+                  <a href={u.kind === "po" ? `/purchases/orders/${u.id}` : u.kind === "expense" ? `/finance/expenses/${u.id}` : `/finance/invoices/${u.id}`} className="font-medium text-accent hover:underline">{String(u.label)}</a>
                   <span className="text-muted"> · {String(u.org)} · {String(u.project)}</span>
                   <span className="block text-xs text-muted">{t(`vatDash.up.${u.kind}`)}</span>
                 </span>

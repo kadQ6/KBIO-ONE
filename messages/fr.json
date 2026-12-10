@@ -3622,5 +3622,62 @@
       "notax": "Facture validée sans TVA alors que la commande en porte : vérifier la facture (montant de TVA de la commande indiqué)",
       "expense": "Note de frais soumise : à approuver pour entrer dans le suivi"
     }
+  },
+  "expenseDash": {
+    "title": "Note de frais — {label}",
+    "sheet": "Fiche ›",
+    "openSheet": "Ouvrir la fiche de la note de frais {label}",
+    "amount": "Montant TTC",
+    "amountSub": "{ht} HT + {tax} de TVA",
+    "converted": "soit {amount} au taux du {date}",
+    "vat": "TVA récupérable",
+    "noVat": "Note sans TVA",
+    "vatNotYet": "Suivie une fois la note approuvée",
+    "vatLate": "En retard : à déclarer",
+    "reimbursement": "Remboursement",
+    "spent": "Dépense du {date} ({days} j)",
+    "reimbursedAfter": "Remboursée en {days} j",
+    "waiting": "En attente depuis {days} j",
+    "person12": "Notes de la personne (12 mois)",
+    "person12Sub": "{n} note(s), dont {pending} non remboursé",
+    "person12Chart": "Notes de frais de la personne par mois sur 12 mois, en {currency}",
+    "noPerson": "Personne non indiquée",
+    "focus": "À faire maintenant",
+    "rejected": "Note rejetée : aucune action.",
+    "allClear": "Rien à faire : note traitée",
+    "f": {
+      "who": "Indiquer qui a engagé la dépense",
+      "whoSub": "Personne (RH) ou utilisateur, avant approbation",
+      "approve": "Approuver ou rejeter la note ({amount})",
+      "approveSub": "Dépense d'il y a {days} j",
+      "reimburse": "Rembourser {amount}",
+      "reimburseSub": "Note approuvée, remboursement à enregistrer",
+      "vat": "Déclarer la TVA de la note ({amount})",
+      "fx": "Taux {from} → {to} non daté",
+      "fxSub": "Contre-valeur projet calculée à un taux sans date"
+    },
+    "cta": {
+      "fill": "Compléter",
+      "decide": "Décider",
+      "reimburse": "Rembourser",
+      "declare": "Déclarer",
+      "open": "Ouvrir"
+    },
+    "cycle": "Cycle de la note ({ok}/{total})",
+    "step": {
+      "submitted": "Soumise",
+      "person": "Personne indiquée",
+      "approved": "Approuvée",
+      "reimbursed": "Remboursée",
+      "vat": "TVA récupérée ou écartée"
+    },
+    "byCategory": "Notes de la personne par catégorie (12 mois)",
+    "byCategoryChart": "Répartition par catégorie, en {currency}",
+    "detail": "Détail",
+    "who": "Engagée par",
+    "ht": "Montant HT",
+    "fx": "Taux de change",
+    "reimbursedOn": "Remboursée le",
+    "createdBy": "Saisie par"
   }
 }

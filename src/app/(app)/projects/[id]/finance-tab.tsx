@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { isoDay } from "@/lib/utils";
 import { DataTable } from "@/components/list/data-table";
@@ -222,6 +223,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit }: {
             { key: "date", header: t("fields.spent_on"), className: "whitespace-nowrap", render: (e) => d(e.spent_on) },
             { key: "label", header: t("fields.label"), render: (e) => <>{canEdit && e.status === "soumise"
               ? <EditRecordTrigger kind="expense" title={String(e.label)} initial={e} context={ctx} options={data.options}>{String(e.label)}</EditRecordTrigger> : String(e.label)}
+              {" "}<Link href={`/finance/expenses/${e.id}`} className="text-xs text-accent hover:underline" aria-label={t("expenseDash.openSheet", { label: String(e.label) })}>{t("expenseDash.sheet")}</Link>
               <span className="block text-xs text-muted">{t(`enums.expenseCategory.${e.category}`)}{e.employee ? ` · ${e.employee}` : ""}</span></> },
             { key: "amt", header: t("fields.amount_ttc"), className: "whitespace-nowrap text-right", render: (e) => money(e.amount_ttc, String(e.currency)) },
             { key: "st", header: t("fields.status"), render: (e) => <StatusBadge kind="expenseStatus" value={String(e.status)} /> },

@@ -3622,5 +3622,62 @@
       "notax": "Validated invoice without VAT while its order carries some: check the invoice (order VAT shown)",
       "expense": "Submitted expense: approve it to track its VAT"
     }
+  },
+  "expenseDash": {
+    "title": "Expense — {label}",
+    "sheet": "Sheet ›",
+    "openSheet": "Open the sheet of expense {label}",
+    "amount": "Amount incl. VAT",
+    "amountSub": "{ht} excl. VAT + {tax} VAT",
+    "converted": "i.e. {amount} at the {date} rate",
+    "vat": "Recoverable VAT",
+    "noVat": "No VAT on this expense",
+    "vatNotYet": "Tracked once the expense is approved",
+    "vatLate": "Late: to declare",
+    "reimbursement": "Reimbursement",
+    "spent": "Spent on {date} ({days} d)",
+    "reimbursedAfter": "Reimbursed after {days} d",
+    "waiting": "Waiting for {days} d",
+    "person12": "Person's expenses (12 months)",
+    "person12Sub": "{n} expense(s), {pending} not reimbursed",
+    "person12Chart": "Person's expenses per month over 12 months, in {currency}",
+    "noPerson": "Person not set",
+    "focus": "To do now",
+    "rejected": "Expense rejected: nothing to do.",
+    "allClear": "Nothing to do: expense settled",
+    "f": {
+      "who": "Set who incurred the expense",
+      "whoSub": "HR person or user, before approval",
+      "approve": "Approve or reject the expense ({amount})",
+      "approveSub": "Spent {days} d ago",
+      "reimburse": "Reimburse {amount}",
+      "reimburseSub": "Approved, reimbursement to record",
+      "vat": "Declare the expense VAT ({amount})",
+      "fx": "Undated {from} → {to} rate",
+      "fxSub": "Project value computed with an undated rate"
+    },
+    "cta": {
+      "fill": "Complete",
+      "decide": "Decide",
+      "reimburse": "Reimburse",
+      "declare": "Declare",
+      "open": "Open"
+    },
+    "cycle": "Expense cycle ({ok}/{total})",
+    "step": {
+      "submitted": "Submitted",
+      "person": "Person set",
+      "approved": "Approved",
+      "reimbursed": "Reimbursed",
+      "vat": "VAT recovered or written off"
+    },
+    "byCategory": "Person's expenses by category (12 months)",
+    "byCategoryChart": "Split by category, in {currency}",
+    "detail": "Details",
+    "who": "Incurred by",
+    "ht": "Amount excl. VAT",
+    "fx": "Exchange rate",
+    "reimbursedOn": "Reimbursed on",
+    "createdBy": "Entered by"
   }
 }

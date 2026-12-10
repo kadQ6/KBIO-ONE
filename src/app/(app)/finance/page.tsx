@@ -356,7 +356,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
               <DataTable rows={rows} rowKey={(x) => String(x.v.id)} columns={[
                 ...(canEdit ? [{ key: "sel", header: "", className: "w-8", render: ({ v }: { v: Record<string, unknown> }) =>
                   <input type="checkbox" name="ids" value={String(v.id)} form="tva-groupe" className="h-4 w-4" aria-label={t("finance.vat.select", { number: String(v.number) })} /> }] : []),
-                { key: "n", header: t("finance.vat.item"), render: ({ v }) => <Link href={v.source === "note" ? `/projects/${v.pid}?tab=finances#notes-de-frais` : `/finance/invoices/${v.id}`} className="hover:underline">
+                { key: "n", header: t("finance.vat.item"), render: ({ v }) => <Link href={v.source === "note" ? `/finance/expenses/${v.id}` : `/finance/invoices/${v.id}`} className="hover:underline">
                   {v.source === "note" && <span className="block text-xs text-muted">{t("finance.vat.noteBadge")}</span>}
                   <span className="font-medium">{String(v.number)}</span><span className="block text-xs text-muted">{[v.org_name, v.project_code, v.entity_code].filter(Boolean).map(String).join(" · ")}</span></Link> },
                 { key: "date", header: t("fields.issue_date"), className: "whitespace-nowrap", render: ({ v, late }) => <>{d(v.issue_date)}{late
