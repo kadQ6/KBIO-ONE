@@ -14,6 +14,7 @@ import { compare, loadComparisonData } from "@/lib/queries/business";
 import { readSpreadsheet } from "@/lib/spreadsheet";
 import { MAX_UPLOAD_BYTES, detectKind, getObject, putObject } from "@/lib/storage";
 import { mapError, type ActionState } from "./result";
+import { serverToday } from "@/lib/time/server";
 
 const uuid = z.uuid();
 const revalidateBiz = () => revalidatePath("/business", "layout");
@@ -321,8 +322,8 @@ export async function createProposalVersionAction(oppId: string, mode: "empty" |
       }
       if (m === "best") {
         const data = await loadComparisonData(tx, o);
-        const { rows } = compare(data, String(opp.currency));
-        const today = new Date().toISOString().slice(0, 10);
+        const today = await serverToday();
+        const { rows } = compare(data, String(opp.currency), today);
         let n = 0;
         for (const row of rows) {
           if (!row.bestQuoteId) continue;

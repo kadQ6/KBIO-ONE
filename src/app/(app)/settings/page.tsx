@@ -5,6 +5,7 @@ import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser, requireUser } from "@/lib/auth/session";
 import { addDays, trendPct } from "@/lib/domain/today";
 import { cn } from "@/lib/utils";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Paramètres" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function SettingsDashboard() {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const caps = { members: can(user.role, "members.manage"), entities: can(user.role, "entities.manage"), audit: can(user.role, "audit.view"), ai: can(user.role, "settings.manage") };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const d14 = addDays(today, -13), d7 = addDays(today, -6);
 
   const data = await dbAsCurrentUser(async (tx) => {

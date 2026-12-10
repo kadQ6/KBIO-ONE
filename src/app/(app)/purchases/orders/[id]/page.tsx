@@ -10,6 +10,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Commande" };
 type R = Record<string, unknown>;
@@ -42,7 +43,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const { po } = data;
   const currency = String(po.project_currency);
   const canEdit = can(user.role, "purchases.edit") && po.project_status !== "cloture_final";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
 
   return (

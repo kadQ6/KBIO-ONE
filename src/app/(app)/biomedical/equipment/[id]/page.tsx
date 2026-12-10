@@ -18,6 +18,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { planState } from "@/lib/domain/biomedical";
 import { loadEquipmentModelDocs } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Équipement" };
 
@@ -28,7 +29,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const t = await getTranslations();
   const fmt = await getFormatter();
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const canEdit = can(user.role, "biomedical.edit");
   const canPlan = can(user.role, "biomedical.validate");
 

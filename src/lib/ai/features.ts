@@ -11,6 +11,7 @@ import { reportSources, type ReportContent, type SourceKind, type SourceRef } fr
 import { getObject } from "@/lib/storage";
 import { AiError, providerError, startAi, textOf, type AiRun } from "./client";
 import { checkCitations, redact, UNTRUSTED_RULE, untrusted } from "./guard";
+import { serverToday } from "@/lib/time/server";
 
 /** Règles communes (stables → mises en cache). */
 const BASE_RULES = [
@@ -133,7 +134,7 @@ async function runTool(name: string, raw: unknown, c: ToolCtx): Promise<unknown>
   if (!parsed.success) throw new AiError("invalid", "paramètres invalides");
   const a = parsed.data as Record<string, unknown>;
   const { tx, sources } = c;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   switch (name as ToolName) {
     case "rechercher": {
       const q = `%${String(a.texte).replace(/[%_]/g, "")}%`;
@@ -219,7 +220,7 @@ export async function askAssistant(ctx: DbContext & { role: Role }, question: st
   const h: { run: AiRun | null } = { run: null };
   return guarded(h, async () => {
     const run = h.run = await startAi(ctx, purpose, "complex");
-    const today = new Date().toISOString().slice(0, 10);
+    const today = await serverToday();
     const messages: BetaMessageParam[] = [{ role: "user", content: `Date du jour : ${today}.\n${untrusted("question_utilisateur", redact(q))}\nRéponds à cette question en utilisant les outils.` }];
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       const res = await run.create({

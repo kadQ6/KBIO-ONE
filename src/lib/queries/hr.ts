@@ -2,6 +2,7 @@ import "server-only";
 import type { Tx } from "@/lib/db";
 import { projectHrCost, type HrCostRow, type HrProjectCost } from "@/lib/domain/hr";
 import type { FxRate } from "@/lib/domain/money";
+import { serverToday } from "@/lib/time/server";
 
 /** Coût RH agrégé (fonction sécurisée : aucun salaire individuel exposé) converti en devise de chaque projet. */
 export async function loadHrCosts(tx: Tx, projects: { id: string; currency: string }[]): Promise<Map<string, HrProjectCost>> {
@@ -12,7 +13,7 @@ export async function loadHrCosts(tx: Tx, projects: { id: string; currency: stri
   const ccys = [...new Set([...rows.map((r) => r.currency).filter(Boolean), ...projects.map((p) => p.currency)])] as string[];
   const rates = ccys.length > 1 ? await tx<FxRate[]>`SELECT base_currency, quote_currency, rate::text AS rate, rate_date::text AS rate_date, source FROM fx_rates
     WHERE base_currency = ANY(${ccys}) AND quote_currency = ANY(${ccys})` : [];
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   for (const p of projects) out.set(p.id, projectHrCost(rows.filter((r) => r.project_id === p.id), p.currency, rates, today));
   return out;
 }

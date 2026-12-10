@@ -12,6 +12,7 @@ import { resolveFx } from "@/lib/queries/fx";
 import { readSpreadsheet } from "@/lib/spreadsheet";
 import { MAX_UPLOAD_BYTES, detectKind, putObject } from "@/lib/storage";
 import { mapError, type ActionState } from "./result";
+import { serverToday } from "@/lib/time/server";
 
 const uuid = z.uuid();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -413,7 +414,7 @@ export async function closeMonthAction(entityId: string, month: string): Promise
   return run(async () => {
     await requireCapability("finance.edit");
     const m = z.string().regex(/^\d{4}-\d{2}$/).parse(month);
-    if (`${m}-01` >= new Date().toISOString().slice(0, 7) + "-01") return { error: "finance.close.future" };
+    if (`${m}-01` >= (await serverToday()).slice(0, 7) + "-01") return { error: "finance.close.future" };
     await dbAsCurrentUser((tx, u) => tx`INSERT INTO period_closures (tenant_id, legal_entity_id, month) VALUES (${u.tenantId}, ${uuid.parse(entityId)}, ${`${m}-01`})`);
   });
 }

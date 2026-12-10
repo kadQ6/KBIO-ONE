@@ -1,6 +1,7 @@
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser, getCurrentUser } from "@/lib/auth/session";
 import { writeWorkbook } from "@/lib/spreadsheet";
+import { serverToday } from "@/lib/time/server";
 
 /** Export complet du parc (sous RLS) : équipements et plans de maintenance. */
 export async function GET() {
@@ -25,7 +26,7 @@ export async function GET() {
   return new Response(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="parc-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+      "Content-Disposition": `attachment; filename="parc-${(await serverToday())}.xlsx"`,
       "Cache-Control": "private, no-store",
     },
   });

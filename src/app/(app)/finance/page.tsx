@@ -20,6 +20,7 @@ import { VatDashboard } from "./vat-dashboard";
 import { PAYROLL_MODES, PayrollOverview, type PayrollMode } from "./payroll-view";
 import { FinanceDashboard } from "./finance-dashboard";
 import { cn, isoDay } from "@/lib/utils";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Finances" };
 const VIEWS = ["tableau", "tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
@@ -47,7 +48,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const ioKind: IoKind | null = view === "paiements" ? "payment" : view === "creances" || view === "fournisseurs" || view === "tva" || view === "clotures" ? "invoice" : null;
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   // TVA : filtre statut (ouvertes par défaut ; « all=1 » conservé pour les anciens liens) et période de déclaration
   const vatStatus = (["a_recuperer", "declaree", "recuperee", "non_recuperable", "all", "open"] as const).find((x) => x === sp.status) ?? (sp.all === "1" ? "all" : "open");
   // Paie : par personne (défaut), par projet ou versements ; période en mois (défaut : début d'année → mois courant)

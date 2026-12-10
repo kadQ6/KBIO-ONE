@@ -20,6 +20,7 @@ import { loadBaseHeader, loadBaseSites, loadBudget, loadExtraIndicators, loadKpi
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "GMAO" };
 const TABS = ["tableau", "parc", "sites", "planning", "demandes", "interventions", "atelier", "stock", "documents", "referentiels", "budget"] as const;
@@ -49,6 +50,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
   const pctf = (v: number | null) => (v === null ? "—" : fmt.number(v, { style: "percent", maximumFractionDigits: 1 }));
   const hrs = (v: number | null) => (v === null ? "—" : `${fmt.number(v, { maximumFractionDigits: 1 })} h`);
   const now = new Date();
+  const todayIso = await serverToday();
 
   const data = await dbAsCurrentUser(async (tx) => {
     const head = await loadBaseHeader(tx, id);
@@ -205,7 +207,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
                   {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
                 { key: "crit", header: t("fields.criticality"), hideOnMobile: true, render: (r) => <StatusBadge kind="criticality" value={String(r.criticality)} /> },
                 { key: "due", header: t("fields.next_due_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.next_due
-                  ? <span className={String(r.next_due) < now.toISOString().slice(0, 10) ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },
+                  ? <span className={String(r.next_due) < todayIso ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },
                 ...(canEdit ? [{ key: "x", header: "", className: "text-right", render: (r: Record<string, unknown>) => <BioDelete kind="projectEquipment" id={id} extra={String(r.id)} label={t("gmao.parc.detach")} /> }] : []),
               ]} />
             )}
@@ -326,7 +328,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
         return (
           <>
             {canEdit && <div className="mb-3 flex justify-end">
-              <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options} context={ctx} defaults={{ started_on: now.toISOString().slice(0, 10) }} />
+              <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} options={data.options} context={ctx} defaults={{ started_on: todayIso }} />
             </div>}
             {rows.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
               <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
@@ -344,7 +346,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
 
       {tab === "atelier" && (() => {
         const w = data.x.workshop as Awaited<ReturnType<typeof loadWorkshop>>;
-        const today = now.toISOString().slice(0, 10);
+        const today = todayIso;
         return (
           <>
             <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -382,7 +384,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
 
       {tab === "stock" && (() => {
         const st = data.x.stock as Awaited<ReturnType<typeof loadStock>>;
-        const today = now.toISOString().slice(0, 10);
+        const today = todayIso;
         const value = st.parts.reduce((a, r) => a + (r.pmp !== null ? Number(r.level) * Number(r.pmp) : 0), 0);
         return (
           <div className="space-y-6">
@@ -461,7 +463,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
 
       {tab === "referentiels" && (() => {
         const ref = data.x.ref as Awaited<ReturnType<typeof loadReferentials>>;
-        const today = now.toISOString().slice(0, 10);
+        const today = todayIso;
         return (
           <div className="space-y-8">
             <section>
@@ -563,7 +565,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">{t("gmao.budget.costs")}</h2>
                 {canEdit && <CreateRecordButton kind="maintenanceCost" title={t("gmao.budget.newCost")} label={t("gmao.budget.newCost")} size="sm" variant="outline" context={ctx} options={data.options}
-                  defaults={{ incurred_on: now.toISOString().slice(0, 10) }} />}
+                  defaults={{ incurred_on: todayIso }} />}
               </div>
               {b.costs.length === 0 ? <p className="text-sm text-muted">{t("gmao.budget.noCosts")}</p> : (
                 <DataTable rows={b.costs} rowKey={(r) => String(r.id)} columns={[

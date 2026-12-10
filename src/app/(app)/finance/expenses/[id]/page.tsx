@@ -12,6 +12,7 @@ import type { VatRecoveryStatus } from "@/lib/domain/finance";
 import { loadOptions } from "@/lib/queries/options";
 import { isoDay } from "@/lib/utils";
 import { ExpenseDashboard, loadExpenseDashboard } from "./expense-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Note de frais" };
 type R = Record<string, unknown>;
@@ -39,7 +40,7 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
   const ccy = String(e.currency);
   const money = (v: unknown, c = ccy) => fmt.number(Number(v), { style: "currency", currency: c });
   const d = (v: unknown) => fmt.dateTime(new Date(`${isoDay(v)}T12:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const status = String(e.status);
   const vatEligible = (status === "approuvee" || status === "remboursee") && Number(e.tax_amount) > 0;
   const finances = `/projects/${e.project_id}?tab=finances`;

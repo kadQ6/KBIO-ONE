@@ -52,6 +52,16 @@ export function totalsByCurrency(rows: { currency: string; amount: number }[]): 
 // ---------------------------------------------------------------------------
 // Tableau de bord (2026-12-08) : calculs purs, testés
 // ---------------------------------------------------------------------------
+/** Date du jour AAAA-MM-JJ dans un fuseau horaire donné (et non en UTC : à Djibouti, 00 h–03 h serait la veille). */
+export function isoDayIn(timeZone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Date du jour dans le fuseau du navigateur (composants client). */
+export function localIsoDay(now: Date = new Date()): string {
+  return isoDayIn(Intl.DateTimeFormat().resolvedOptions().timeZone, now);
+}
+
 /** Ajoute n jours à une date AAAA-MM-JJ. */
 export function addDays(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);

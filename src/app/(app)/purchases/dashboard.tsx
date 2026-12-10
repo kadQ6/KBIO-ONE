@@ -6,6 +6,7 @@ import type { Role } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays, lastMonths, mainCurrency, monthBounds, trendPct } from "@/lib/domain/today";
 import { cn } from "@/lib/utils";
+import { serverToday } from "@/lib/time/server";
 
 /** Délai (jours) après l'envoi d'une commande sans aucune réception avant de proposer une relance fournisseur. */
 const REMIND_AFTER_DAYS = 14;
@@ -24,7 +25,7 @@ type PO = { id: string; reference: string; status: string; project_id: string; c
 export async function PurchasesDashboard({ role }: { role: Role }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const mb = monthBounds(today);
   const months = lastMonths(today, 6);
   const yearAgo = addDays(today, -365);

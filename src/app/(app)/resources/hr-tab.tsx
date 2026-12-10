@@ -11,6 +11,7 @@ import { monthAvailability } from "@/lib/domain/hr";
 import { loadHrBalance, loadMissions, loadPeople } from "@/lib/queries/hr";
 import { StatusBadge } from "@/components/status-badges";
 import { loadOptions } from "@/lib/queries/options";
+import { serverToday } from "@/lib/time/server";
 
 type R = Record<string, unknown>;
 
@@ -18,7 +19,7 @@ export async function loadHrTab(tx: Tx, o: { archived: boolean; q: string | null
   const people = await loadPeople(tx, o);
   const balance = o.costs ? await loadHrBalance(tx, o.from, o.to) : [];
   const options = await loadOptions(tx, ["entities", "organizations", "users", "projects", "hrPeople"]);
-  const missions = await loadMissions(tx, new Date().toISOString().slice(0, 10));
+  const missions = await loadMissions(tx, (await serverToday()));
   return { people, balance, options, missions };
 }
 

@@ -21,6 +21,7 @@ import {
   AutoMatchButton, ConvertButton, CopyDraft, MatchControls, NewVersionButtons, QuoteImport, RowDelete, StageChanger, SupplierSteps, ValidateVersionButton,
 } from "./opportunity-client";
 import { loadOpportunityDashboard, OpportunityDashboard } from "./opportunity-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 const TABS = ["synthese", "besoins", "consultation", "devis", "comparatif", "offre"] as const;
 type Tab = (typeof TABS)[number];
@@ -41,6 +42,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
   const num = (v: unknown, max = 4) => fmt.number(Number(v), { maximumFractionDigits: max });
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
 
+  const today = await serverToday();
   const data = await dbAsCurrentUser(async (tx) => {
     const [opp] = await tx`
       SELECT o.*, o.stage::text AS stage, c.name AS client_name, le.code AS entity_code, le.name AS entity_name, u.full_name AS owner_name, p.code AS project_code
@@ -66,7 +68,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
         JOIN organizations o ON o.id = s.supplier_org_id LEFT JOIN contacts c ON c.id = s.contact_id WHERE r.opportunity_id = ${id} ORDER BY o.name`;
     } else if (tab === "devis" || tab === "comparatif") {
       cmpData = await loadComparisonData(tx, id);
-      if (tab === "comparatif") cmp = compare(cmpData, /^[A-Z]{3}$/.test(sp.ccy ?? "") ? sp.ccy! : String(opp.currency));
+      if (tab === "comparatif") cmp = compare(cmpData, /^[A-Z]{3}$/.test(sp.ccy ?? "") ? sp.ccy! : String(opp.currency), today);
     } else if (tab === "offre") {
       q.versions = await tx`SELECT v.*, u.full_name AS validator FROM proposal_versions v JOIN proposals p ON p.id = v.proposal_id
         LEFT JOIN users u ON u.id = v.validated_by WHERE p.opportunity_id = ${id} ORDER BY v.version_no DESC`;
@@ -81,7 +83,6 @@ export default async function OpportunityPage({ params, searchParams }: { params
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "opportunity", id));
   const { opp: o, options, q, cmp, cmpData, dash } = data;
-  const today = new Date().toISOString().slice(0, 10);
   const oppCtx = { opportunity_id: id };
   const editable = canEdit && !o.project_id;
 

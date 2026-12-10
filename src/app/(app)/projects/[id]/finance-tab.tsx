@@ -12,6 +12,7 @@ import { invoiceOpen, type FinInvoice } from "@/lib/domain/finance";
 import { D } from "@/lib/domain/money";
 import { loadFinance, loadMonthly } from "@/lib/queries/finance";
 import { loadOptions } from "@/lib/queries/options";
+import { serverToday } from "@/lib/time/server";
 
 
 export async function loadProjectFinanceTab(tx: Tx, projectId: string, budgetId?: string) {
@@ -50,7 +51,7 @@ export async function FinanceTab({ projectId, currency, data, canEdit, hrCosts }
   const fmt = await getFormatter();
   const money = (v: unknown, ccy = currency) => fmt.number(Number(v), { style: "currency", currency: ccy });
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const ctx = { project_id: projectId };
   const b = data.budget;
   const hr = data.fin.hrDetail;

@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { withSystem, withUser, type Tx } from "@/lib/db";
+import { requestTimeZone } from "@/lib/time/server";
 import { generateToken, hashToken } from "./crypto";
 import { can, isRole, type Capability, type Role } from "./permissions";
 
@@ -101,7 +102,7 @@ export async function requireCapability(capability: Capability): Promise<Current
 /** Exécute une requête métier sous RLS pour l'utilisateur courant. */
 export async function dbAsCurrentUser<T>(fn: (tx: Tx, user: CurrentUser) => Promise<T>): Promise<T> {
   const u = await requireUser();
-  return withUser({ userId: u.userId, tenantId: u.tenantId }, (tx) => fn(tx, u));
+  return withUser({ userId: u.userId, tenantId: u.tenantId, timeZone: await requestTimeZone() }, (tx) => fn(tx, u));
 }
 
 export async function switchTenant(tenantId: string): Promise<boolean> {

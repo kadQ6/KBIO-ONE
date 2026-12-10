@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Legend, MiniBars, Panel, Segments, StatTile } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays, trendPct, weekStart } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 const KINDS = ["piece", "pv", "lien"] as const;
 /** Une teinte (accent) par niveau, du plus foncé (pièces) au plus clair (liens). */
@@ -15,7 +16,7 @@ const KIND_CLASS: Record<(typeof KINDS)[number], string> = { piece: "bg-accent",
 export async function DocumentsDashboard({ inbox }: { inbox: boolean }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const d30 = addDays(today, -29), d60 = addDays(today, -59);
   const w0 = weekStart(today);
   const weeks = Array.from({ length: 8 }, (_, k) => addDays(w0, -7 * (7 - k)));

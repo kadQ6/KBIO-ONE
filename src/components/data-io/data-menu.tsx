@@ -66,8 +66,9 @@ function ImportFlow({ kind, projectId, template, onDone }: { kind: string; proje
     const r = await previewDataImportAction(kind, p.documentId, { sheet: p.sheet, headerRow: p.headerRow, mapping: p.mapping, ...opts }, ctx);
     if (r.ok) setP(r.preview); else setError(r.error);
   });
-  const confirm = () => p && start(async () => {
-    const r = await confirmDataImportAction(kind, p.documentId, { sheet: p.sheet, headerRow: p.headerRow, mapping: p.mapping }, ctx);
+  const confirm = (force = false) => p && start(async () => {
+    setError(undefined);
+    const r = await confirmDataImportAction(kind, p.documentId, { sheet: p.sheet, headerRow: p.headerRow, mapping: p.mapping, force }, ctx);
     if (r.ok) { setResult({ created: r.created, failed: r.failed }); router.refresh(); } else setError(r.error);
   });
 
@@ -128,11 +129,14 @@ function ImportFlow({ kind, projectId, template, onDone }: { kind: string; proje
           </table>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={confirm} disabled={pending || p.valid === 0}>{pending ? t("common.loading") : t("dataIo.importN", { n: p.valid })}</Button>
+          <Button onClick={() => confirm()} disabled={pending || p.valid === 0}>{pending ? t("common.loading") : t("dataIo.importN", { n: p.valid })}</Button>
           <Button variant="ghost" onClick={() => { setP(undefined); setError(undefined); }}>{t("dataIo.otherFile")}</Button>
         </div>
       </>}
       {error && <p role="alert" className="text-danger">{t(error)}</p>}
+      {error === "dataIo.err.alreadyImported" && p && (
+        <Button variant="outline" onClick={() => confirm(true)} disabled={pending}>{t("dataIo.importAgain", { n: p.valid })}</Button>
+      )}
     </div>
   );
 }

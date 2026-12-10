@@ -9,6 +9,7 @@ import { resolveFx } from "@/lib/queries/fx";
 import { PROJECT_TEMPLATES } from "@/lib/domain/projects";
 import { RECORD_DEFS, formDataToRecord, type RecordKind } from "@/lib/records/defs";
 import { mapError, zodFieldErrors, type ActionState } from "./result";
+import { serverToday } from "@/lib/time/server";
 
 const ARCHIVABLE = new Set<RecordKind>(["organization", "contact", "site", "location", "hrPerson"]);
 
@@ -31,7 +32,7 @@ async function applyFx(tx: Tx, kind: RecordKind, data: Row, editId: string | nul
   if (!col) return;
   const [p] = await tx`SELECT currency FROM projects WHERE id = ${data.project_id as string}`;
   if (!p) throw Object.assign(new Error("project"), { code: "42501" });
-  const day = (data[col] as string | null) ?? new Date().toISOString().slice(0, 10);
+  const day = (data[col] as string | null) ?? (await serverToday());
   if (editId) {
     const [cur] = await tx`SELECT currency, ${tx(col)}::text AS d, fx_rate::text AS fx_rate FROM ${tx(RECORD_DEFS[kind].table)} WHERE id = ${editId}`;
     if (cur && cur.currency === data.currency && (cur.d ?? null) === (data[col] ?? null)) return; // taux conservé

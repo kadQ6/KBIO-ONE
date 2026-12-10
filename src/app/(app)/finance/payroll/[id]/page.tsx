@@ -13,6 +13,7 @@ import { D } from "@/lib/domain/money";
 import { splitPayrollByProject } from "@/lib/domain/payroll";
 import { loadOptions } from "@/lib/queries/options";
 import { PayrollDashboard, loadPayrollDashboard } from "./payroll-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Paie" };
 type R = Record<string, unknown>;
@@ -71,7 +72,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
           <CreateRecordButton kind="payrollLine" title={t("finance.payroll.lines.add")} label={t("finance.payroll.lines.add")} context={ctx} options={data.options} />
         </span> : null} />
 
-      <PayrollDashboard run={run} lines={lines as R[]} offProject={D(String(byProject.get("") ?? 0))} dash={data.dash} today={new Date().toISOString().slice(0, 10)} canEdit={canEdit} />
+      <PayrollDashboard run={run} lines={lines as R[]} offProject={D(String(byProject.get("") ?? 0))} dash={data.dash} today={(await serverToday())} canEdit={canEdit} />
 
       {lines.length === 0 && <Alert tone="info" className="mb-4">{t("finance.payroll.lines.emptyHint")}</Alert>}
 

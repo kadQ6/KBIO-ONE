@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
 
+# Une seule exécution par branche : un nouveau push annule la précédente
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -28,8 +33,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Dépendances de production sans vulnérabilité haute
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
+      - name: Migrations — aller, retour des 5 dernières, aller
+        run: |
+          npm run db:migrate
+          for i in 1 2 3 4 5; do npm run -s db:rollback; done
+          npm run db:migrate
       - run: npm test
       - run: npm run build
 
@@ -61,3 +73,12 @@ jobs:
       - run: npm run db:seed
       - run: npm run build
       - run: npm run test:e2e
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

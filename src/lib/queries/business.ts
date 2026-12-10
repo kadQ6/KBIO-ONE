@@ -22,6 +22,7 @@ export async function loadComparisonData(tx: Tx, opportunityId: string) {
 
 export type ComparisonData = Awaited<ReturnType<typeof loadComparisonData>>;
 
-export function compare(data: ComparisonData, target: string) {
-  return buildComparison(data.reqs, data.quotes, data.lines, data.matches, target, data.rates, new Date().toISOString().slice(0, 10));
+/** `today` : date du jour dans le fuseau de l'utilisateur (serverToday). */
+export function compare(data: ComparisonData, target: string, today: string) {
+  return buildComparison(data.reqs, data.quotes, data.lines, data.matches, target, data.rates, today);
 }

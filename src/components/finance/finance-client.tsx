@@ -13,6 +13,7 @@ import {
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
 import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
+import { localIsoDay } from "@/lib/domain/today";
 
 function useRun() {
   const router = useRouter();
@@ -101,7 +102,7 @@ export function PayInvoiceButton({ invoiceId, open, currency, bankAccounts, paym
   const t = useTranslations();
   const [show, setShow] = useState(false);
   const [mode, setMode] = useState<"new" | "existing">("new");
-  const [form, setForm] = useState({ amount: open, paid_on: new Date().toISOString().slice(0, 10), method: "virement", reference: "", bank_account_id: "", payment_id: "" });
+  const [form, setForm] = useState({ amount: open, paid_on: localIsoDay(), method: "virement", reference: "", bank_account_id: "", payment_id: "" });
   const { pending, state, run } = useRun();
   return (
     <>

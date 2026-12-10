@@ -20,6 +20,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { loadComparisonData } from "@/lib/queries/business";
 import { PURCHASE_GRID_STATUSES, loadPurchaseLines, parseGridFilters } from "@/lib/queries/purchases";
 import { PurchasesDashboard } from "./dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Achats" };
 type SP = { q?: string; status?: string; project?: string; entity?: string; view?: string; opp?: string; ccy?: string };
@@ -54,7 +55,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     );
   }
   const opp = sp.opp && /^[0-9a-f-]{36}$/.test(sp.opp) ? sp.opp : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const like = f.q ? `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["entities"]);

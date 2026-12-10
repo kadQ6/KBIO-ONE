@@ -26,6 +26,14 @@ test.describe("fichiers : export Excel / CSV / PDF, import Excel / CSV, dépôt 
     await page.reload();
     await expect(page.getByText(`[FICTIF] import ${id}`)).toBeVisible();
     await expect(page.getByText(`[FICTIF] erreur ${id}`)).toHaveCount(0);
+
+    // Même fichier confirmé une seconde fois : rien n'est recréé sans confirmation explicite
+    await page.getByRole("button", { name: "Importer" }).click();
+    await page.setInputFiles("dialog[open] input[name=file]", { name: `taux-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await page.getByRole("button", { name: "Analyser le fichier" }).click();
+    await page.getByRole("button", { name: "Importer 1 ligne(s)" }).click();
+    await expect(page.getByText("Ce fichier a déjà été importé ici")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Réimporter quand même (1 lignes)" })).toBeVisible();
   });
 
   test("lecture : export oui, import non ; technicien : pas d'export des factures", async ({ page }) => {

@@ -2,12 +2,13 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, MiniBars, Panel, StatTile } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays, monthBounds, trendPct, weekStart } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 export type Itv = { id: string; code: string; title: string; status: string; day: string; types: string[]; hours: number | null; result: string | null; project: string };
 
 /** Tuiles chiffrées du Terrain (2026-12-08) : interventions de l'utilisateur (responsable ou auteur), données serveur synchronisées. */
 export async function loadField(userId: string) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const since = addDays(today, -7 * 12);
   return dbAsCurrentUser(async (tx) => {
     // CTE matérialisée : interventions de l'utilisateur d'abord, puis jointure projet
@@ -23,7 +24,7 @@ export async function loadField(userId: string) {
 export async function FieldTiles({ rows, projectCount }: { rows: Itv[]; projectCount: number }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const mb = monthBounds(today);
   const done = rows.filter((r) => r.status === "terminee" || r.status === "validee");
   const thisMonth = done.filter((r) => r.day >= mb.monthStart && r.day <= today).length;
@@ -55,7 +56,7 @@ export async function FieldTiles({ rows, projectCount }: { rows: Itv[]; projectC
 export async function FieldPanels({ rows }: { rows: Itv[] }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const open = rows.filter((r) => r.status === "brouillon" || r.status === "terminee")
     .sort((a, b) => (a.status === b.status ? a.day.localeCompare(b.day) : a.status === "brouillon" ? -1 : 1));
   const focus = open.slice(0, 6);

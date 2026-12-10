@@ -2,6 +2,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, Legend, MiniBars, Panel, Segments, StatTile, type FocusKind } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays, trendPct } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 /** Un élément à traiter depuis plus de 7 jours est signalé comme « en retard de tri ». */
 const STALE_DAYS = 7;
@@ -20,7 +21,7 @@ export async function InboxDashboard({ conn, connInError }: { conn: Conn; connIn
   const t = await getTranslations();
   const fmt = await getFormatter();
   const now = new Date();
-  const today = now.toISOString().slice(0, 10);
+  const today = await serverToday();
   const d30 = addDays(today, -29), d60 = addDays(today, -59), d14 = addDays(today, -13);
 
   const data = await dbAsCurrentUser(async (tx, u) => {

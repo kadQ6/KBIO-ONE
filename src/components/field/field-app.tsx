@@ -11,6 +11,7 @@ import { Input, Select, Textarea } from "@/components/ui/field";
 import { syncInterventionDraftAction, uploadInterventionPhotoAction } from "@/lib/actions/biomedical";
 import { INTERVENTION_RESULTS, INTERVENTION_TYPES, interventionDraftSchema, type InterventionDraft } from "@/lib/domain/biomedical";
 import { deleteDraft, listDrafts, putDraft, type LocalDraft, type LocalPhoto } from "./drafts-db";
+import { localIsoDay } from "@/lib/domain/today";
 
 export interface FieldProject { id: string; label: string; sites: { value: string; label: string }[] }
 
@@ -18,7 +19,7 @@ type M = NonNullable<InterventionDraft["measurements"]>[number];
 type Rsv = NonNullable<InterventionDraft["reservations"]>[number];
 type Att = NonNullable<InterventionDraft["attendees"]>[number];
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDay();
 const uuid = () => crypto.randomUUID();
 const blank = (projectId: string): InterventionDraft => ({
   client_uuid: uuid(), project_id: projectId, site_id: "", types: [], title: "", started_on: today(), ended_on: "", co_workers: "", work_done: "",

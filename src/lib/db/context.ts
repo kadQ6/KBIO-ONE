@@ -6,6 +6,8 @@ export interface DbContext {
   userId: string;
   tenantId: string;
   source?: string;
+  /** Fuseau de l'utilisateur (validé) : `current_date` et les conversions de dates SQL suivent son jour, comme l'affichage. */
+  timeZone?: string;
 }
 
 /**
@@ -18,6 +20,7 @@ export async function runAsUser<T>(sql: postgres.Sql, ctx: DbContext, fn: (tx: T
     await tx`SELECT set_config('app.user_id', ${ctx.userId}, true),
                     set_config('app.tenant_id', ${ctx.tenantId}, true),
                     set_config('app.source', ${ctx.source ?? "app"}, true)`;
+    if (ctx.timeZone) await tx`SELECT set_config('TimeZone', ${ctx.timeZone}, true)`;
     await tx`SET LOCAL ROLE app_authenticated`;
     return fn(tx);
   }) as Promise<T>;

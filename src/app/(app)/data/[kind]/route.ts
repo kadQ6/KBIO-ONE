@@ -6,6 +6,7 @@ import { IO_KINDS, exportData, fieldLabel, ioFields, ioOptions, isIoKind, templa
 import { safeFileName, toCsv } from "@/lib/domain/data-io";
 import { renderTablePdf } from "@/lib/pdf/table";
 import { writeWorkbook } from "@/lib/spreadsheet";
+import { serverToday } from "@/lib/time/server";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -24,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ kind: st
   const t = await getTranslations();
   const fmt = await getFormatter();
   const title = t(`dataIo.kind.${kind}`);
-  const stamp = new Date().toISOString().slice(0, 10);
+  const stamp = (await serverToday());
   const name = `${safeFileName(title)}-${stamp}`;
 
   if (format === "modele") {

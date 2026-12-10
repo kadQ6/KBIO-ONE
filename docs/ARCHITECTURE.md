@@ -108,3 +108,7 @@ tests/fake-anthropic.ts faux serveur local de l'API Messages (tests db et E2E, a
 - Serveur : `src/lib/data-io/engine.ts` (`IO_KINDS` : types autorisés, capacité de lecture, importable ; `exportData`, `rowToValues`, `dataAccess`) ; route `GET /data/[kind]?format=xlsx|csv|pdf|modele[&project_id=]` ; PDF `src/lib/pdf/table.ts`.
 - Actions : `src/lib/actions/data-io.ts` (dépôt → aperçu → confirmation ; chaque ligne passe par `saveRecordAction`).
 - UI : `src/components/data-io/data-menu.tsx`. Ajouter un type = l'inscrire dans `IO_KINDS` (+ libellé `dataIo.kind.*`) ; il s'appuie sur `RECORD_DEFS`.
+
+### Date du jour et fuseau (audit 2026-12-10)
+- Ne jamais écrire `new Date().toISOString().slice(0, 10)` pour « aujourd'hui » (jour UTC). Serveur : `await serverToday()` (`src/lib/time/server.ts`, fuseau du cookie `kbio_tz`, Europe/Paris par défaut) ; client : `localIsoDay()` ; scripts : `isoDayIn(DEFAULT_TIME_ZONE)`.
+- `dbAsCurrentUser` fixe `TimeZone` de la transaction sur ce fuseau : `current_date` et les conversions `timestamptz → date` suivent le jour de l'utilisateur.

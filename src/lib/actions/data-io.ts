@@ -25,6 +25,8 @@ export type ImportResult = { ok: true; created: number; failed: { line: number; 
 
 const ctxSchema = z.object({ projectId: z.uuid().optional() });
 const optsSchema = z.object({
+  /** Réimporter un fichier déjà importé (confirmation explicite). */
+  force: z.boolean().optional(),
   sheet: z.string().max(200).nullish(),
   headerRow: z.number().int().min(0).max(5000).optional(),
   mapping: z.record(z.string().max(80), z.number().int().min(0).max(300)).optional(),
@@ -119,16 +121,38 @@ export async function confirmDataImportAction(kind: string, documentId: string, 
     const u = await guard(kind);
     if (!can(u.role, RECORD_DEFS[kind as IoKind].capability)) return { ok: false, error: "errors.forbidden" };
     const c = ctxSchema.parse(ctx);
-    const r = await dbAsCurrentUser((tx) => analyse(tx, kind as IoKind, z.uuid().parse(documentId), optsSchema.parse(opts), c));
+    const docId = z.uuid().parse(documentId);
+    const o = optsSchema.parse(opts);
+    const r = await dbAsCurrentUser((tx) => analyse(tx, kind as IoKind, docId, o, c));
     if (!r.ok || !r.all) return r.ok ? { ok: false, error: "errors.generic" } : r;
+    // Un import par fichier, type et projet : un nouvel essai ne recrée pas les lignes sans confirmation explicite
+    const claim = await dbAsCurrentUser(async (tx, cu) => {
+      const pid = c.projectId ?? null;
+      const [ins] = await tx`INSERT INTO data_imports (tenant_id, document_id, kind, project_id) VALUES (${cu.tenantId}, ${docId}, ${kind}, ${pid})
+        ON CONFLICT DO NOTHING RETURNING id`;
+      if (ins) return { id: String(ins.id) };
+      const [ex] = await tx`SELECT id, status, started_at > now() - interval '30 minutes' AS recent FROM data_imports
+        WHERE document_id = ${docId} AND kind = ${kind} AND project_id IS NOT DISTINCT FROM ${pid}::uuid FOR UPDATE`;
+      if (!ex) return { error: "errors.generic" };
+      if (ex.status === "en_cours" && ex.recent) return { error: "dataIo.err.inProgress" };
+      if (ex.status === "termine" && !o.force) return { error: "dataIo.err.alreadyImported" };
+      await tx`UPDATE data_imports SET status = 'en_cours', started_at = now(), finished_at = NULL WHERE id = ${ex.id}`;
+      return { id: String(ex.id) };
+    });
+    if (!("id" in claim) || !claim.id) return { ok: false, error: ("error" in claim && claim.error) || "errors.generic" };
     const t = await getTranslations();
     let created = 0;
     const failed: { line: number; message: string }[] = [];
-    for (const row of r.all) {
-      if (row.errors.length) { failed.push({ line: row.line, message: row.messages.join(" · ") }); continue; }
-      const res = await saveRecordAction(kind as IoKind, {}, valuesToForm(row.values, c.projectId ? { project_id: c.projectId } : {}));
-      if (res?.ok) created++;
-      else failed.push({ line: row.line, message: res?.error ? t(res.error) : t("errors.generic") });
+    try {
+      for (const row of r.all) {
+        if (row.errors.length) { failed.push({ line: row.line, message: row.messages.join(" · ") }); continue; }
+        const res = await saveRecordAction(kind as IoKind, {}, valuesToForm(row.values, c.projectId ? { project_id: c.projectId } : {}));
+        if (res?.ok) created++;
+        else failed.push({ line: row.line, message: res?.error ? t(res.error) : t("errors.generic") });
+      }
+    } finally {
+      await dbAsCurrentUser((tx) => tx`UPDATE data_imports SET status = 'termine', finished_at = now(),
+        created_count = created_count + ${created}, failed_count = ${failed.length} WHERE id = ${claim.id}`);
     }
     return { ok: true, created, failed: failed.slice(0, 200) };
   } catch (e) {

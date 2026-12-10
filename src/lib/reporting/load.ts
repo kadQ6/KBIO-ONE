@@ -1,6 +1,7 @@
 import "server-only";
 import type { Tx } from "@/lib/db";
 import { buildReport, type ReportContent, type ReportInput } from "./report";
+import { serverToday } from "@/lib/time/server";
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
 
@@ -31,7 +32,7 @@ export async function loadReportInput(tx: Tx, projectId: string): Promise<Report
 
 export async function computeReport(tx: Tx, projectId: string, period: { start: string; end: string }): Promise<ReportContent | null> {
   const input = await loadReportInput(tx, projectId);
-  return input ? buildReport(input, period, new Date().toISOString().slice(0, 10)) : null;
+  return input ? buildReport(input, period, (await serverToday())) : null;
 }
 
 /** Enregistre un instantané (brouillon) ; RLS : écriture projet requise. */

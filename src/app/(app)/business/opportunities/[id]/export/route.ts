@@ -4,6 +4,7 @@ import { dbAsCurrentUser, getCurrentUser } from "@/lib/auth/session";
 import { lineCosting, proposalTotals } from "@/lib/domain/costing";
 import { compare, loadComparisonData } from "@/lib/queries/business";
 import { writeWorkbook } from "@/lib/spreadsheet";
+import { serverToday } from "@/lib/time/server";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 type Cell = string | number | null;
@@ -26,7 +27,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (type === "comparison") {
       const ccy = /^[A-Z]{3}$/.test(url.searchParams.get("ccy") ?? "") ? url.searchParams.get("ccy")! : String(opp.currency);
       const data = await loadComparisonData(tx, id);
-      const { rows, summaries } = compare(data, ccy);
+      const { rows, summaries } = compare(data, ccy, await serverToday());
       const header = [t("fields.lot"), t("fields.line_no"), t("fields.reference"), t("fields.designation"), t("fields.quantity"), t("fields.unit"),
         ...summaries.flatMap((s) => [`${s.quote.supplier_name} (${s.quote.currency})`, `${s.quote.supplier_name} (${ccy})`]), t("business.compare.best")];
       const body = rows.map((r): Cell[] => [

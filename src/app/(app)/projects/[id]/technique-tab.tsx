@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/status-badges";
 import { Badge, EmptyState } from "@/components/ui/feedback";
 import type { Tx } from "@/lib/db";
 import { loadOptions } from "@/lib/queries/options";
+import { serverToday } from "@/lib/time/server";
 
 export async function loadTechnique(tx: Tx, projectId: string) {
   const [equipment, interventions, options] = await Promise.all([
@@ -32,7 +33,7 @@ export async function TechniqueTab({ projectId, data, canEdit }: { projectId: st
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("bio.views.interventions")}</h2>
           {canEdit && <CreateRecordButton kind="intervention" title={t("bio.itv.new")} label={t("bio.itv.new")} size="sm" context={{ project_id: projectId }}
-            options={data.options} defaults={{ started_on: new Date().toISOString().slice(0, 10) }} />}
+            options={data.options} defaults={{ started_on: (await serverToday()) }} />}
         </div>
         {data.interventions.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
           <DataTable rows={data.interventions} rowKey={(r) => String(r.id)} columns={[

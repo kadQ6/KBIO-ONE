@@ -3,11 +3,12 @@ import type { Tx } from "@/lib/db";
 import type { HrProjectCost } from "@/lib/domain/hr";
 import { loadHrCosts } from "@/lib/queries/hr";
 import { projectFinance, type FinAllocation, type FinExpense, type FinInvoice, type FinPo } from "@/lib/domain/finance";
+import { serverToday } from "@/lib/time/server";
 
 /** Données financières d'un ou plusieurs projets (sous RLS) et indicateurs calculés en devise projet. */
 export async function loadFinance(tx: Tx, projectIds: string[]) {
   if (projectIds.length === 0) return new Map<string, ReturnType<typeof projectFinance> & { hrDetail?: HrProjectCost }>();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const projects = await tx`SELECT id, currency FROM projects WHERE id = ANY(${projectIds}::uuid[])`;
   const contracts = await tx`SELECT project_id, amount_project::text AS a FROM contracts WHERE project_id = ANY(${projectIds}::uuid[])`;
   const budgets = await tx`SELECT DISTINCT ON (b.project_id) b.project_id, (SELECT coalesce(sum(amount), 0)::text FROM budget_lines WHERE budget_id = b.id) AS total
@@ -75,7 +76,7 @@ export async function loadMonthly(tx: Tx, projectId: string, hr?: HrProjectCost)
     FROM months m ORDER BY m.month`;
   if (!hr || hr.byMonth.size === 0) return rows;
   // Coût RH : engagé pour chaque mois affecté, réalisé pour les mois écoulés (mois courant inclus)
-  const cur = new Date().toISOString().slice(0, 7);
+  const cur = (await serverToday()).slice(0, 7);
   const out = new Map(rows.map((r) => [r.month, { ...r }]));
   for (const [m, v] of hr.byMonth) {
     const k = m.slice(0, 7);

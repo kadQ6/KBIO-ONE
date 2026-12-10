@@ -11,6 +11,7 @@ import { GANTT_ZOOMS, ganttWindow, type GanttZoom } from "@/lib/domain/gantt";
 import { projectHealth } from "@/lib/domain/today";
 import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Planning" };
 /** Au-delà, la frise devient illisible : les projets suivants sont signalés (filtrer par entité), jamais masqués en silence. */
@@ -24,7 +25,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const t = await getTranslations();
   const zoom: GanttZoom = (GANTT_ZOOMS as readonly string[]).includes(sp.zoom ?? "") ? (sp.zoom as GanttZoom) : "mois";
   const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const { from, to } = ganttWindow(today, zoom);
 
   const data = await dbAsCurrentUser(async (tx) => {

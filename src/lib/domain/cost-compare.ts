@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 /**
  * Comparateur d'achats : coût rendu par fournisseur = acquisition + transport + options retenues.
  * Fonction pure, utilisée côté serveur (rendu initial) et côté client (recalcul immédiat à la saisie).
@@ -6,22 +7,24 @@
 export interface CostItem { id: string; acquisition: number; transport: number; options: number; rate: number | null }
 export interface CostResult { id: string; total: number; converted: number | null; gap: number | null; gapPct: number | null; best: boolean }
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
+// Calculs en décimal exact (règle montants) : pas d'erreur d'arrondi binaire sur le classement ni sur les écarts
+const dec = (v: number | null | undefined) => new Decimal(Number.isFinite(v) ? (v as number) : 0);
+const r2 = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
 export function rankCosts(items: CostItem[]): CostResult[] {
   const rows = items.map((i) => {
-    const total = round2((i.acquisition || 0) + (i.transport || 0) + (i.options || 0));
-    return { id: i.id, total, converted: i.rate === null ? null : round2(total * i.rate) };
+    const total = r2(dec(i.acquisition).plus(dec(i.transport)).plus(dec(i.options)));
+    return { id: i.id, total, converted: i.rate === null ? null : r2(total.mul(dec(i.rate))) };
   });
-  const comparable = rows.filter((r) => r.converted !== null && r.converted > 0).map((r) => r.converted!);
-  const best = comparable.length ? Math.min(...comparable) : null;
+  const comparable = rows.filter((r) => r.converted !== null && r.converted.gt(0)).map((r) => r.converted!);
+  const best = comparable.length ? Decimal.min(...comparable) : null;
   return rows.map((r) => {
-    const ok = best !== null && r.converted !== null && r.converted > 0;
+    const ok = best !== null && r.converted !== null && r.converted.gt(0);
     return {
-      ...r,
-      gap: ok ? round2(r.converted! - best!) : null,
-      gapPct: ok && best! > 0 ? Math.round(((r.converted! - best!) / best!) * 1000) / 10 : null,
-      best: ok && r.converted === best,
+      id: r.id, total: r.total.toNumber(), converted: r.converted ? r.converted.toNumber() : null,
+      gap: ok ? r2(r.converted!.minus(best!)).toNumber() : null,
+      gapPct: ok && best!.gt(0) ? r.converted!.minus(best!).div(best!).mul(100).toDecimalPlaces(1, Decimal.ROUND_HALF_UP).toNumber() : null,
+      best: ok && r.converted!.eq(best!),
     };
   });
 }

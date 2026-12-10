@@ -12,6 +12,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addMonths, toolValidity } from "@/lib/domain/gmao";
 import { loadOptions } from "@/lib/queries/options";
 import { loadTool } from "@/lib/queries/gmao";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "ECME / outillage" };
 
@@ -30,7 +31,7 @@ export default async function ToolPage({ params }: { params: Promise<{ id: strin
   if (!data) notFound();
   const { tool, calibrations, uses } = data;
   const edit = can(user.role, "biomedical.edit") && !!tool.write;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const validity = toolValidity({ kind: String(tool.kind), status: String(tool.status), calibration_due_on: (tool.due as string | null) ?? null }, today);
   const lastNok = calibrations[0]?.result === "non_conforme" ? calibrations[0] : null;
   const back = tool.project_id ? `/biomedical/bases/${tool.project_id}?tab=referentiels` : "/biomedical";

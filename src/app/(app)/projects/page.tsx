@@ -18,6 +18,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/domain/enums";
 import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Projets" };
 type SP = { q?: string; status?: string; type?: string; entity?: string; page?: string; new?: string; view?: string; project?: string; kind?: string; owner?: string; reset?: string };
@@ -72,7 +73,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
       ORDER BY p.updated_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`,
   }));
   const list = rows.slice(0, PAGE_SIZE);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
 
   return (
     <>
@@ -117,7 +118,7 @@ async function CrossProjectView({ view, sp, userId, role }: { view: Exclude<Proj
   const project = sp.project && /^[0-9a-f-]{36}$/.test(sp.project) ? sp.project : null;
   const kind = (ACTIVITY_KINDS as readonly string[]).includes(sp.kind ?? "") ? sp.kind! : null;
   const mine = sp.owner === "me";
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
   const off = (page - 1) * PAGE_SIZE;
 

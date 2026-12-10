@@ -2,6 +2,7 @@ import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser, getCurrentUser } from "@/lib/auth/session";
 import { loadPurchaseLines, parseGridFilters } from "@/lib/queries/purchases";
 import { writeWorkbook } from "@/lib/spreadsheet";
+import { serverToday } from "@/lib/time/server";
 
 /** Export Excel du tableau achats (mêmes filtres et même périmètre RLS que l'écran). */
 export async function GET(req: Request) {
@@ -20,6 +21,6 @@ export async function GET(req: Request) {
   }]);
   return new Response(new Uint8Array(buf), { headers: {
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "Content-Disposition": `attachment; filename="achats-${new Date().toISOString().slice(0, 10)}.xlsx"`,
+    "Content-Disposition": `attachment; filename="achats-${(await serverToday())}.xlsx"`,
   } });
 }

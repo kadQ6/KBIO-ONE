@@ -12,6 +12,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { poLineMatch } from "@/lib/domain/finance";
 import { loadOptions } from "@/lib/queries/options";
 import { InvoiceDashboard, loadInvoiceDashboard } from "./invoice-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Facture" };
 type R = Record<string, unknown>;
@@ -74,7 +75,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         {can(user.role, "finance.edit") ? <InvoicePersonPicker invoiceId={id} personId={data.person} options={data.externals} />
           : <p className="text-sm text-muted">{t("finance.payroll.consultants.person")} : {data.externals.find((o) => o.value === data.person)?.label ?? t("finance.payroll.consultants.none")}</p>}
       </div>}
-      <InvoiceDashboard inv={inv} lineCount={lines.length} issues={issues} dash={data.dash} today={new Date().toISOString().slice(0, 10)} />
+      <InvoiceDashboard inv={inv} lineCount={lines.length} issues={issues} dash={data.dash} today={(await serverToday())} />
 
       {issues > 0 && <Alert tone="warn" className="mb-4">{t("finance.invoices.lines.issues", { n: issues })}</Alert>}
 

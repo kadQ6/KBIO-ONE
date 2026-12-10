@@ -3,6 +3,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, Legend, Panel, Segments, StatTile, type FocusKind } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 /** Contrats se terminant dans ce délai (jours) : à prolonger ou à clôturer. */
 const CONTRACT_SOON_DAYS = 45;
@@ -20,7 +21,7 @@ const LOAD = [
 export async function ResourcesDashboard({ hrView }: { hrView: boolean }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const month = `${today.slice(0, 7)}-01`;
   const d30 = addDays(today, -29);
 

@@ -58,3 +58,13 @@ describe("tableau de bord Aujourd'hui", () => {
     expect(mainCurrency([])).toEqual({ currency: null, others: [] });
   });
 });
+
+describe("date du jour par fuseau", () => {
+  it("00 h 30 à Djibouti = 21 h 30 UTC la veille : le jour local est retenu", async () => {
+    const { isoDayIn } = await import("./today");
+    const now = new Date("2026-12-09T21:30:00Z");
+    expect(isoDayIn("Africa/Djibouti", now)).toBe("2026-12-10");
+    expect(isoDayIn("Europe/Paris", now)).toBe("2026-12-09");
+    expect(isoDayIn("UTC", now)).toBe("2026-12-09");
+  });
+});

@@ -20,6 +20,7 @@ import { LocationsPanel } from "./locations-panel";
 import { HrTab, loadHrTab } from "./hr-tab";
 import { ResourcesDashboard } from "./dashboard";
 import { DocumentsDashboard } from "./documents-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Ressources" };
 type Tab = "tableau" | "organizations" | "contacts" | "sites" | "hr" | "documents";
@@ -102,7 +103,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   }
 
   if (tab === "hr") {
-    const now = new Date().toISOString().slice(0, 7);
+    const now = (await serverToday()).slice(0, 7);
     const month = monthParam(sp.month, `${now}-01`);
     const from = monthParam(sp.from, `${now.slice(0, 4)}-01-01`);
     const to = monthParam(sp.to, `${now.slice(0, 4)}-12-01`);

@@ -3,13 +3,14 @@ import { MiniBars, Panel, Ring, StatTile } from "@/components/today/dashboard";
 import { Badge } from "@/components/ui/feedback";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays, trendPct } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 const PURPOSES = ["assistant", "briefing", "report_summary", "extraction"] as const;
 type Run = { purpose: string; status: string; day: string; created_at: string; tokens: number; tool_calls: number };
 
 /** Tuiles de l'Assistant (2026-12-08) : état de l'IA, budget mensuel de l'espace, demandes de l'utilisateur et taux de réussite (30 j). */
 export async function loadAssistantRuns() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   return dbAsCurrentUser(async (tx, u) => {
     const rows = await tx`SELECT purpose, status, (created_at AT TIME ZONE 'UTC')::date::text AS day, created_at,
         (input_tokens + output_tokens)::int AS tokens, tool_calls FROM ai_runs
@@ -21,7 +22,7 @@ export async function loadAssistantRuns() {
 export async function AssistantTiles({ runs, ok, reason, used, limit }: { runs: Run[]; ok: boolean; reason?: string; used: number; limit: number }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const d30 = addDays(today, -29), d14 = addDays(today, -13);
   const last30 = runs.filter((r) => r.day >= d30);
   const prev30 = runs.filter((r) => r.day < d30);
@@ -56,7 +57,7 @@ export async function AssistantTiles({ runs, ok, reason, used, limit }: { runs: 
 export async function AssistantPanels({ runs }: { runs: Run[] }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const d30 = addDays(new Date().toISOString().slice(0, 10), -29);
+  const d30 = addDays((await serverToday()), -29);
   const last30 = runs.filter((r) => r.day >= d30);
   const byPurpose = PURPOSES.map((p) => ({ key: p, n: last30.filter((r) => r.purpose === p).length }));
   const max = Math.max(...byPurpose.map((p) => p.n), 0);

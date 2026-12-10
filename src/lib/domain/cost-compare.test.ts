@@ -26,4 +26,11 @@ describe("comparateur d'achats", () => {
     expect(parseAmount("-5")).toBeNull();
     expect(parseAmount("12,345")).toBeNull();
   });
+  it("calcul décimal exact : 0,10 + 0,20 = 0,30 ; égalité de deux offres reconnue", () => {
+    const r = rankCosts([
+      { id: "a", acquisition: 0.1, transport: 0.2, options: 0, rate: 3 },
+      { id: "b", acquisition: 0.3, transport: 0, options: 0, rate: 3 },
+    ]);
+    expect(r.map((x) => [x.total, x.converted, x.best, x.gap])).toEqual([[0.3, 0.9, true, 0], [0.3, 0.9, true, 0]]);
+  });
 });

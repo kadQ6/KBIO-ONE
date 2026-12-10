@@ -14,6 +14,7 @@ import { D, type Decimal } from "@/lib/domain/money";
 import { loadOptions } from "@/lib/queries/options";
 import { loadPerson } from "@/lib/queries/hr";
 import { PersonDashboard } from "./person-dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "RH — personne" };
 type R = Record<string, unknown>;
@@ -37,7 +38,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const { person: p, allocations, rates, expenses, absences, missions } = data;
   const conflicts = missionConflicts(missions as unknown as { id: string; start_on: string; end_on: string; status: string }[], absences as unknown as { start_on: string; end_on: string }[]);
   const span = (r: R) => `${d(r.start_on)} → ${d(r.end_on)}`;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
 
   // Bilan par projet (coût = coût mensuel en vigueur × %, dans la devise du coût) — rôles habilités uniquement
   type Line = { code: string; title: string; projectId: string; fte: Decimal; cost: Map<string, Decimal>; unpriced: number; expenses: Decimal; ccy: string };

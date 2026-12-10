@@ -19,6 +19,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { isoDay } from "@/lib/utils";
 import { BioDashboard } from "./dashboard-view";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Biomédical" };
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
@@ -42,7 +43,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const canEdit = can(user.role, "biomedical.edit");
   const canPlan = can(user.role, "biomedical.validate");
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const off = (page - 1) * PAGE_SIZE;
 
   const data = await dbAsCurrentUser(async (tx) => {

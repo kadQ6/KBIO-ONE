@@ -8,6 +8,7 @@ import { DeleteRow, PoActions } from "@/components/finance/finance-client";
 import type { Tx } from "@/lib/db";
 import { D } from "@/lib/domain/money";
 import { loadOptions } from "@/lib/queries/options";
+import { serverToday } from "@/lib/time/server";
 
 type R = Record<string, unknown>;
 
@@ -49,6 +50,7 @@ type PurchasesData = Awaited<ReturnType<typeof loadPurchases>>;
 export async function PoCard({ po, data, currency, canEdit, canApprove, canSend, linkToSheet = false }: {
   po: R; data: { lines: R[]; receipts: R[]; billed: R[]; options: PurchasesData["options"] }; currency: string; canEdit: boolean; canApprove: boolean; canSend: boolean; linkToSheet?: boolean;
 }) {
+  const today = await serverToday();
   const t = await getTranslations();
   const fmt = await getFormatter();
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
@@ -91,7 +93,7 @@ export async function PoCard({ po, data, currency, canEdit, canApprove, canSend,
             { key: "act", header: "", className: "text-right", render: (l) => <>
               {canEdit && receivable && Number(l.received_qty) < Number(l.quantity) && (
                 <CreateRecordButton kind="receipt" title={`${t("finance.po.receive")} — ${l.designation}`} label={t("finance.po.receive")} size="sm" variant="ghost"
-                  context={{ po_line_id: String(l.id) }} defaults={{ received_on: new Date().toISOString().slice(0, 10), quantity: String(Number(l.quantity) - Number(l.received_qty)) }} />
+                  context={{ po_line_id: String(l.id) }} defaults={{ received_on: today, quantity: String(Number(l.quantity) - Number(l.received_qty)) }} />
               )}
               {canEdit && draft && <DeleteRow kind="poLine" id={String(l.id)} />}
             </> },

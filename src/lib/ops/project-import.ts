@@ -1,5 +1,7 @@
 import { z } from "zod";
 import type { Tx } from "../db/context";
+import { DEFAULT_TIME_ZONE } from "../../i18n/config";
+import { isoDayIn } from "../domain/today";
 
 /**
  * Création d'un projet complet depuis une description JSON (entité, client, fournisseurs, jalons, actions, note de journal).
@@ -51,7 +53,7 @@ export async function importProject(tx: Tx, tenantId: string, userId: string, in
   for (const s of d.suppliers) await orgId(s, "fournisseur");
 
   const [{ c: code }] = (await tx`SELECT app.next_project_code(${entity!.code as string}) AS c`) as unknown as [{ c: string }];
-  const start = d.project.start_date ?? new Date().toISOString().slice(0, 10);
+  const start = d.project.start_date ?? isoDayIn(DEFAULT_TIME_ZONE);
   const [p] = await tx`INSERT INTO projects ${tx({
     tenant_id: tenantId, created_by: userId, manager_id: userId, code, title: d.project.title, legal_entity_id: entity!.id, client_org_id: clientId,
     project_type: d.project.type, currency: d.project.currency ?? entity!.currency, country: d.project.country ?? entity!.country,

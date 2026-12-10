@@ -27,6 +27,7 @@ import { ReportingTab, loadReports } from "./reporting-tab";
 import { ProjectDashboard, loadProjectDashboard, type ProjectDashboardData } from "./synthese-dashboard";
 import { ProjectSiteLink, ProjectSiteUnlink } from "@/components/gmao/gmao-client";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
+import { serverToday } from "@/lib/time/server";
 
 const HIDEABLE = new Set<ProjectTab>(["technique", "achats", "finances", "documents", "reporting", "risques", "planning"]);
 type R = Record<string, unknown>;
@@ -39,7 +40,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   const t = await getTranslations();
   const fmt = await getFormatter();
   const d = (v: unknown) => (v ? fmt.dateTime(new Date(String(v)), { dateStyle: "medium" }) : "—");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
 
   const data = await dbAsCurrentUser(async (tx) => {
     const [project] = await tx`

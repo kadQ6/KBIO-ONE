@@ -4,6 +4,7 @@ import { MiniBars, Panel, StatTile } from "@/components/today/dashboard";
 import { Badge } from "@/components/ui/feedback";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { addDays } from "@/lib/domain/today";
+import { serverToday } from "@/lib/time/server";
 
 /** Liste de chaque type consultable (lien « Tout voir »). */
 const TYPE_HREF: Record<string, string> = {
@@ -18,7 +19,7 @@ const TYPE_HREF: Record<string, string> = {
 export async function SearchDashboard() {
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
   const d14 = addDays(today, -13), d7 = addDays(today, -6);
 
   const data = await dbAsCurrentUser(async (tx, u) => {

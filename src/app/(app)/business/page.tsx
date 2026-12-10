@@ -19,6 +19,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
 import { BusinessDashboard } from "./dashboard";
+import { serverToday } from "@/lib/time/server";
 
 export const metadata = { title: "Business" };
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
@@ -129,7 +130,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
     return { options, pipeline: [], rows: [] as Record<string, unknown>[] };
   });
   const list = data.rows.slice(0, PAGE_SIZE);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await serverToday();
 
   return (
     <>

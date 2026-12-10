@@ -7,6 +7,7 @@ import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
 import { detectInboxKind, MAX_UPLOAD_BYTES, putObject } from "@/lib/storage";
 import { CHECK_OUTCOMES, MODEL_DOC_TYPES, WORKSHOP_OUTCOMES, WORKSHOP_STATUSES, WO_STATUSES } from "@/lib/domain/gmao";
 import { mapError, type ActionState } from "./result";
+import { serverToday } from "@/lib/time/server";
 
 const uuid = z.uuid();
 const refresh = (projectId?: string) => {
@@ -40,12 +41,12 @@ export async function interventionFromWorkOrderAction(id: string): Promise<Actio
   try {
     await requireCapability("biomedical.edit");
     const res = await dbAsCurrentUser(async (tx, u) => {
-      const [w] = await tx`SELECT * FROM work_orders WHERE id = ${uuid.parse(id)}`;
+      const [w] = await tx`SELECT * FROM work_orders WHERE id = ${uuid.parse(id)} FOR UPDATE`; // double clic : une seule intervention
       if (!w || w.intervention_id || !["demande", "planifie", "en_cours"].includes(String(w.status))) return null;
       const itv = randomUUID();
       await tx`INSERT INTO interventions ${tx({
         id: itv, tenant_id: u.tenantId, project_id: w.project_id, types: ["corrective"], title: `${w.code} — ${w.title}`.slice(0, 300),
-        started_on: new Date().toISOString().slice(0, 10), lead_id: w.assignee_id ?? u.userId,
+        started_on: (await serverToday()), lead_id: w.assignee_id ?? u.userId,
       })}`;
       if (w.equipment_id) await tx`INSERT INTO intervention_equipment (tenant_id, intervention_id, equipment_id) VALUES (${u.tenantId}, ${itv}, ${w.equipment_id})`;
       await tx`UPDATE work_orders SET intervention_id = ${itv}, status = CASE WHEN status = 'en_cours' THEN status ELSE 'en_cours' END WHERE id = ${w.id}`;
@@ -217,12 +218,12 @@ export async function interventionFromWorkshopAction(id: string): Promise<Action
   try {
     await requireCapability("biomedical.edit");
     const res = await dbAsCurrentUser(async (tx, u) => {
-      const [j] = await tx`SELECT j.*, e.code AS eq_code, e.designation FROM workshop_jobs j JOIN equipment e ON e.id = j.equipment_id WHERE j.id = ${uuid.parse(id)}`;
+      const [j] = await tx`SELECT j.*, e.code AS eq_code, e.designation FROM workshop_jobs j JOIN equipment e ON e.id = j.equipment_id WHERE j.id = ${uuid.parse(id)} FOR UPDATE OF j`;
       if (!j || j.intervention_id || j.status === "sorti") return null;
       const itv = randomUUID();
       await tx`INSERT INTO interventions ${tx({
         id: itv, tenant_id: u.tenantId, project_id: j.project_id, types: ["corrective"], title: `${j.code} — ${j.eq_code} ${j.designation}`.slice(0, 300),
-        started_on: new Date().toISOString().slice(0, 10), lead_id: u.userId,
+        started_on: (await serverToday()), lead_id: u.userId,
       })}`;
       await tx`INSERT INTO intervention_equipment (tenant_id, intervention_id, equipment_id) VALUES (${u.tenantId}, ${itv}, ${j.equipment_id})`;
       await tx`UPDATE workshop_jobs SET intervention_id = ${itv} WHERE id = ${j.id}`;

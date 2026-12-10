@@ -3032,7 +3032,9 @@
       "bool": "yes/no expected",
       "option": "unknown value",
       "reference": "not found or ambiguous",
-      "invalid": "required or invalid"
+      "invalid": "required or invalid",
+      "inProgress": "This file is already being imported. Wait, then refresh the page.",
+      "alreadyImported": "This file has already been imported here: its rows already exist. Import again only if you want to create them a second time."
     },
     "kind": {
       "organization": "Organizations",
@@ -3061,7 +3063,8 @@
       "stockMovement": "Stock movements",
       "intervention": "Interventions",
       "tool": "Tools"
-    }
+    },
+    "importAgain": "Import again anyway ({n} rows)"
   },
   "inboxDash": {
     "pending": "To process",
