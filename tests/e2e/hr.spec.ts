@@ -87,7 +87,7 @@ test.describe("RH projets (Ressources)", () => {
     await expect(page.getByRole("heading", { name })).toBeVisible();
     await expect(page.getByText("Salaire brut mensuel")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Bilan par projet" })).toHaveCount(0);
-    await expect(page.getByText(month.slice(0, 4)).first()).toBeVisible();
+    await expect(page.locator("#rh-affectations").getByText(month.slice(0, 4)).first()).toBeVisible();
 
     // Technicien : pas d'onglet RH, fiche inaccessible
     await login(page, "tech@exemple.test");

@@ -5,7 +5,7 @@ import { AllocationForm, HrDelete } from "@/components/hr/hr-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
-import { Badge, Card, PageHeader } from "@/components/ui/feedback";
+import { Badge, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -13,6 +13,7 @@ import { missionConflicts, rateAt, rateTotal, type HrRate } from "@/lib/domain/h
 import { D, type Decimal } from "@/lib/domain/money";
 import { loadOptions } from "@/lib/queries/options";
 import { loadPerson } from "@/lib/queries/hr";
+import { PersonDashboard } from "./person-dashboard";
 
 export const metadata = { title: "RH — personne" };
 type R = Record<string, unknown>;
@@ -37,7 +38,6 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const conflicts = missionConflicts(missions as unknown as { id: string; start_on: string; end_on: string; status: string }[], absences as unknown as { start_on: string; end_on: string }[]);
   const span = (r: R) => `${d(r.start_on)} → ${d(r.end_on)}`;
   const today = new Date().toISOString().slice(0, 10);
-  const current = rateAt(rates as unknown as HrRate[], `${today.slice(0, 7)}-01`);
 
   // Bilan par projet (coût = coût mensuel en vigueur × %, dans la devise du coût) — rôles habilités uniquement
   type Line = { code: string; title: string; projectId: string; fte: Decimal; cost: Map<string, Decimal>; unpriced: number; expenses: Decimal; ccy: string };
@@ -67,13 +67,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         actions={costs ? <EditRecordTrigger kind="hrPerson" title={String(p.full_name)} initial={p} options={data.options}
           className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-surface-2">{t("common.edit")}</EditRecordTrigger> : null} />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
-        <Card><dl><dt className="text-xs text-muted">{t("hr.period")}</dt><dd className="mt-1">{d(p.start_on)} → {p.end_on ? d(p.end_on) : "…"}</dd></dl></Card>
-        <Card><dl><dt className="text-xs text-muted">{t("fields.user_id")}</dt><dd className="mt-1">{String(p.user_name ?? "—")}</dd></dl></Card>
-        <Card><dl><dt className="text-xs text-muted">{t("hr.countInFinance")}</dt><dd className="mt-1">{p.count_in_finance ? t("common.yes") : t("hr.notCounted")}</dd></dl></Card>
-        {costs && <Card><dl><dt className="text-xs text-muted">{t("hr.monthlyCost")}</dt>
-          <dd className="mt-1 font-semibold">{current ? money(rateTotal(current).toString(), current.currency) : <span className="text-danger">{t("hr.noCost")}</span>}</dd></dl></Card>}
-      </div>
+      <p id="rh-entete" className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        <span>{t("hr.period")} : <span className="text-fg">{d(p.start_on)} → {p.end_on ? d(p.end_on) : "…"}</span></span>
+        <span>{t("fields.user_id")} : <span className="text-fg">{String(p.user_name ?? "—")}</span></span>
+        <span>{t("hr.countInFinance")} : <span className="text-fg">{p.count_in_finance ? t("common.yes") : t("hr.notCounted")}</span></span>
+      </p>
+
+      <PersonDashboard p={p} allocations={allocations as unknown as R[]} rates={rates as unknown as R[]} expenses={expenses as unknown as R[]}
+        absences={absences as unknown as R[]} missions={missions as unknown as R[]} today={today} costs={costs} />
 
       {((p.skills as string[]).length > 0 || (p.languages as string[]).length > 0) && (
         <div className="mb-6 flex flex-wrap items-center gap-1 text-sm">
@@ -82,7 +83,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </div>
       )}
 
-      <section className="mb-6">
+      <section id="rh-missions" className="mb-6 scroll-mt-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("hr.missions.title")}</h2>
           {!p.archived_at && <CreateRecordButton kind="hrMission" title={t("hr.missions.new")} label={t("hr.missions.new")} size="sm" variant="outline"
@@ -101,7 +102,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         )}
       </section>
 
-      <section className="mb-6">
+      <section id="rh-absences" className="mb-6 scroll-mt-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("hr.absences.title")}</h2>
           {costs && <CreateRecordButton kind="hrAbsence" title={t("hr.absences.new")} label={t("hr.absences.new")} size="sm" variant="outline" context={{ person_id: id }} />}
@@ -119,7 +120,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
       </section>
 
       {costs && (
-        <section className="mb-6">
+        <section id="rh-couts" className="mb-6 scroll-mt-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{t("hr.rates.title")}</h2>
             <CreateRecordButton kind="hrCostRate" title={t("hr.rates.new")} label={t("hr.rates.new")} size="sm" variant="outline"
@@ -139,7 +140,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
-      <section className="mb-6">
+      <section id="rh-affectations" className="mb-6 scroll-mt-4">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{t("hr.alloc.title")}</h2>
         </div>
@@ -168,7 +169,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         </section>
       )}
 
-      <section>
+      <section id="rh-notes" className="scroll-mt-4">
         <h2 className="mb-2 text-sm font-semibold">{t("finance.expenses.title")}</h2>
         {expenses.length === 0 ? <p className="text-sm text-muted">{t("finance.expenses.empty")}</p> : (
           <DataTable rows={expenses as unknown as R[]} rowKey={(e) => String(e.id)} columns={[
