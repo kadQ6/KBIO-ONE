@@ -1112,7 +1112,18 @@
         "2": "61–90 j",
         "3": "> 90 j"
       },
-      "noProbability": "{n} sans probabilité (comptée 0)"
+      "noProbability": "{n} sans probabilité (comptée 0)",
+      "period": "Période du {range}",
+      "calNav": "Naviguer dans le calendrier",
+      "prevPeriod": "14 jours précédents",
+      "nextPeriod": "14 jours suivants",
+      "days": "Jours de la période",
+      "agendaRange": "Agenda connecté chargé du {first} au {last} : au-delà, ses rendez-vous n'apparaissent pas.",
+      "closeDay": "Fermer le jour",
+      "dayEmpty": "Rien ce jour-là.",
+      "periodEmpty": "Aucune échéance sur cette période.",
+      "reached": "atteint",
+      "clickDay": "Cliquez sur un jour pour voir tous ses éléments."
     }
   },
   "search": {
@@ -3679,5 +3690,51 @@
     "fx": "Taux de change",
     "reimbursedOn": "Remboursée le",
     "createdBy": "Saisie par"
+  },
+  "payrollDash": {
+    "delta": "{pct} % vs {month}",
+    "historyChart": "Coût employeur des dernières paies, en {currency}",
+    "netRing": "{n} net(s) renseigné(s) sur {total}",
+    "paidSub": "sur {amount} à décaisser · {n} paiement(s)",
+    "paidRing": "{pct} % payé",
+    "dueOn": "Échéance le {date}",
+    "noDue": "Pas d'échéance",
+    "lateBy": "En retard de {days} j",
+    "focus": "À faire maintenant",
+    "allClear": "Rien à faire : paie détaillée, payée et rapprochée",
+    "f": {
+      "detail": "Détailler la paie par salarié",
+      "detailSub": "Préremplir depuis les coûts RH du mois, puis ajuster d'après les bulletins",
+      "missing": "{n} salarié(s) de l'entité absent(s) de la paie",
+      "net": "Renseigner le net de {n} salarié(s)",
+      "netSub": "Le net versé permet de contrôler le montant à décaisser",
+      "gap": "Écart de {gap} entre le détail et le montant",
+      "gapSub": "Net + charges = {detail} ; montant à décaisser = {amount}",
+      "off": "{amount} de coût hors projet",
+      "offSub": "Affecter les salariés aux projets du mois (Ressources › Équipes)",
+      "pay": "Payer le reste : {amount}",
+      "bank": "{n} paiement(s) non rapproché(s) en banque",
+      "bankSub": "Rapprocher avec le relevé (Finances › Banque)"
+    },
+    "cta": {
+      "prefill": "Détailler",
+      "fill": "Compléter",
+      "check": "Vérifier",
+      "allocate": "Affecter",
+      "pay": "Payer",
+      "reconcile": "Rapprocher"
+    },
+    "cycle": "Cycle de la paie ({ok}/{total})",
+    "step": {
+      "detailed": "Détaillée par salarié",
+      "complete": "Tous les salariés présents",
+      "nets": "Nets renseignés",
+      "consistent": "Détail cohérent avec le montant",
+      "allocated": "Coût affecté aux projets",
+      "paid": "Payée",
+      "reconciled": "Rapprochée en banque"
+    },
+    "structure": "Structure du coût employeur",
+    "structureChart": "Brut, charges patronales et autres coûts"
   }
 }

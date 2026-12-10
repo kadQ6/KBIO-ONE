@@ -1112,7 +1112,18 @@
         "2": "61–90 d",
         "3": "> 90 d"
       },
-      "noProbability": "{n} without probability (counted as 0)"
+      "noProbability": "{n} without probability (counted as 0)",
+      "period": "Period {range}",
+      "calNav": "Calendar navigation",
+      "prevPeriod": "Previous 14 days",
+      "nextPeriod": "Next 14 days",
+      "days": "Days of the period",
+      "agendaRange": "Connected calendar loaded from {first} to {last}: events beyond are not shown.",
+      "closeDay": "Close day",
+      "dayEmpty": "Nothing that day.",
+      "periodEmpty": "Nothing due in this period.",
+      "reached": "reached",
+      "clickDay": "Click a day to see all its items."
     }
   },
   "search": {
@@ -3679,5 +3690,51 @@
     "fx": "Exchange rate",
     "reimbursedOn": "Reimbursed on",
     "createdBy": "Entered by"
+  },
+  "payrollDash": {
+    "delta": "{pct}% vs {month}",
+    "historyChart": "Employer cost of recent payrolls, in {currency}",
+    "netRing": "{n} of {total} net amounts filled",
+    "paidSub": "of {amount} to pay out · {n} payment(s)",
+    "paidRing": "{pct}% paid",
+    "dueOn": "Due on {date}",
+    "noDue": "No due date",
+    "lateBy": "{days} d late",
+    "focus": "To do now",
+    "allClear": "Nothing to do: payroll detailed, paid and reconciled",
+    "f": {
+      "detail": "Detail the payroll per employee",
+      "detailSub": "Prefill from the month's HR costs, then adjust from the payslips",
+      "missing": "{n} entity employee(s) missing from the payroll",
+      "net": "Fill the net pay of {n} employee(s)",
+      "netSub": "Net pay lets you check the amount to pay out",
+      "gap": "{gap} gap between detail and amount",
+      "gapSub": "Net + charges = {detail}; amount to pay out = {amount}",
+      "off": "{amount} of cost off project",
+      "offSub": "Allocate employees to the month's projects (Resources › Teams)",
+      "pay": "Pay the remainder: {amount}",
+      "bank": "{n} payment(s) not reconciled",
+      "bankSub": "Reconcile with the bank statement (Finance › Bank)"
+    },
+    "cta": {
+      "prefill": "Detail",
+      "fill": "Complete",
+      "check": "Check",
+      "allocate": "Allocate",
+      "pay": "Pay",
+      "reconcile": "Reconcile"
+    },
+    "cycle": "Payroll cycle ({ok}/{total})",
+    "step": {
+      "detailed": "Detailed per employee",
+      "complete": "All employees present",
+      "nets": "Net amounts filled",
+      "consistent": "Detail matches amount",
+      "allocated": "Cost allocated to projects",
+      "paid": "Paid",
+      "reconciled": "Reconciled with bank"
+    },
+    "structure": "Employer cost structure",
+    "structureChart": "Gross, employer charges and other costs"
   }
 }

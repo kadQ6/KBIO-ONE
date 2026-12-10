@@ -63,6 +63,13 @@ test.describe("paie détaillée par personne et par projet (retour utilisateur 2
     await page.getByRole("button", { name: "Préremplir depuis les salariés" }).click();
     const line = page.getByRole("row").filter({ hasText: emp });
     await expect(line).toContainText(/5[\s  ]800,00/);
+    // Tableau de bord de la fiche paie : nets à renseigner, hors-projet (50 % non affecté), reste à payer, cycle
+    const todo2 = page.locator("#paie-a-faire-fiche");
+    await expect(todo2).toContainText(/Renseigner le net de \d+ salarié/);
+    await expect(todo2).toContainText(/hors projet/);
+    await expect(todo2).toContainText(/Payer le reste/);
+    await expect(page.locator("#paie-cycle")).toContainText(/Cycle de la paie \(1\/6\)|Cycle de la paie \(2\/6\)/);
+    await expect(page.locator("#paie-cycle")).toContainText("Structure du coût employeur");
     const split = page.locator("#paie-projets");
     await expect(split).toContainText(PROJECT);
     // Second préremplissage : rien à ajouter, pas de doublon

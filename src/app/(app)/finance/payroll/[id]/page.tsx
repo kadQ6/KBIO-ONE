@@ -4,7 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { DeleteRow, PrefillPayrollLines } from "@/components/finance/finance-client";
 import { DataTable } from "@/components/list/data-table";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
-import { StatTile, Panel } from "@/components/today/dashboard";
+import { Panel } from "@/components/today/dashboard";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
@@ -12,6 +12,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { D } from "@/lib/domain/money";
 import { splitPayrollByProject } from "@/lib/domain/payroll";
 import { loadOptions } from "@/lib/queries/options";
+import { PayrollDashboard, loadPayrollDashboard } from "./payroll-dashboard";
 
 export const metadata = { title: "Paie" };
 type R = Record<string, unknown>;
@@ -40,18 +41,14 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
       WHERE a.month = ${run.period_iso}::date AND a.person_id IN (SELECT person_id FROM payroll_lines WHERE run_id = ${id})`;
     const payments = await tx`SELECT id, paid_on::text AS paid_on, amount::text AS amount, reference FROM payroll_payments WHERE run_id = ${id} ORDER BY paid_on`;
     const options = await loadOptions(tx, ["employees"], { entityId: String(run.legal_entity_id) });
-    return { run, lines, allocs, payments, options };
+    const dash = await loadPayrollDashboard(tx, run);
+    return { run, lines, allocs, payments, options, dash };
   });
   if (!data) notFound();
   const { run, lines, allocs } = data;
   const ccy = String(run.currency);
   const money = (v: unknown) => fmt.number(Number(v), { style: "currency", currency: ccy });
   const month = fmt.dateTime(new Date(`${run.period_iso}T12:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
-  const cost = lines.reduce((a, l) => a.plus(String(l.total_cost)), D(0));
-  const net = lines.reduce((a, l) => a.plus(String(l.net_pay ?? 0)), D(0));
-  const charges = lines.reduce((a, l) => a.plus(String(l.employer_charges)), D(0));
-  const withNet = lines.filter((l) => l.net_pay !== null).length;
-  const open = D(String(run.amount)).minus(String(run.paid));
   const shares = splitPayrollByProject(
     lines.map((l) => ({ personId: String(l.person_id), month: String(run.period_iso), currency: ccy, cost: String(l.total_cost) })),
     allocs.map((a) => ({ personId: String(a.person_id), month: String(a.month), projectId: String(a.project_id), percent: String(a.percent) })));
@@ -64,7 +61,7 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
 
   return (
     <>
-      <nav className="mb-1 text-xs text-muted">
+      <nav id="paie-entete" className="mb-1 scroll-mt-20 text-xs text-muted">
         <Link href="/finance?view=paie" className="hover:underline">{t("nav.finance")} — {t("finance.payroll.title")}</Link> / {String(run.reference)}
       </nav>
       <PageHeader title={t("finance.payroll.lines.title", { month, entity: String(run.entity_code) })}
@@ -74,21 +71,12 @@ export default async function PayrollRunPage({ params }: { params: Promise<{ id:
           <CreateRecordButton kind="payrollLine" title={t("finance.payroll.lines.add")} label={t("finance.payroll.lines.add")} context={ctx} options={data.options} />
         </span> : null} />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label={t("finance.payroll.lines.cost")} value={money(cost.toNumber())} sub={t("finance.payroll.lines.costSub", { n: lines.length, charges: money(charges.toNumber()) })} />
-        <StatTile label={t("finance.payroll.lines.net")} value={withNet ? money(net.toNumber()) : "—"} sub={t("finance.payroll.lines.netSub", { n: withNet, total: lines.length })} />
-        <StatTile label={t("finance.payroll.lines.amount")} value={money(run.amount)} sub={t("finance.payroll.lines.amountSub")}
-          trend={withNet === lines.length && lines.length > 0 && !net.plus(charges).minus(String(run.amount)).abs().lte(1)
-            ? { text: t("finance.payroll.lines.gap", { gap: money(net.plus(charges).minus(String(run.amount)).toNumber()) }), tone: "warn" } : null} />
-        <StatTile label={t("finance.payroll.open")} value={money(open.toNumber())}
-          sub={data.payments.length ? data.payments.map((p) => `${fmt.dateTime(new Date(`${p.paid_on}T12:00:00Z`), { dateStyle: "short", timeZone: "UTC" })} · ${money(p.amount)}`).join(" ; ") : t("finance.payroll.lines.noPayment")}
-          trend={open.lte(0) ? { text: t("finance.payroll.lines.settled"), tone: "ok" } : null} />
-      </div>
+      <PayrollDashboard run={run} lines={lines as R[]} offProject={D(String(byProject.get("") ?? 0))} dash={data.dash} today={new Date().toISOString().slice(0, 10)} canEdit={canEdit} />
 
       {lines.length === 0 && <Alert tone="info" className="mb-4">{t("finance.payroll.lines.emptyHint")}</Alert>}
 
       <div className="grid gap-4 lg:grid-cols-5">
-        <section className="lg:col-span-3">
+        <section id="paie-lignes" className="scroll-mt-20 lg:col-span-3">
           <h2 className="mb-2 text-sm font-semibold">{t("finance.payroll.lines.byPerson")}</h2>
           {lines.length === 0 ? <EmptyState title={t("finance.payroll.lines.empty")} /> : (
             <DataTable rows={lines as R[]} rowKey={(l) => String(l.id)} columns={[

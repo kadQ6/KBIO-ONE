@@ -18,7 +18,7 @@ import { loadFavorites } from "@/lib/queries/favorites";
 import { aiStatus } from "@/lib/ai/client";
 import { loadOptions } from "@/lib/queries/options";
 import { CompleteActionButton, TodayActionControls } from "./today-client";
-import { NextDays, type DayItem } from "./next-days";
+import { NextDays, calendarWindow, loadDayItems } from "./next-days";
 
 export const metadata = { title: "Aujourd'hui" };
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ function Section({ id, title, count, children }: { id?: string; title: string; c
   );
 }
 
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ newAction?: string; vue?: string }> }) {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ newAction?: string; vue?: string; cal?: string; jour?: string }> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const view = sp.vue === "tout" ? "tout" : "tableau";
@@ -50,6 +50,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const financeView = can(user.role, "finance.view");
   const businessView = can(user.role, "business.view");
   const showFinance = can(user.role, "finance.project");
+  const cal = calendarWindow(today, sp.cal, sp.jour);
 
   const data = await dbAsCurrentUser(async (tx) => {
     const [actions, milestones, risks, reservations, watch, options] = await Promise.all([
@@ -103,6 +104,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       FROM payments WHERE direction = 'encaissement' AND paid_on >= ${mb.sixStart}::date AND paid_on <= ${today}::date
       GROUP BY 1, 2` : [];
     const favorites = await loadFavorites(tx);
+    // Frise de 14 jours : période choisie (navigation), hors agenda (chargé à part)
+    const dayItems = await loadDayItems(tx, cal.from, cal.to, { business: businessView, bio: can(user.role, "biomedical.view"), businessLabel: (k) => t(`today.businessKind.${k}`) });
     // Échéances commerciales (14 jours, retards inclus) : remise d'offre, prochaine action, réponse fournisseur attendue
     const bizDue = businessView ? await tx`
       SELECT id, kind, title, due::text AS due, opp_id FROM (
@@ -140,7 +143,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
     const openOverdue = overdueAll.filter((x) => Number(x.open) > 0);
     return {
-      ai: (await aiStatus(tx)).ok, inbox, toValidate, suspended, actions, milestones, risks, reservations, watch, options, favorites, goNoGo, vatLate, toApprove,
+      ai: (await aiStatus(tx)).ok, inbox, toValidate, suspended, actions, milestones, risks, reservations, watch, options, favorites, dayItems, goNoGo, vatLate, toApprove,
       plansDue: plansDue.filter((m) => String(m.next_due_on) < today), plansSoon: plansDue.filter((m) => String(m.next_due_on) >= today),
       overdue: openOverdue.slice(0, 10), overdueAll: openOverdue, week, cash, pipeline,
       bizDue: bizDue.filter((b) => String(b.due) <= addDays(today, 14)).slice(0, 10), bizAll: bizDue,
@@ -396,17 +399,6 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const agingTotal = buckets.reduce((s, b) => s + b.amount, 0);
   const agingMax = Math.max(...buckets.map((b) => b.amount), 0);
 
-  // 14 prochains jours (hors agenda, chargé à part)
-  const in14 = (iso: string) => iso >= today && iso <= addDays(today, 13);
-  const dayItems: DayItem[] = [
-    ...data.milestones.filter((m) => in14(String(m.due_date))).map((m) => ({ key: `m-${m.id}`, day: String(m.due_date), kind: "milestone" as const, title: String(m.title),
-      href: `/projects/${m.project_id}?tab=planning`, code: String(m.code) })),
-    ...data.bizAll.filter((b) => in14(String(b.due))).map((b) => ({ key: `b-${b.kind}-${b.id}`, day: String(b.due), kind: "business" as const,
-      title: `${t(`today.businessKind.${b.kind}`)} · ${b.title}`, href: `/business/opportunities/${b.opp_id}` })),
-    ...data.plansSoon.filter((m) => in14(String(m.next_due_on))).map((m) => ({ key: `p-${m.id}`, day: String(m.next_due_on), kind: "maintenance" as const, title: String(m.label),
-      href: `/biomedical/equipment/${m.equipment_id}`, code: String(m.code) })),
-  ];
-
   const tiles = 1 + (financeView ? 1 : 0) + (businessView ? 1 : 0) + 1;
   const SHOWN = 18;
 
@@ -492,7 +484,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       <div className={`grid gap-4 ${showFinance ? "lg:grid-cols-5" : ""}`}>
         <div className={showFinance ? "min-w-0 lg:col-span-3" : "min-w-0"}>
           <Suspense fallback={<Card><Skeleton className="h-32 w-full" /></Card>}>
-            <NextDays items={dayItems} today={today} timeZone={timeZone} userId={user.userId} tenantId={user.tenantId} />
+            <NextDays items={data.dayItems} today={today} from={cal.from} day={cal.day} timeZone={timeZone} userId={user.userId} tenantId={user.tenantId} />
           </Suspense>
         </div>
         {showFinance && (

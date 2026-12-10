@@ -9,7 +9,9 @@ import { CalendarUrlError, normalizeIcsUrl, parseIcsEvents, type AgendaEvent } f
 const MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const CACHE_MS = 10 * 60_000;
-const WINDOW_DAYS = 8;
+/** Fenêtre chargée : 31 jours passés (navigation de la frise « 14 jours ») à 92 jours à venir. */
+const WINDOW_BEFORE = 31;
+const WINDOW_DAYS = 92;
 
 export type CalendarErrorKind = "invalid" | "host" | "network" | "notFound" | "format" | "tooLarge" | "noKey";
 export class CalendarError extends Error { constructor(public kind: CalendarErrorKind, msg?: string) { super(msg ?? kind); } }
@@ -42,14 +44,14 @@ async function download(url: string): Promise<string> {
 }
 
 function windowFrom(now = new Date()) {
-  const from = new Date(now); from.setUTCHours(0, 0, 0, 0); from.setUTCDate(from.getUTCDate() - 1);
-  const to = new Date(from); to.setUTCDate(to.getUTCDate() + WINDOW_DAYS + 1);
+  const from = new Date(now); from.setUTCHours(0, 0, 0, 0); from.setUTCDate(from.getUTCDate() - WINDOW_BEFORE);
+  const to = new Date(now); to.setUTCHours(0, 0, 0, 0); to.setUTCDate(to.getUTCDate() + WINDOW_DAYS + 1);
   return { from, to };
 }
 
 function readEvents(ics: string): AgendaEvent[] {
   const { from, to } = windowFrom();
-  try { return parseIcsEvents(ics, from, to, 200); } catch (e) { throw new CalendarError("format", (e as Error).message); }
+  try { return parseIcsEvents(ics, from, to, 500); } catch (e) { throw new CalendarError("format", (e as Error).message); }
 }
 
 async function loadSecret(id: string): Promise<string | null> {
@@ -134,4 +136,10 @@ export async function disconnectCalendar(ctx: DbContext): Promise<boolean> {
   cache.delete(id);
   await withSystem((tx) => tx`DELETE FROM connection_secrets WHERE connection_id = ${id}`, "connector");
   return true;
+}
+
+/** Premier et dernier jour (AAAA-MM-JJ, inclus) couverts par l'agenda chargé, pour signaler une période hors fenêtre. */
+export function agendaRange(today: string): { first: string; last: string } {
+  const at = (n: number) => { const d = new Date(`${today}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  return { first: at(-WINDOW_BEFORE), last: at(WINDOW_DAYS) };
 }
