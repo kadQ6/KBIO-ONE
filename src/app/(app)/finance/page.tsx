@@ -27,6 +27,8 @@ type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
 const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
+/** Projets agrégés par la synthèse ; au-delà, les totaux sont signalés partiels. */
+const SYNTH_MAX = 2000;
 type SP = { view?: string; entity?: string; account?: string; all?: string; ccy?: string; status?: string; period?: string; source?: string; mode?: string; from?: string; to?: string };
 
 export default async function FinancePage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -61,24 +63,34 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
     let fin: Awaited<ReturnType<typeof loadFinance>> = new Map();
     if (view === "synthese" || view === "tresorerie") {
       r.projects = await tx`SELECT p.id, p.code, p.title, p.currency, p.status, le.code AS entity_code FROM projects p JOIN legal_entities le ON le.id = p.legal_entity_id
-        WHERE p.archived_at IS NULL AND p.status <> 'annule' AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.code LIMIT 300`;
+        WHERE p.archived_at IS NULL AND p.status <> 'annule' AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} ORDER BY p.code LIMIT ${SYNTH_MAX + 1}`;
+      // Au-delà de SYNTH_MAX projets, les totaux seraient partiels : signalé à l'écran (jamais tronqué en silence)
+      r.truncated = r.projects.length > SYNTH_MAX ? [{}] : [];
+      r.projects = r.projects.slice(0, SYNTH_MAX);
       fin = await loadFinance(tx, r.projects.map((p) => String(p.id)));
       // Vue direction : facturé / encaissé des 6 derniers mois, pipeline pondéré, TVA à récupérer, santé des projets
-      r.months = await tx`WITH m AS (SELECT to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', current_date) - interval '5 months', date_trunc('month', current_date), interval '1 month') d)
-        SELECT m.month, c.currency,
-          coalesce((SELECT sum(i.amount_ttc) FROM invoices i JOIN projects p ON p.id = i.project_id WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee'
-             AND i.currency = c.currency AND to_char(i.issue_date, 'YYYY-MM') = m.month AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}), 0)::float8 AS invoiced,
-          coalesce((SELECT sum(a.amount) FROM payment_allocations a JOIN payments py ON py.id = a.payment_id JOIN invoices i ON i.id = a.invoice_id JOIN projects p ON p.id = i.project_id
-             WHERE i.direction = 'client' AND i.currency = c.currency AND to_char(py.paid_on, 'YYYY-MM') = m.month AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}), 0)::float8 AS collected
-        FROM m CROSS JOIN (SELECT DISTINCT i.currency FROM invoices i WHERE i.direction = 'client' AND i.status = 'validee') c ORDER BY c.currency, m.month`;
+      // Une seule agrégation par mois et devise (au lieu de deux sous-requêtes par mois × devise)
+      const entJoin = entity ? tx`p.legal_entity_id = ${entity}` : tx`true`;
+      r.months = await tx`WITH m AS (SELECT d::date AS d, to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', current_date) - interval '5 months', date_trunc('month', current_date), interval '1 month') d),
+        inv AS (SELECT date_trunc('month', i.issue_date)::date AS d, i.currency, sum(i.amount_ttc) AS v FROM invoices i JOIN projects p ON p.id = i.project_id
+          WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.issue_date >= (SELECT min(d) FROM m) AND ${entJoin} GROUP BY 1, 2),
+        col AS (SELECT date_trunc('month', py.paid_on)::date AS d, i.currency, sum(a.amount) AS v FROM payment_allocations a JOIN payments py ON py.id = a.payment_id
+          JOIN invoices i ON i.id = a.invoice_id JOIN projects p ON p.id = i.project_id
+          WHERE i.direction = 'client' AND py.paid_on >= (SELECT min(d) FROM m) AND ${entJoin} GROUP BY 1, 2),
+        c AS (SELECT DISTINCT i.currency FROM invoices i WHERE i.direction = 'client' AND i.status = 'validee')
+        SELECT m.month, c.currency, coalesce(inv.v, 0)::float8 AS invoiced, coalesce(col.v, 0)::float8 AS collected
+        FROM m CROSS JOIN c LEFT JOIN inv ON inv.d = m.d AND inv.currency = c.currency LEFT JOIN col ON col.d = m.d AND col.currency = c.currency
+        ORDER BY c.currency, m.month`;
       r.pipeline = can(user.role, "business.view") ? await tx`SELECT currency, sum(estimated_amount * coalesce(probability, 0) / 100)::float8 AS weighted, count(*)::int AS n
         FROM opportunities WHERE archived_at IS NULL AND stage IN ('detecte','qualifie','go_nogo','consultation','chiffrage','offre_envoyee','negociation') AND estimated_amount IS NOT NULL
           AND ${entity ? tx`legal_entity_id = ${entity}` : tx`true`} GROUP BY currency` : [];
       r.expected = await tx`SELECT i.id, i.number, i.status, i.currency, i.due_date::text AS due_date, i.amount_ht::float8 AS ht, p.code AS project_code, p.id AS project_id, o.name AS client,
-          (i.amount_ttc - coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0))::float8 AS open
+          (i.amount_ttc - x.paid - x.credited)::float8 AS open
         FROM invoices i JOIN projects p ON p.id = i.project_id JOIN organizations o ON o.id = i.org_id
+        CROSS JOIN LATERAL (SELECT coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0) AS paid,
+          coalesce((SELECT sum(amount_ttc) FROM invoices c WHERE c.credited_invoice_id = i.id AND c.status = 'validee'), 0) AS credited) x
         WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status IN ('brouillon','validee') AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
-          AND (i.status = 'brouillon' OR i.amount_ttc > coalesce((SELECT sum(amount) FROM payment_allocations WHERE invoice_id = i.id), 0))
+          AND (i.status = 'brouillon' OR i.amount_ttc > x.paid + x.credited)
         ORDER BY (i.status = 'brouillon') DESC, i.due_date NULLS LAST LIMIT 40`;
       r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) i JOIN projects p ON p.id = i.project_id
         WHERE i.status IN ('a_recuperer','declaree')
@@ -183,6 +195,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
 
       {(view === "synthese" || view === "tresorerie") && (() => {
         const rows = (r.projects ?? []).map((p) => ({ p, f: fin.get(String(p.id))! })).filter((x) => x.f);
+        const truncated = (r.truncated ?? []).length > 0;
         const active = rows.filter(({ f }) => !f.contracted.isZero() || !f.committed.isZero() || !f.invoiced.isZero() || f.budget);
         const byCcy = new Map<string, Record<string, Decimal>>();
         for (const { p, f } of active) {
@@ -208,6 +221,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         return (
           <>
             {entityFilter}
+            {truncated && <p role="status" className="mb-3 rounded-lg bg-warn/10 p-3 text-sm text-warn">{t("finance.synthTruncated", { n: SYNTH_MAX })}</p>}
             {k && ccy && (
               <section className="mb-4 space-y-4" aria-label={t("finance.direction.title")}>
                 <div className="flex flex-wrap items-center gap-2 text-sm">

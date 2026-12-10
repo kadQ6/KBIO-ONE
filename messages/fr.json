@@ -1676,7 +1676,8 @@
         "splitHint": "Calculée à partir des affectations RH du mois (Ressources › Équipes).",
         "nothingToPrefill": "Aucun salarié à ajouter : tous sont présents, ou aucun n'a de taux de coût dans la devise de la paie pour ce mois."
       }
-    }
+    },
+    "synthTruncated": "Plus de {n} projets : totaux partiels. Filtrez par entité pour des totaux complets."
   },
   "bio": {
     "title": "Biomédical",

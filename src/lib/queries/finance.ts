@@ -28,10 +28,17 @@ export async function loadFinance(tx: Tx, projectIds: string[]) {
   const hr = await loadHrCosts(tx, projects.map((p) => ({ id: String(p.id), currency: String(p.currency) })));
 
   const out = new Map<string, ReturnType<typeof projectFinance> & { hrDetail?: HrProjectCost }>();
+  type R = Record<string, unknown>;
+  // Regroupement par projet en une passe (au lieu d'un filtre par projet et par collection)
+  const groups = new Map<readonly R[], Map<string, R[]>>();
+  for (const rows of [contracts, budgets, pos, invoices, expenses, allocations] as readonly R[][]) {
+    const g = new Map<string, R[]>();
+    for (const r of rows) { const k = String(r.project_id); const l = g.get(k); if (l) l.push(r); else g.set(k, [r]); }
+    groups.set(rows, g);
+  }
   for (const p of projects) {
     const pid = String(p.id);
-    type R = Record<string, unknown>;
-    const by = (rows: readonly R[]): R[] => rows.filter((r) => r.project_id === pid);
+    const by = (rows: readonly R[]): R[] => groups.get(rows)?.get(pid) ?? [];
     out.set(pid, Object.assign(projectFinance({
       currency: String(p.currency), today,
       contracts: by(contracts).map((c) => String(c.a)),

@@ -1676,7 +1676,8 @@
         "splitHint": "Computed from the month's HR allocations (Resources › Teams).",
         "nothingToPrefill": "No employee to add: all are present, or none has a cost rate in the payroll currency for this month."
       }
-    }
+    },
+    "synthTruncated": "More than {n} projects: partial totals. Filter by entity for complete totals."
   },
   "bio": {
     "title": "Biomedical",
