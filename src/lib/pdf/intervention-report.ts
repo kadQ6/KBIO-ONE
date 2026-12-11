@@ -18,6 +18,8 @@ export interface ReportData {
   signatures: { label: string; png: Uint8Array }[];
   photos: { caption: string; bytes: Uint8Array; kind: "jpg" | "png" }[];
   footer: string;
+  /** Sous-titre libre (documents de projet) ; à défaut : statut · PV n° · date. */
+  subtitle?: string;
 }
 
 const A4: [number, number] = [595.28, 841.89];
@@ -98,7 +100,7 @@ export async function renderInterventionReport(d: ReportData): Promise<Buffer> {
   page.drawText(pdfSafe(d.tenantName), { x: M + 90, y: y - 13, size: 9, font, color: rgb(0.4, 0.45, 0.5) });
   y -= 30;
   text(d.title, { size: 15, f: bold });
-  text(`${d.statusLabel} · PV n° ${d.reportNo} · ${d.generatedAt}`, { size: 9, color: rgb(0.35, 0.4, 0.45) });
+  text(d.subtitle ?? `${d.statusLabel} · PV n° ${d.reportNo} · ${d.generatedAt}`, { size: 9, color: rgb(0.35, 0.4, 0.45) });
   y -= 4;
   for (const [k, v] of d.fields) {
     if (!v) continue;

@@ -28,6 +28,8 @@ import { TechniqueTab, loadTechnique } from "./technique-tab";
 import { DocumentsTab, loadDocuments } from "./documents-tab";
 import { ReportingTab, loadReports } from "./reporting-tab";
 import { ProjectDashboard, loadProjectDashboard, type ProjectDashboardData } from "./synthese-dashboard";
+import { NaturePanel } from "./nature-panel";
+import { loadProjectNature, type ProjectNatureData } from "@/lib/queries/project-nature";
 import { ProjectSiteLink, ProjectSiteUnlink } from "@/components/gmao/gmao-client";
 import { ActionStatusSelect, RemoveMemberButton, StatusChanger, TabToggle } from "./project-client";
 import { serverToday } from "@/lib/time/server";
@@ -68,8 +70,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     let documents: Awaited<ReturnType<typeof loadDocuments>> | null = null;
     let reports: Awaited<ReturnType<typeof loadReports>> | null = null;
     let dash: ProjectDashboardData | null = null;
+    let nature: ProjectNatureData | null = null;
     if (tab === "synthese") {
       dash = await loadProjectDashboard(tx, id, today);
+      nature = await loadProjectNature(tx, project, today);
       q.activities = await tx`SELECT a.*, u.full_name AS author FROM activities a LEFT JOIN users u ON u.id = a.created_by WHERE project_id = ${id} ORDER BY occurred_on DESC, created_at DESC LIMIT 5`;
       q.history = await tx`SELECT h.*, u.full_name AS author FROM project_status_history h LEFT JOIN users u ON u.id = h.changed_by WHERE project_id = ${id} ORDER BY id DESC LIMIT 10`;
       q.sites = await tx`SELECT s.id, s.name FROM project_sites ps JOIN sites s ON s.id = ps.site_id WHERE ps.project_id = ${id} ORDER BY s.name`;
@@ -101,11 +105,11 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     } else if (tab === "equipe") {
       q.members = await tx`SELECT pm.*, u.full_name, u.email FROM project_members pm JOIN users u ON u.id = pm.user_id WHERE pm.project_id = ${id} ORDER BY pm.project_role, u.full_name`;
     }
-    return { project, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash };
+    return { project, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash, nature };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "project", id));
-  const { project: p, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash } = data;
+  const { project: p, tab, hidden, denied, options, q, purchases, finance, technique, documents, reports, dash, nature } = data;
   const canWrite = !!p.can_write;
   const canManage = !!p.can_manage;
   const ctx = { project_id: id };
@@ -144,6 +148,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
         return <div className="mb-3 flex justify-end"><DataMenu kind={k ?? undefined} projectId={id} {...acc} canImport={acc.canImport && canWrite} /></div>;
       })()}
 
+      {tab === "synthese" && nature && <NaturePanel projectId={id} nature={nature} rawConfig={p.template_config} canManage={canManage && p.status !== "cloture_final"} canWrite={canWrite && p.status !== "cloture_final"}
+        access={{ bio: can(user.role, "biomedical.view"), purchases: can(user.role, "purchases.view"), finance: can(user.role, "finance.project") }} />}
       {tab === "synthese" && dash && <ProjectDashboard id={id} data={dash} today={today} />}
       {tab === "synthese" && (
         <div className="grid gap-4 lg:grid-cols-3">

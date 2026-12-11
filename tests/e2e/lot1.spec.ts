@@ -49,7 +49,7 @@ test.describe("parcours projet (lot 1)", () => {
     await expect(chip).toHaveCount(0);
 
     await page.getByRole("link", { name: "Planning" }).click();
-    await expect(page.getByRole("button", { name: "Mise en service" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "MES", exact: true })).toBeVisible();
 
     // Journal (saisie rapide) puis action issue du journal
     await page.getByRole("link", { name: "Journal", exact: true }).click();

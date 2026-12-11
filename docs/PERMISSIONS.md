@@ -68,3 +68,9 @@ module ne voit donc que les lignes de son périmètre.
 - Jamais exportés/importés : RH (salaires, absences, coûts), paie, comptes bancaires.
 - **Documents** (audit 2026-12-10) : relevés bancaires importés (`category = 'releve_bancaire'`) lisibles uniquement par admin, direction, finance et leur auteur.
 - **Messagerie** (audit 2026-12-10) : le mot de passe enregistré n'est jamais réutilisé après changement de serveur, de port ou d'identifiant (à ressaisir) ; serveurs résolvant vers une adresse non publique refusés (hors serveur local de test).
+
+## Modèles de projet par nature — 2026-12-11
+- **Voir** parcours, indicateurs, données de nature, documents PDF : quiconque voit le projet (RLS `app.project_ok`). Indicateurs et blocs de document d'un module non visible par le rôle (biomédical, achats, contrats) masqués plutôt qu'affichés à zéro.
+- **Saisir les données de nature, personnaliser le modèle** : gestionnaires du projet (`app.project_manage_ok` : admin, direction, chef de projet responsable) ; projet clôturé définitivement : lecture seule.
+- **Créer les jalons manquants** : droit d'écriture sur le projet (`app.project_write_ok`).
+- Un document non retenu par le modèle du projet renvoie 404.
