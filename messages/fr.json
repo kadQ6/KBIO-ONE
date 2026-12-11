@@ -224,7 +224,7 @@
     "is_blocking": "Bloquante",
     "is_blocking_hint": "Réserve bloquante (empêche l'autorisation/réception)",
     "action_required": "Action requise",
-    "evidence": "Preuve / constat",
+    "evidence": "Pièce justificative",
     "lift_evidence": "Preuve de levée (obligatoire pour lever)",
     "user_id": "Utilisateur",
     "project_role": "Rôle projet",
@@ -445,7 +445,11 @@
     "customs_included": "Douane incluse",
     "consumables_annual": "Consommables (par an)",
     "maintenance_annual": "Maintenance (par an, hors garantie)",
-    "brand": "Marque"
+    "brand": "Marque",
+    "requirement": "Exigence",
+    "response": "Réponse / justification",
+    "eliminatory": "Éliminatoire",
+    "client_terms": "Conditions commerciales (imprimées sur l'offre client)"
   },
   "enums": {
     "orgKind": {
@@ -894,6 +898,17 @@
       "forme": "Formation réalisée",
       "autorise": "Autorisé à l'exploitation",
       "en_maintenance": "En maintenance"
+    },
+    "complianceCategory": {
+      "administratif": "Administratif",
+      "technique": "Technique"
+    },
+    "complianceStatus": {
+      "a_verifier": "À vérifier",
+      "conforme": "Conforme",
+      "partiel": "Partiel",
+      "non_conforme": "Non conforme",
+      "sans_objet": "Sans objet"
     }
   },
   "resources": {
@@ -1317,7 +1332,8 @@
       "consultation": "Consultation",
       "devis": "Devis",
       "comparatif": "Comparatif",
-      "offre": "Offre"
+      "offre": "Offre",
+      "conformite": "Conformité"
     },
     "changeStage": "Changer d'étape",
     "stageHistory": "Historique des étapes",
@@ -1428,7 +1444,7 @@
       "landed": "Coût rendu unit.",
       "price": "PU vente",
       "header": "Paramètres de la version",
-      "export": "Exporter Excel",
+      "export": "Chiffrage interne (Excel)",
       "editHeader": "Modifier les paramètres",
       "noBest": "Aucun meilleur prix exploitable : validez des rapprochements et vérifiez les taux de change.",
       "noLines": "Ajoutez au moins une ligne avant de valider."
@@ -1468,7 +1484,8 @@
       "pipeline": "Pipeline",
       "prospects": "Prospects & appels d'offres",
       "consultations": "Consultations",
-      "offres": "Offres"
+      "offres": "Offres",
+      "relances": "Relances"
     },
     "consultationsAll": "Afficher aussi les clôturées",
     "consultationsEmpty": "Aucune consultation fournisseur en cours.",
@@ -1477,7 +1494,79 @@
     "offersEmpty": "Aucune offre en préparation.",
     "offerVersion": "Version",
     "offerMargin": "Marge",
-    "tabsLabel": "Onglets de l'opportunité"
+    "tabsLabel": "Onglets de l'opportunité",
+    "compliance": {
+      "new": "Nouvelle exigence",
+      "edit": "Exigence",
+      "generate": "Reprendre les besoins ({n})",
+      "export": "Exporter la matrice (Excel)",
+      "global": "Ensemble",
+      "counts": "{ok} conformes · {partial} partielles · {ko} non conformes · {todo} à vérifier · {na} sans objet",
+      "eliminatoryKo": "{n, plural, one {# exigence éliminatoire non conforme} other {# exigences éliminatoires non conformes}}",
+      "eliminatoryPending": "{n, plural, one {# exigence éliminatoire à vérifier} other {# exigences éliminatoires à vérifier}}",
+      "ready": "Prêt à déposer",
+      "notReady": "Non prêt à déposer",
+      "empty": "Matrice de conformité vide",
+      "emptyHint": "Ajoutez les exigences administratives (pièces, attestations, délais) et techniques, ou reprenez les lignes de besoin.",
+      "statusOf": "Statut de l'exigence {n}"
+    },
+    "consult": {
+      "button": "Consultation multi-fournisseurs",
+      "defaultTitle": "Demande de prix — {title}",
+      "allLots": "Tous les lots",
+      "suppliers": "Fournisseurs consultés",
+      "filter": "Filtrer les fournisseurs",
+      "noSupplier": "Aucun fournisseur enregistré.",
+      "create": "Créer la consultation",
+      "done": "Consultation créée : chaque fournisseur est suivi (envoi, relances, réponse).",
+      "needSupplier": "Choisissez au moins un fournisseur.",
+      "pdf": "Demande de prix (PDF)",
+      "docKind": "Demande de prix",
+      "recipients": "Fournisseurs consultés",
+      "subject": "Objet",
+      "replyBy": "Réponse attendue le",
+      "expected": "Réponse attendue",
+      "expectedText": "Merci d'indiquer pour chaque ligne : marque, modèle, référence, prix unitaire, délai, Incoterm, garantie, conditions de paiement, ainsi que la conformité aux spécifications."
+    },
+    "followUp": {
+      "next": "Prochaine relance",
+      "consultation": "Consultation",
+      "empty": "Aucune réponse attendue.",
+      "rule": "Relance proposée tous les {n} jours après l'envoi ou la dernière relance, au plus tard la veille de l'échéance.",
+      "state": {
+        "en_retard": "Échéance dépassée",
+        "a_relancer": "À relancer",
+        "en_attente": "En attente",
+        "non_envoyee": "À envoyer"
+      }
+    },
+    "offerDoc": {
+      "download": "Offre client",
+      "format": {
+        "pdf": "PDF",
+        "docx": "Word",
+        "xlsx": "Excel"
+      },
+      "kind": "Offre commerciale",
+      "client": "Client",
+      "version": "Version",
+      "validity": "Validité",
+      "validityDays": "{n} jours",
+      "unitPrice": "Prix unitaire HT",
+      "totalHt": "Total HT",
+      "services": "Prestations associées (mobilisation, mise en œuvre, aléas)",
+      "conditions": "Conditions commerciales",
+      "draft": "PROJET — NON VALIDÉ"
+    },
+    "toOrder": {
+      "button": "Créer le bon de commande",
+      "aria": "Créer le bon de commande depuis le devis {supplier}",
+      "open": "Ouvrir le bon de commande",
+      "existing": "Bon de commande {ref}",
+      "errNotValid": "Seul un devis validé peut être converti.",
+      "errNoProject": "Convertissez d'abord l'opportunité en projet.",
+      "errNoLines": "Le devis n'a aucune ligne hors option."
+    }
   },
   "finance": {
     "title": "Finances",
@@ -3014,14 +3103,16 @@
         "acquisition_amount": "Acquisition HT",
         "transport_amount": "Transport",
         "options_amount": "Options retenues",
-        "customs_amount": "Douane"
+        "customs_amount": "Douane",
+        "insurance_amount": "Assurance",
+        "destination_amount": "Frais à destination (transit, manutention, livraison sur site)"
       },
       "acquisitionHint": "Vide = somme des lignes hors options",
       "fromLines": "Lignes : {amount}",
       "reset": "revenir au calcul",
       "transportIncluded": "Transport inclus au devis",
       "optionsProposed": "Options proposées : {amount}",
-      "total": "Total rendu (devise du devis)",
+      "total": "Coût rendu destination (devise du devis)",
       "converted": "Contre-valeur en {currency}",
       "noRate": "Taux {from}/{to} manquant",
       "gap": "Écart au moins-disant",
@@ -3066,7 +3157,14 @@
         "tcoBest": "Meilleur coût global",
         "tcoIncomplete": "Consommables ou maintenance non renseignés"
       },
-      "customsIncluded": "Douane incluse au devis"
+      "customsIncluded": "Douane incluse au devis",
+      "toComplete": "À compléter selon l'Incoterm : {list}",
+      "landed": {
+        "transport": "transport",
+        "insurance": "assurance",
+        "customs": "douane",
+        "destination": "frais à destination"
+      }
     },
     "suppliers": {
       "empty": "Aucun fournisseur.",

@@ -12,6 +12,7 @@ import {
 } from "@/lib/domain/gmao";
 import { HR_ABSENCE_KINDS, HR_CONTRACT_TYPES, HR_MISSION_STATUSES } from "@/lib/domain/hr";
 import { INCOTERMS, QUOTE_CONFORMITY, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
+import { COMPLIANCE_CATEGORIES, COMPLIANCE_STATUSES } from "@/lib/domain/tender";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
   RESERVATION_STATUSES, RISK_STATUSES,
@@ -324,6 +325,24 @@ export const RECORD_DEFS = {
     ],
     revalidate: ["layout:/business"],
   },
+  complianceItem: {
+    table: "tender_compliance",
+    capability: "business.edit",
+    schema: z.object({
+      opportunity_id: reqId, category: z.enum(COMPLIANCE_CATEGORIES), line_no: z.coerce.number().int().min(1), reference: txt(200), requirement: req(2000),
+      response: txt(5000), status: z.enum(COMPLIANCE_STATUSES), eliminatory: z.boolean(), evidence: txt(500), owner_id: id, due_date: date,
+    }),
+    fields: [
+      { name: "opportunity_id", type: "text", hidden: true, required: true },
+      { name: "category", type: "select", options: COMPLIANCE_CATEGORIES, enumKey: "complianceCategory", required: true, defaultValue: "technique" },
+      { name: "line_no", type: "number", required: true, min: 1 }, { name: "reference", type: "text" },
+      { name: "status", type: "select", options: COMPLIANCE_STATUSES, enumKey: "complianceStatus", required: true, defaultValue: "a_verifier" },
+      { name: "requirement", type: "textarea", required: true, full: true }, { name: "response", type: "textarea", full: true },
+      { name: "evidence", type: "text", full: true }, { name: "owner_id", type: "select", source: "users" }, { name: "due_date", type: "date" },
+      { name: "eliminatory", type: "checkbox", full: true },
+    ],
+    revalidate: ["layout:/business"],
+  },
   rfq: {
     table: "rfqs",
     capability: "business.edit",
@@ -433,13 +452,13 @@ export const RECORD_DEFS = {
     capability: "business.edit",
     schema: z.object({
       currency, mobilisation_cost: optDec().transform((v) => v ?? "0"), personnel_cost: optDec().transform((v) => v ?? "0"),
-      other_cost: optDec().transform((v) => v ?? "0"), risk_pct: pct, validity_days: optInt, notes: txt(5000),
+      other_cost: optDec().transform((v) => v ?? "0"), risk_pct: pct, validity_days: optInt, notes: txt(5000), client_terms: txt(5000),
     }),
     fields: [
       { name: "currency", type: "text", max: 3, required: true }, { name: "validity_days", type: "number", min: 0 },
       { name: "mobilisation_cost", type: "text", defaultValue: "0" }, { name: "personnel_cost", type: "text", defaultValue: "0" },
       { name: "other_cost", type: "text", defaultValue: "0" }, { name: "risk_pct", type: "text", defaultValue: "0" },
-      { name: "notes", type: "textarea", full: true },
+      { name: "notes", type: "textarea", full: true }, { name: "client_terms", type: "textarea", full: true },
     ],
     revalidate: ["layout:/business"],
   },

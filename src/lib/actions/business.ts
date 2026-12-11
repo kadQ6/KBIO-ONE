@@ -81,13 +81,13 @@ export async function rfqSupplierStepAction(id: string, step: "sent" | "remind" 
   }
 }
 
-const DELETABLE = { requirement: "requirements", quoteLine: "quote_lines", proposalLine: "proposal_lines", rfqSupplier: "rfq_suppliers" } as const;
+const DELETABLE = { requirement: "requirements", quoteLine: "quote_lines", proposalLine: "proposal_lines", rfqSupplier: "rfq_suppliers", complianceItem: "tender_compliance" } as const;
 
 /** Suppression d'une ligne de détail (journalisée par l'audit ; offre validée protégée en base). */
 export async function deleteBusinessRowAction(kind: keyof typeof DELETABLE, id: string): Promise<ActionState> {
   try {
     await requireCapability("business.edit");
-    const table = DELETABLE[z.enum(["requirement", "quoteLine", "proposalLine", "rfqSupplier"]).parse(kind)];
+    const table = DELETABLE[z.enum(["requirement", "quoteLine", "proposalLine", "rfqSupplier", "complianceItem"]).parse(kind)];
     const res = await dbAsCurrentUser((tx) => tx`DELETE FROM ${tx(table)} WHERE id = ${uuid.parse(id)}`);
     if (res.count === 0) return { error: "errors.forbidden" };
     revalidateBiz();
@@ -310,7 +310,7 @@ export async function createProposalVersionAction(oppId: string, mode: "empty" |
       const no = (last ? Number(last.version_no) : 0) + 1;
       const header = m === "copy" && last
         ? { currency: last.currency, mobilisation_cost: last.mobilisation_cost, personnel_cost: last.personnel_cost, other_cost: last.other_cost,
-            risk_pct: last.risk_pct, validity_days: last.validity_days, notes: last.notes }
+            risk_pct: last.risk_pct, validity_days: last.validity_days, notes: last.notes, client_terms: last.client_terms }
         : { currency: opp.currency };
       await tx`INSERT INTO proposal_versions ${tx({ id: vid, tenant_id: u.tenantId, proposal_id: prop!.id, version_no: no, ...header })}`;
       if (m === "copy" && last) {
@@ -378,7 +378,7 @@ export async function validateProposalVersionAction(versionId: string): Promise<
 
 /* ------------------------------------------------- Comparateur d'achats */
 
-const QUOTE_COST_FIELDS = ["acquisition_amount", "transport_amount", "customs_amount", "options_amount"] as const;
+const QUOTE_COST_FIELDS = ["acquisition_amount", "transport_amount", "customs_amount", "options_amount", "insurance_amount", "destination_amount"] as const;
 
 /** Achats › Comparateur : acquisition (vide = calcul depuis les lignes), transport, options retenues d'un devis fournisseur. */
 export async function updateQuoteCostAction(quoteId: string, field: string, value: string | null): Promise<ActionState> {

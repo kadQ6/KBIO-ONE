@@ -90,6 +90,10 @@ export function mapError(e: unknown): ActionState {
   const code = (e as { code?: string })?.code;
   const msg = (e as { message?: string })?.message ?? "";
   if (code === "FXMISS") return { error: "finance.missingRate" };
+  if (code === "QUOTE_MISSING") return { error: "errors.forbidden" };
+  if (code === "QUOTE_NOT_VALID") return { error: "business.toOrder.errNotValid" };
+  if (code === "QUOTE_NO_PROJECT") return { error: "business.toOrder.errNoProject" };
+  if (code === "QUOTE_NO_LINES") return { error: "business.toOrder.errNoLines" };
   // Règles métier levées par la base (messages contrôlés, traduits côté interface)
   for (const [re, key] of KNOWN_DB_ERRORS) if (re.test(msg)) return { error: key };
   if (code === "23505") return { error: "errors.duplicate" };

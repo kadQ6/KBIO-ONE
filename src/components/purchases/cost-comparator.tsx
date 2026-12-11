@@ -3,13 +3,14 @@ import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { updateQuoteCostAction } from "@/lib/actions/business";
 import { TCO_YEARS, lifecycleCost, parseAmount, rankCosts } from "@/lib/domain/cost-compare";
+import { landedGaps } from "@/lib/domain/tender";
 import { cn } from "@/lib/utils";
 
 export interface ComparatorQuote {
   id: string; supplier: string; currency: string; rate: number | null;
   /** Calculé depuis les lignes du devis (hors options) et options proposées. */
   linesAcquisition: number; optionsProposed: number;
-  acquisition: number | null; transport: number; options: number; customs: number;
+  acquisition: number | null; transport: number; options: number; customs: number; insurance: number; destination: number;
   leadTime: number | null; warranty: number | null; incoterm: string | null; transportIncluded: boolean; trainingIncluded: boolean; customsIncluded: boolean;
   /** Technique (2026-12-11) : marques/modèles et références des lignes, conformité déclarée, performances */
   brandModels: string[]; references: string[]; conformity: string | null; conformityNotes: string | null; performance: string | null;
@@ -19,7 +20,7 @@ export interface ComparatorQuote {
   afterSales: string | null; consumablesAnnual: number | null; maintenanceAnnual: number | null;
 }
 
-type Field = "acquisition_amount" | "transport_amount" | "customs_amount" | "options_amount";
+type Field = "acquisition_amount" | "transport_amount" | "customs_amount" | "options_amount" | "insurance_amount" | "destination_amount";
 
 /**
  * Comparateur type tableur : une colonne par fournisseur ; acquisition, transport et options modifiables directement.
@@ -37,7 +38,8 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
   const value = (q: ComparatorQuote, f: Field): number => {
     const k = key(q.id, f);
     if (k in draft) { const v = parseAmount(draft[k]!); if (v !== null) return v; }
-    const s = k in saved ? saved[k] : f === "acquisition_amount" ? q.acquisition : f === "transport_amount" ? q.transport : f === "customs_amount" ? q.customs : q.options;
+    const base: Record<Field, number | null> = { acquisition_amount: q.acquisition, transport_amount: q.transport, customs_amount: q.customs, options_amount: q.options, insurance_amount: q.insurance, destination_amount: q.destination };
+    const s = k in saved ? saved[k] : base[f];
     return f === "acquisition_amount" && (s === null || s === undefined) ? q.linesAcquisition : Number(s ?? 0);
   };
   const isOverride = (q: ComparatorQuote) => {
@@ -48,6 +50,7 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
   const results = useMemo(() => rankCosts(quotes.map((q) => ({
     id: q.id, rate: q.rate,
     acquisition: value(q, "acquisition_amount"), transport: value(q, "transport_amount"), customs: value(q, "customs_amount"), options: value(q, "options_amount"),
+    insurance: value(q, "insurance_amount"), destination: value(q, "destination_amount"),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- value() dépend de draft/saved
   }))), [quotes, draft, saved]);
   const res = (id: string) => results.find((r) => r.id === id)!;
@@ -160,10 +163,23 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
             {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "customs_amount")}
               {q.customsIncluded && <span className="mt-0.5 block text-xs text-muted">{t("purchases.compare.customsIncluded")}</span>}</td>)}
           </tr>
+          <tr>
+            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.insurance_amount")}</th>
+            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "insurance_amount")}</td>)}
+          </tr>
+          <tr>
+            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.destination_amount")}</th>
+            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "destination_amount")}</td>)}
+          </tr>
           {info("leadTime", (q) => (q.leadTime === null ? "—" : t("purchases.compare.leadTime", { n: q.leadTime })))}
           <tr className="bg-surface-2/50 font-semibold">
             <th scope="row" className="px-3 py-2 text-left">{t("purchases.compare.total")}</th>
-            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right tabular-nums">{num(res(q.id).total, q.currency)}</td>)}
+            {quotes.map((q) => {
+              const gaps = landedGaps(q.incoterm, { transport: value(q, "transport_amount") || (q.transportIncluded ? 1 : 0), insurance: value(q, "insurance_amount"),
+                customs: value(q, "customs_amount") || (q.customsIncluded ? 1 : 0), destination: value(q, "destination_amount") });
+              return <td key={q.id} className="px-3 py-2 text-right tabular-nums" data-landed-gaps={gaps.join(",")}>{num(res(q.id).total, q.currency)}
+                {gaps.length > 0 && <span className="mt-0.5 block text-xs font-normal text-warn">{t("purchases.compare.toComplete", { list: gaps.map((g) => t(`purchases.compare.landed.${g}`)).join(", ") })}</span>}</td>;
+            })}
           </tr>
           <tr>
             <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.converted", { currency: target })}</th>

@@ -224,7 +224,7 @@
     "is_blocking": "Blocking",
     "is_blocking_hint": "Blocking reservation (prevents acceptance/authorization)",
     "action_required": "Required action",
-    "evidence": "Evidence / finding",
+    "evidence": "Supporting document",
     "lift_evidence": "Lifting evidence (required to lift)",
     "user_id": "User",
     "project_role": "Project role",
@@ -445,7 +445,11 @@
     "customs_included": "Customs included",
     "consumables_annual": "Consumables (per year)",
     "maintenance_annual": "Maintenance (per year, out of warranty)",
-    "brand": "Brand"
+    "brand": "Brand",
+    "requirement": "Requirement",
+    "response": "Response / justification",
+    "eliminatory": "Eliminatory",
+    "client_terms": "Commercial terms (printed on the client offer)"
   },
   "enums": {
     "orgKind": {
@@ -894,6 +898,17 @@
       "forme": "Training done",
       "autorise": "Authorised for operation",
       "en_maintenance": "Under maintenance"
+    },
+    "complianceCategory": {
+      "administratif": "Administrative",
+      "technique": "Technical"
+    },
+    "complianceStatus": {
+      "a_verifier": "To check",
+      "conforme": "Compliant",
+      "partiel": "Partial",
+      "non_conforme": "Non-compliant",
+      "sans_objet": "N/A"
     }
   },
   "resources": {
@@ -1317,7 +1332,8 @@
       "consultation": "Supplier RFQ",
       "devis": "Quotes",
       "comparatif": "Comparison",
-      "offre": "Offer"
+      "offre": "Offer",
+      "conformite": "Compliance"
     },
     "changeStage": "Change stage",
     "stageHistory": "Stage history",
@@ -1428,7 +1444,7 @@
       "landed": "Unit landed cost",
       "price": "Unit sale price",
       "header": "Version parameters",
-      "export": "Export Excel",
+      "export": "Internal costing (Excel)",
       "editHeader": "Edit parameters",
       "noBest": "No usable best price: validate matches and check exchange rates.",
       "noLines": "Add at least one line before validating."
@@ -1468,7 +1484,8 @@
       "pipeline": "Pipeline",
       "prospects": "Prospects & tenders",
       "consultations": "Supplier requests",
-      "offres": "Offers"
+      "offres": "Offers",
+      "relances": "Follow-ups"
     },
     "consultationsAll": "Include closed",
     "consultationsEmpty": "No supplier request in progress.",
@@ -1477,7 +1494,79 @@
     "offersEmpty": "No offer in preparation.",
     "offerVersion": "Version",
     "offerMargin": "Margin",
-    "tabsLabel": "Opportunity tabs"
+    "tabsLabel": "Opportunity tabs",
+    "compliance": {
+      "new": "New requirement",
+      "edit": "Requirement",
+      "generate": "Import needs ({n})",
+      "export": "Export matrix (Excel)",
+      "global": "Overall",
+      "counts": "{ok} compliant · {partial} partial · {ko} non-compliant · {todo} to check · {na} n/a",
+      "eliminatoryKo": "{n, plural, one {# eliminatory requirement non-compliant} other {# eliminatory requirements non-compliant}}",
+      "eliminatoryPending": "{n, plural, one {# eliminatory requirement to check} other {# eliminatory requirements to check}}",
+      "ready": "Ready to submit",
+      "notReady": "Not ready to submit",
+      "empty": "Empty compliance matrix",
+      "emptyHint": "Add administrative (documents, certificates, deadlines) and technical requirements, or import the need lines.",
+      "statusOf": "Status of requirement {n}"
+    },
+    "consult": {
+      "button": "Multi-supplier request",
+      "defaultTitle": "Request for quotation — {title}",
+      "allLots": "All lots",
+      "suppliers": "Suppliers consulted",
+      "filter": "Filter suppliers",
+      "noSupplier": "No supplier recorded.",
+      "create": "Create request",
+      "done": "Request created: each supplier is tracked (sending, reminders, reply).",
+      "needSupplier": "Select at least one supplier.",
+      "pdf": "Request for quotation (PDF)",
+      "docKind": "Request for quotation",
+      "recipients": "Suppliers consulted",
+      "subject": "Subject",
+      "replyBy": "Reply expected by",
+      "expected": "Expected reply",
+      "expectedText": "Please state for each line: brand, model, reference, unit price, lead time, Incoterm, warranty, payment terms and compliance with the specifications."
+    },
+    "followUp": {
+      "next": "Next reminder",
+      "consultation": "Request",
+      "empty": "No reply expected.",
+      "rule": "Reminder suggested every {n} days after sending or the last reminder, at the latest the day before the deadline.",
+      "state": {
+        "en_retard": "Deadline passed",
+        "a_relancer": "To remind",
+        "en_attente": "Waiting",
+        "non_envoyee": "To send"
+      }
+    },
+    "offerDoc": {
+      "download": "Client offer",
+      "format": {
+        "pdf": "PDF",
+        "docx": "Word",
+        "xlsx": "Excel"
+      },
+      "kind": "Commercial offer",
+      "client": "Client",
+      "version": "Version",
+      "validity": "Validity",
+      "validityDays": "{n} days",
+      "unitPrice": "Unit price (excl. tax)",
+      "totalHt": "Total (excl. tax)",
+      "services": "Associated services (mobilisation, implementation, contingencies)",
+      "conditions": "Commercial terms",
+      "draft": "DRAFT — NOT VALIDATED"
+    },
+    "toOrder": {
+      "button": "Create purchase order",
+      "aria": "Create purchase order from {supplier} quote",
+      "open": "Open purchase order",
+      "existing": "Purchase order {ref}",
+      "errNotValid": "Only a validated quote can be converted.",
+      "errNoProject": "Convert the opportunity into a project first.",
+      "errNoLines": "The quote has no non-option line."
+    }
   },
   "finance": {
     "title": "Finance",
@@ -3014,14 +3103,16 @@
         "acquisition_amount": "Acquisition (excl. tax)",
         "transport_amount": "Transport",
         "options_amount": "Selected options",
-        "customs_amount": "Customs"
+        "customs_amount": "Customs",
+        "insurance_amount": "Insurance",
+        "destination_amount": "Destination charges (transit, handling, site delivery)"
       },
       "acquisitionHint": "Empty = sum of non-option lines",
       "fromLines": "Lines: {amount}",
       "reset": "back to computed",
       "transportIncluded": "Transport included in quote",
       "optionsProposed": "Options offered: {amount}",
-      "total": "Landed total (quote currency)",
+      "total": "Landed cost to destination (quote currency)",
       "converted": "Equivalent in {currency}",
       "noRate": "Missing {from}/{to} rate",
       "gap": "Gap to lowest",
@@ -3066,7 +3157,14 @@
         "tcoBest": "Best total cost",
         "tcoIncomplete": "Consumables or maintenance not provided"
       },
-      "customsIncluded": "Customs included in quote"
+      "customsIncluded": "Customs included in quote",
+      "toComplete": "To complete per Incoterm: {list}",
+      "landed": {
+        "transport": "transport",
+        "insurance": "insurance",
+        "customs": "customs",
+        "destination": "destination charges"
+      }
     },
     "suppliers": {
       "empty": "No supplier.",

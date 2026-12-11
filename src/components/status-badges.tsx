@@ -13,6 +13,7 @@ const TONES: Record<string, Record<string, Tone>> = {
   tenderStatus: { veille: "neutral", analyse: "info", retenu: "ok", ecarte: "neutral" },
   rfqStatus: { brouillon: "neutral", envoyee: "info", cloturee: "ok" },
   rfqSupplierStatus: { a_envoyer: "neutral", envoyee: "info", relancee: "warn", repondu: "ok", decline: "danger" },
+  complianceStatus: { a_verifier: "warn", conforme: "ok", partiel: "info", non_conforme: "danger", sans_objet: "neutral" },
   quoteStatus: { brouillon: "neutral", valide: "ok" },
   proposalStatus: { brouillon: "neutral", validee: "ok" },
   poStatus: { demande: "info", approuvee: "accent", envoyee: "warn", recue_partielle: "warn", recue: "ok", annulee: "neutral" },

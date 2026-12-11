@@ -93,7 +93,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         GROUP BY o.id ORDER BY (o.stage IN ('gagne','perdu','abandonne')), max(q.created_at) DESC LIMIT 100` : [];
     const current = view === "comparateur" ? (consultations.find((c) => c.id === opp) ?? consultations[0]) : undefined;
     const cmp = current ? await loadComparisonData(tx, String(current.id)) : null;
-    const costs = current ? await tx`SELECT id, acquisition_amount::float8 AS acquisition, transport_amount::float8 AS transport, options_amount::float8 AS options, customs_amount::float8 AS customs
+    const costs = current ? await tx`SELECT id, acquisition_amount::float8 AS acquisition, transport_amount::float8 AS transport, options_amount::float8 AS options, customs_amount::float8 AS customs,
+        insurance_amount::float8 AS insurance, destination_amount::float8 AS destination
         FROM supplier_quotes WHERE opportunity_id = ${String(current.id)}` : [];
     // Fournisseurs : commandes et devis par fournisseur (montants par devise, jamais additionnés entre devises)
     const suppliers = view === "fournisseurs" ? await tx`SELECT o.id, o.name, o.country,
@@ -133,6 +134,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       leadTime: (q.lead_time_days as number | null) ?? null, warranty: (q.warranty_months as number | null) ?? null, incoterm: (q.incoterm as string | null) ?? null,
       transportIncluded: Boolean(q.transport_included), trainingIncluded: Boolean(q.training_included),
       customs: Number(c?.customs ?? 0), customsIncluded: Boolean(q.customs_included),
+      insurance: Number(c?.insurance ?? 0), destination: Number(c?.destination ?? 0),
       ...quoteDimensions(q, qLines),
     };
   }) : [];

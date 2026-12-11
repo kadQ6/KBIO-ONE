@@ -1,10 +1,10 @@
 import Decimal from "decimal.js";
 /**
- * Comparateur d'achats : coût rendu par fournisseur = acquisition + transport + douane + options retenues.
+ * Comparateur d'achats : coût rendu destination par fournisseur = acquisition + transport + assurance + douane + frais à destination + options retenues.
  * Fonction pure, utilisée côté serveur (rendu initial) et côté client (recalcul immédiat à la saisie).
  * `rate` convertit la devise du devis vers la devise de comparaison ; sans taux, le devis n'est pas classé.
  */
-export interface CostItem { id: string; acquisition: number; transport: number; options: number; customs?: number; rate: number | null }
+export interface CostItem { id: string; acquisition: number; transport: number; options: number; customs?: number; insurance?: number; destination?: number; rate: number | null }
 export interface CostResult { id: string; total: number; converted: number | null; gap: number | null; gapPct: number | null; best: boolean }
 
 // Calculs en décimal exact (règle montants) : pas d'erreur d'arrondi binaire sur le classement ni sur les écarts
@@ -13,7 +13,7 @@ const r2 = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
 export function rankCosts(items: CostItem[]): CostResult[] {
   const rows = items.map((i) => {
-    const total = r2(dec(i.acquisition).plus(dec(i.transport)).plus(dec(i.customs)).plus(dec(i.options)));
+    const total = r2(dec(i.acquisition).plus(dec(i.transport)).plus(dec(i.insurance)).plus(dec(i.customs)).plus(dec(i.destination)).plus(dec(i.options)));
     return { id: i.id, total, converted: i.rate === null ? null : r2(total.mul(dec(i.rate))) };
   });
   const comparable = rows.filter((r) => r.converted !== null && r.converted.gt(0)).map((r) => r.converted!);

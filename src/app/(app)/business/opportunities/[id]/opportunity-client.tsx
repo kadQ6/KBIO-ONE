@@ -74,7 +74,7 @@ export function ConvertButton({ oppId }: { oppId: string }) {
   );
 }
 
-export function RowDelete({ kind, id }: { kind: "requirement" | "quoteLine" | "proposalLine" | "rfqSupplier"; id: string }) {
+export function RowDelete({ kind, id }: { kind: "requirement" | "quoteLine" | "proposalLine" | "rfqSupplier" | "complianceItem"; id: string }) {
   return <DeleteButton action={() => deleteBusinessRowAction(kind, id)} errorFirst />;
 }
 

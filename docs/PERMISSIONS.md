@@ -80,3 +80,8 @@ module ne voit donc que les lignes de son périmètre.
 - **Enregistrer une étape** : `biomedical.edit` et droit d'écriture sur le projet de rattachement s'il y en a un (contrôlé en base).
 - **Autoriser l'exploitation** (y compris retour de maintenance) : décision humaine d'une personne habilitée — admin, direction, ou gestionnaire du projet de rattachement ; jamais automatique ; refusée tant qu'une réserve bloquante est ouverte sur l'équipement.
 - Journal non modifiable et non supprimable.
+
+## Business AO — 2026-12-11
+- **Matrice de conformité, consultation multi-fournisseurs, relances** : lecture `biz_read` (admin, direction, chef de projet, lecture) ; écriture `business.edit` / `biz_write` (admin, direction, chef de projet). Technicien et finance : aucun accès (RLS).
+- **Offre client et demande de prix (PDF / Word / Excel)** : quiconque voit l'opportunité ; l'offre client ne contient jamais de coût d'achat ni de note interne.
+- **Devis → bon de commande** : `purchases.edit` (admin, direction, chef de projet, finance) et droit d'écriture achats sur le projet (RLS des commandes) ; devis validé seulement ; une commande non annulée par devis.

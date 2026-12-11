@@ -25,8 +25,10 @@ import {
 } from "./opportunity-client";
 import { loadOpportunityDashboard, OpportunityDashboard } from "./opportunity-dashboard";
 import { serverToday } from "@/lib/time/server";
+import { ComplianceStatusSelect, ConsultationPanel, GenerateComplianceButton, OrderFromQuoteButton } from "@/components/business/tender-client";
+import { COMPLIANCE_CATEGORIES, complianceSummary, followUp, type ComplianceItem } from "@/lib/domain/tender";
 
-const TABS = ["synthese", "besoins", "consultation", "devis", "comparatif", "offre"] as const;
+const TABS = ["synthese", "besoins", "conformite", "consultation", "devis", "comparatif", "offre"] as const;
 type Tab = (typeof TABS)[number];
 type R = Record<string, unknown>;
 const btn = "inline-flex h-8 items-center rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-2";
@@ -65,12 +67,20 @@ export default async function OpportunityPage({ params, searchParams }: { params
       dash = await loadOpportunityDashboard(tx, id);
     } else if (tab === "besoins") {
       q.reqs = await tx`SELECT * FROM requirements WHERE opportunity_id = ${id} ORDER BY lot, line_no`;
+    } else if (tab === "conformite") {
+      q.compliance = await tx`SELECT c.*, u.full_name AS owner_name FROM tender_compliance c LEFT JOIN users u ON u.id = c.owner_id
+        WHERE c.opportunity_id = ${id} ORDER BY c.category, c.line_no`;
+      q.meta = await tx`SELECT count(*)::int AS todo FROM requirements r WHERE r.opportunity_id = ${id}
+        AND NOT EXISTS (SELECT 1 FROM tender_compliance c WHERE c.requirement_id = r.id)`;
     } else if (tab === "consultation") {
-      q.rfqs = await tx`SELECT * FROM rfqs WHERE opportunity_id = ${id} ORDER BY created_at`;
-      q.suppliers = await tx`SELECT s.*, o.name AS supplier_name, c.full_name AS contact_name FROM rfq_suppliers s JOIN rfqs r ON r.id = s.rfq_id
+      q.lots = await tx`SELECT DISTINCT lot FROM requirements WHERE opportunity_id = ${id} ORDER BY lot`;
+      q.rfqs = await tx`SELECT *, due_date::text AS due_iso FROM rfqs WHERE opportunity_id = ${id} ORDER BY created_at`;
+      q.suppliers = await tx`SELECT s.*, s.sent_on::text AS sent_iso, s.last_reminder_on::text AS last_iso, o.name AS supplier_name, concat_ws(' ', c.first_name, c.last_name) AS contact_name FROM rfq_suppliers s JOIN rfqs r ON r.id = s.rfq_id
         JOIN organizations o ON o.id = s.supplier_org_id LEFT JOIN contacts c ON c.id = s.contact_id WHERE r.opportunity_id = ${id} ORDER BY o.name`;
     } else if (tab === "devis" || tab === "comparatif") {
       cmpData = await loadComparisonData(tx, id);
+      if (tab === "devis") q.quoteOrders = await tx`SELECT po.id, po.reference, po.source_quote_id FROM purchase_orders po
+        JOIN supplier_quotes sq ON sq.id = po.source_quote_id WHERE sq.opportunity_id = ${id} AND po.status <> 'annulee'`;
       if (tab === "comparatif") cmp = compare(cmpData, /^[A-Z]{3}$/.test(sp.ccy ?? "") ? sp.ccy! : String(opp.currency), today);
     } else if (tab === "offre") {
       q.versions = await tx`SELECT v.*, u.full_name AS validator FROM proposal_versions v JOIN proposals p ON p.id = v.proposal_id
@@ -181,9 +191,62 @@ export default async function OpportunityPage({ params, searchParams }: { params
         </>
       )}
 
+      {tab === "conformite" && (() => {
+        const items = q.compliance ?? [];
+        const sum = complianceSummary(items.map((c) => ({ category: c.category, status: c.status, eliminatory: !!c.eliminatory }) as ComplianceItem));
+        const todo = Number(q.meta?.[0]?.todo ?? 0);
+        return (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <a href={`/business/opportunities/${id}/export?type=compliance`} className={btn}>{t("business.compliance.export")}</a>
+              {editable && <GenerateComplianceButton oppId={id} pending={todo} />}
+              {editable && <CreateRecordButton kind="complianceItem" title={t("business.compliance.new")} label={t("business.compliance.new")} context={oppCtx} options={options}
+                defaults={{ line_no: String(items.filter((c) => c.category === "technique").length + 1) }} />}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3" id="conformite-synthese">
+              {(["administratif", "technique", "global"] as const).map((k) => {
+                const st = sum[k];
+                return <Card key={k} id={`conformite-${k}`}>
+                  <p className="text-xs text-muted">{k === "global" ? t("business.compliance.global") : t(`enums.complianceCategory.${k}`)}</p>
+                  <p className="text-2xl font-semibold tabular-nums">{st.rate === null ? "—" : `${fmt.number(st.rate)} %`}</p>
+                  <p className="text-xs text-muted">{t("business.compliance.counts", { ok: st.counts.conforme, partial: st.counts.partiel, ko: st.counts.non_conforme, todo: st.counts.a_verifier, na: st.counts.sans_objet })}</p>
+                  {st.eliminatoryKo > 0 && <p className="mt-1 text-sm text-danger">{t("business.compliance.eliminatoryKo", { n: st.eliminatoryKo })}</p>}
+                  {st.eliminatoryPending > 0 && <p className="mt-1 text-sm text-warn">{t("business.compliance.eliminatoryPending", { n: st.eliminatoryPending })}</p>}
+                  {k === "global" && st.total > 0 && <Badge tone={st.ready ? "ok" : "warn"}>{t(st.ready ? "business.compliance.ready" : "business.compliance.notReady")}</Badge>}
+                </Card>;
+              })}
+            </div>
+            {items.length === 0 ? <EmptyState title={t("business.compliance.empty")}>{t("business.compliance.emptyHint")}</EmptyState> : COMPLIANCE_CATEGORIES.map((cat) => {
+              const rows = items.filter((c) => c.category === cat);
+              if (rows.length === 0) return null;
+              return <section key={cat} id={`matrice-${cat}`}>
+                <h2 className="mb-2 text-sm font-semibold">{t(`enums.complianceCategory.${cat}`)} ({rows.length})</h2>
+                <DataTable rows={rows} rowKey={(c) => String(c.id)} columns={[
+                  { key: "n", header: "#", className: "w-10 tabular-nums", render: (c) => String(c.line_no) },
+                  { key: "req", header: t("fields.requirement"), render: (c) => <>
+                    {editable ? <EditRecordTrigger kind="complianceItem" title={t("business.compliance.edit")} initial={c} context={oppCtx} options={options}>
+                      <span className="whitespace-pre-line">{String(c.requirement)}</span></EditRecordTrigger> : <span className="whitespace-pre-line">{String(c.requirement)}</span>}
+                    {c.reference ? <span className="block text-xs text-muted">{String(c.reference)}</span> : null}
+                    {c.eliminatory ? <Badge tone="danger">{t("fields.eliminatory")}</Badge> : null}</> },
+                  { key: "resp", header: t("fields.response"), hideOnMobile: true, render: (c) => <span className="whitespace-pre-line text-sm">{String(c.response ?? "—")}
+                    {c.evidence ? <span className="block text-xs text-muted">{t("fields.evidence")} : {String(c.evidence)}</span> : null}</span> },
+                  { key: "own", header: t("fields.owner_id"), hideOnMobile: true, render: (c) => <>{String(c.owner_name ?? "—")}{c.due_date ? <span className="block text-xs text-muted">{d(c.due_date)}</span> : null}</> },
+                  { key: "st", header: t("fields.status"), render: (c) => editable
+                    ? <ComplianceStatusSelect id={String(c.id)} status={String(c.status)} label={t("business.compliance.statusOf", { n: Number(c.line_no) })} />
+                    : <StatusBadge kind="complianceStatus" value={String(c.status)} /> },
+                  ...(editable ? [{ key: "del", header: "", render: (c: R) => <RowDelete kind="complianceItem" id={String(c.id)} /> }] : []),
+                ]} />
+              </section>;
+            })}
+          </div>
+        );
+      })()}
+
       {tab === "consultation" && (
         <>
-          {editable && <div className="mb-3 flex justify-end"><CreateRecordButton kind="rfq" title={t("business.newRfq")} label={t("business.newRfq")} context={oppCtx} /></div>}
+          {editable && <div className="mb-3 flex flex-wrap justify-end gap-2">
+            <ConsultationPanel oppId={id} lots={(q.lots ?? []).map((l) => String(l.lot))} suppliers={options.suppliers ?? []} defaultTitle={t("business.consult.defaultTitle", { title: String(o.title) })} />
+            <CreateRecordButton kind="rfq" title={t("business.newRfq")} label={t("business.newRfq")} context={oppCtx} variant="outline" /></div>}
           {(q.rfqs ?? []).length === 0 ? <EmptyState title={t("business.rfqsEmpty")} /> : (
             <div className="space-y-4">
               {q.rfqs!.map((r) => {
@@ -195,6 +258,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
                         <h2 className="font-medium">{editable ? <EditRecordTrigger kind="rfq" title={String(r.title)} initial={r} context={oppCtx}>{String(r.title)}</EditRecordTrigger> : String(r.title)}</h2>
                         <p className="text-xs text-muted"><StatusBadge kind="rfqStatus" value={String(r.status)} /> {r.lot ? `· ${t("fields.lot")} ${r.lot}` : ""} {r.due_date ? `· ${t("business.dueIn", { date: d(r.due_date) })}` : ""}</p>
                         {r.conditions ? <p className="mt-1 whitespace-pre-wrap text-sm">{String(r.conditions)}</p> : null}
+                        <a href={`/business/opportunities/${id}/export?type=rfq&r=${r.id}`} target="_blank" rel="noopener" className="mt-1 inline-block text-sm text-accent hover:underline">{t("business.consult.pdf")}</a>
                       </div>
                       {editable && <CreateRecordButton kind="rfqSupplier" title={t("business.addSupplier")} label={t("business.addSupplier")} size="sm" variant="outline"
                         context={{ rfq_id: String(r.id) }} options={options} />}
@@ -207,6 +271,12 @@ export default async function OpportunityPage({ params, searchParams }: { params
                         </> },
                         { key: "st", header: t("fields.status"), render: (s) => <StatusBadge kind="rfqSupplierStatus" value={String(s.status)} /> },
                         { key: "sent", header: t("fields.sent_on"), hideOnMobile: true, render: (s) => <>{d(s.sent_on)}{Number(s.reminder_count) > 0 ? <span className="block text-xs text-muted">{t("business.reminders", { count: Number(s.reminder_count) })} · {d(s.last_reminder_on)}</span> : null}</> },
+                        { key: "next", header: t("business.followUp.next"), render: (s) => {
+                          const f = followUp({ status: String(s.status), sent_on: (s.sent_iso as string | null) ?? null, last_reminder_on: (s.last_iso as string | null) ?? null, due_date: (r.due_iso as string | null) ?? null }, today);
+                          if (s.status === "repondu" || s.status === "decline") return "—";
+                          return <span data-follow={f.state} className={f.state === "en_retard" ? "text-danger" : f.state === "a_relancer" ? "text-warn" : undefined}>
+                            {t(`business.followUp.state.${f.state}`)}{f.next ? ` · ${d(f.next)}` : ""}</span>;
+                        } },
                         { key: "act", header: "", render: (s) => editable ? <span className="flex items-center gap-1"><SupplierSteps id={String(s.id)} status={String(s.status)} /><RowDelete kind="rfqSupplier" id={String(s.id)} /></span> : null },
                       ]} />
                     )}
@@ -237,6 +307,11 @@ export default async function OpportunityPage({ params, searchParams }: { params
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusBadge kind="quoteStatus" value={String(qt.status)} />
+                        {(() => {
+                          const po = (q.quoteOrders ?? []).find((x) => x.source_quote_id === qt.id);
+                          if (po) return <Link href={`/purchases/orders/${po.id}`} className="text-sm text-accent hover:underline">{t("business.toOrder.existing", { ref: String(po.reference) })}</Link>;
+                          return o.project_id && qt.status === "valide" && can(user.role, "purchases.edit") ? <OrderFromQuoteButton quoteId={String(qt.id)} supplier={String(qt.supplier_name)} /> : null;
+                        })()}
                         {qt.document_id ? <a href={`/documents/${qt.document_id}`} className="text-sm text-accent hover:underline">{t("business.downloadOriginal")}</a> : null}
                         {editable && <CreateRecordButton kind="quoteLine" title={t("business.addLine")} label={t("business.addLine")} size="sm" variant="outline"
                           context={{ quote_id: qt.id }} defaults={{ line_no: String(lines.length + 1) }} />}
@@ -434,6 +509,9 @@ export default async function OpportunityPage({ params, searchParams }: { params
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <a href={`/business/opportunities/${id}/export?type=offer&v=${v.id}`} className={btn}>{t("business.offer.export")}</a>
+                      <span className="inline-flex items-center gap-1 text-sm" id="offre-client">{t("business.offerDoc.download")} :
+                        {(["pdf", "docx", "xlsx"] as const).map((f) => <a key={f} href={`/business/opportunities/${id}/export?type=client_offer&format=${f}&v=${v.id}`}
+                          target={f === "pdf" ? "_blank" : undefined} rel="noopener" className="text-accent hover:underline">{t(`business.offerDoc.format.${f}`)}</a>)}</span>
                       {draft && editable && <>
                         <EditRecordTrigger kind="proposalVersion" title={t("business.offer.header")} initial={v} className={btn}>{t("business.offer.editHeader")}</EditRecordTrigger>
                         <CreateRecordButton kind="proposalLine" title={t("business.addLine")} label={t("business.addLine")} size="sm" variant="outline"

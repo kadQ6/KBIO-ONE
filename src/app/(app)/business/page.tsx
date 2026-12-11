@@ -10,7 +10,7 @@ import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
 import { OpportunityKanban, type KanbanCard } from "@/components/business/kanban";
-import { Card, EmptyState, PageHeader } from "@/components/ui/feedback";
+import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -20,11 +20,13 @@ import { toPrefixQuery } from "@/lib/queries/search";
 import { cn, isoDay } from "@/lib/utils";
 import { BusinessDashboard } from "./dashboard";
 import { serverToday } from "@/lib/time/server";
+import { followUp, REMINDER_DAYS } from "@/lib/domain/tender";
+import { SupplierSteps } from "./opportunities/[id]/opportunity-client";
 import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("business");
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
-const VIEWS = ["tableau", "pipeline", "prospects", "consultations", "offres"] as const;
+const VIEWS = ["tableau", "pipeline", "prospects", "consultations", "relances", "offres"] as const;
 /** Anciennes adresses conservées (favoris, liens). Les taux de change sont dans Achats › Taux de change. */
 const LEGACY: Record<string, (typeof VIEWS)[number]> = { opportunities: "pipeline", tenders: "prospects" };
 
@@ -105,6 +107,16 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
         WHERE o.archived_at IS NULL AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
           AND ${sp.status === "all" ? tx`true` : tx`r.status <> 'cloturee'`} AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
         ORDER BY (r.status = 'envoyee') DESC, r.due_date NULLS LAST, r.created_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
+      return { options, pipeline: [], rows };
+    }
+    if (view === "relances") {
+      // Échéancier des réponses attendues : fournisseurs consultés sans réponse, consultations non clôturées
+      const rows = await tx`SELECT s.id, s.status, s.sent_on::text AS sent_iso, s.last_reminder_on::text AS last_iso, s.reminder_count, org.name AS supplier_name,
+          r.id AS rfq_id, r.title AS rfq_title, r.lot, r.due_date::text AS due_iso, o.id AS opp_id, o.title AS opp_title
+        FROM rfq_suppliers s JOIN rfqs r ON r.id = s.rfq_id JOIN opportunities o ON o.id = r.opportunity_id JOIN organizations org ON org.id = s.supplier_org_id
+        WHERE o.archived_at IS NULL AND r.status <> 'cloturee' AND s.status IN ('a_envoyer','envoyee','relancee') AND o.project_id IS NULL
+          AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`} AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+        ORDER BY r.due_date NULLS LAST, org.name LIMIT 1000`;
       return { options, pipeline: [], rows };
     }
     if (view === "offres") {
@@ -277,6 +289,38 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           <Pagination page={page} hasMore={data.rows.length > PAGE_SIZE} basePath="/business" params={{ view: "consultations", q: sp.q, status: sp.status === "all" ? "all" : undefined, entity: entity ?? undefined }} />
         </>
       )}
+
+      {view === "relances" && (() => {
+        const ORDER = { en_retard: 0, a_relancer: 1, non_envoyee: 2, en_attente: 3 } as const;
+        type FRow = Record<string, unknown> & { f: ReturnType<typeof followUp> };
+        const rows = (data.rows as Record<string, unknown>[]).map((r): FRow => ({ ...r, f: followUp({ status: String(r.status), sent_on: (r.sent_iso as string | null) ?? null, last_reminder_on: (r.last_iso as string | null) ?? null, due_date: (r.due_iso as string | null) ?? null }, today) }))
+          .sort((a, b) => ORDER[a.f.state] - ORDER[b.f.state] || String(a.f.next ?? "9").localeCompare(String(b.f.next ?? "9")));
+        const count = (k: keyof typeof ORDER) => rows.filter((r) => r.f.state === k).length;
+        return (
+          <>
+            <FilterBar action="/business" q={sp.q} persistKey="business-relances" hidden={{ view: "relances" }} selects={[
+              { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
+            ]} />
+            <p className="mb-3 flex flex-wrap gap-2 text-sm" id="relances-synthese">
+              {(["en_retard", "a_relancer", "non_envoyee", "en_attente"] as const).map((k) => <Badge key={k} tone={k === "en_retard" ? "danger" : k === "a_relancer" ? "warn" : "neutral"}>
+                {t(`business.followUp.state.${k}`)} : {count(k)}</Badge>)}
+              <span className="text-xs text-muted">{t("business.followUp.rule", { n: REMINDER_DAYS })}</span>
+            </p>
+            {rows.length === 0 ? <EmptyState title={t("business.followUp.empty")} /> : (
+              <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
+                { key: "sup", header: t("fields.supplier_org_id"), render: (r) => <span className="font-medium">{String(r.supplier_name)}</span> },
+                { key: "rfq", header: t("business.followUp.consultation"), render: (r) => <Link href={`/business/opportunities/${r.opp_id}?tab=consultation`} className="hover:underline">
+                  {String(r.rfq_title)}{r.lot ? ` · ${r.lot}` : ""}<span className="block text-xs text-muted">{String(r.opp_title)}</span></Link> },
+                { key: "due", header: t("fields.due_date"), className: "whitespace-nowrap", render: (r) => d(r.due_iso) },
+                { key: "sent", header: t("fields.sent_on"), hideOnMobile: true, render: (r) => <>{d(r.sent_iso)}{Number(r.reminder_count) > 0 ? <span className="block text-xs text-muted">{t("business.reminders", { count: Number(r.reminder_count) })} · {d(r.last_iso)}</span> : null}</> },
+                { key: "next", header: t("business.followUp.next"), render: (r) => <span data-follow={r.f.state} className={r.f.state === "en_retard" ? "text-danger" : r.f.state === "a_relancer" ? "text-warn" : undefined}>
+                  {t(`business.followUp.state.${r.f.state}`)}{r.f.next ? ` · ${d(r.f.next)}` : ""}</span> },
+                ...(canEdit ? [{ key: "act", header: "", render: (r: FRow) => <SupplierSteps id={String(r.id)} status={String(r.status)} /> }] : []),
+              ]} />
+            )}
+          </>
+        );
+      })()}
 
       {view === "offres" && (
         <>
