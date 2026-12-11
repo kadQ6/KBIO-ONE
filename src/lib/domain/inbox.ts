@@ -99,3 +99,72 @@ export function suggest(input: SuggestInput, refs: SuggestRefs): Suggestion {
 
 /** Objet de réponse : « Re: » une seule fois. */
 export const replySubject = (s: string | null | undefined) => (/^\s*(re|ré)\s*:/i.test(s ?? "") ? String(s) : `Re: ${s ?? ""}`.trim());
+
+/* ------------------------------------------------ Issues K'Inbox (2026-12-11) : classification + extraction, validation humaine */
+export const INBOX_OUTCOMES = ["prospect", "devis_fournisseur", "facture", "action_projet", "rapport_technique", "depense"] as const;
+export type InboxOutcome = (typeof INBOX_OUTCOMES)[number];
+
+export interface ClassifyInput extends SuggestInput { senderKinds?: string[]; mimeTypes?: string[] }
+export interface Extracted { amount: string | null; currency: string | null; date: string | null; number: string | null; taxAmount: string | null }
+export interface Classification { outcome: InboxOutcome; scores: Record<InboxOutcome, number>; reasons: string[]; confidence: "haute" | "moyenne" | "faible"; extracted: Extracted }
+
+const RULES: { outcome: InboxOutcome; words: RegExp; weight: number }[] = [
+  { outcome: "facture", words: /\b(facture|invoice|avoir|credit note|échéance de paiement|montant (?:ttc|dû)|net à payer|rib|iban)\b/i, weight: 3 },
+  { outcome: "devis_fournisseur", words: /\b(devis|quotation|quote|offre de prix|proposition commerciale|pro ?forma|cotation|price list|liste de prix)\b/i, weight: 3 },
+  { outcome: "prospect", words: /\b(appel d'offres?|avis d'appel|dao|rfp|rfq|tender|demande de prix|consultation|cahier des charges|besoin|manifestation d'intérêt|expression of interest|projet d'équipement)\b/i, weight: 3 },
+  { outcome: "rapport_technique", words: /\b(rapport|compte[- ]rendu|pv|procès[- ]verbal|intervention|maintenance|contrôle qualité|mesures?|étalonnage|calibration|mise en service|panne)\b/i, weight: 2 },
+  { outcome: "depense", words: /\b(ticket|reçu|receipt|note de frais|taxi|uber|hôtel|hotel|restaurant|carburant|péage|billet|boarding pass|parking)\b/i, weight: 3 },
+  { outcome: "action_projet", words: /\b(merci de|pourriez[- ]vous|à faire|urgent|relance|rappel|réunion|planning|délai|livraison prévue|action)\b/i, weight: 1 },
+];
+
+/** Montant le plus probable : après « total / TTC / net à payer », sinon le plus grand montant suivi d'une devise. */
+export function extractFields(text: string): Extracted {
+  const cur = (s: string) => (/€|eur/i.test(s) ? "EUR" : /\$|usd/i.test(s) ? "USD" : /xof|fcfa|cfa/i.test(s) ? "XOF" : /gbp|£/i.test(s) ? "GBP" : /mad|dh\b/i.test(s) ? "MAD" : null);
+  const num = (s: string) => {
+    const t = s.replace(/[\s  ]/g, "");
+    const n = /,\d{1,2}$/.test(t) ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+    return /^\d+(\.\d{1,2})?$/.test(n) ? n : null;
+  };
+  const AMT = "(\\d{1,3}(?:[\\s\\u00a0\\u202f.,]\\d{3})*(?:[.,]\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)";
+  const CUR = "(€|eur(?:os?)?|usd|\\$|xof|fcfa|cfa|gbp|£|mad)";
+  let amount: string | null = null, currency: string | null = null, taxAmount: string | null = null;
+  const total = new RegExp(`(?:total\\s*(?:ttc)?|montant\\s*ttc|net\\s*à\\s*payer|amount\\s*due|total\\s*due)\\s*[:=]?\\s*${CUR}?\\s*${AMT}\\s*${CUR}?`, "i").exec(text);
+  if (total) { amount = num(total[2]!); currency = cur(`${total[1] ?? ""}${total[3] ?? ""}`); }
+  if (!amount) {
+    let best = -1;
+    for (const m of text.matchAll(new RegExp(`${AMT}\\s*${CUR}|${CUR}\\s*${AMT}`, "gi"))) {
+      const v = num(m[1] ?? m[4] ?? ""); if (v && Number(v) > best) { best = Number(v); amount = v; currency = cur(m[2] ?? m[3] ?? ""); }
+    }
+  }
+  const tva = new RegExp(`(?:tva|vat)(?:\\s*\\d{1,2}(?:[.,]\\d)?\\s*%)?\\s*[:=]?\\s*${CUR}?\\s*${AMT}`, "i").exec(text);
+  if (tva) taxAmount = num(tva[2]!);
+  const d = /\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})\b/.exec(text) ?? null;
+  const iso = /\b(\d{4})-(\d{2})-(\d{2})\b/.exec(text);
+  const date = iso ? `${iso[1]}-${iso[2]}-${iso[3]}` : d && Number(d[2]) <= 12 && Number(d[1]) <= 31 ? `${d[3]}-${d[2]!.padStart(2, "0")}-${d[1]!.padStart(2, "0")}` : null;
+  const n = /\b(?:facture|invoice|devis|quote|n°|no\.?|réf\.?|ref\.?)\s*(?:n°|no\.?|#|:)?\s*([A-Z0-9][A-Z0-9/_-]{2,30})\b/i.exec(text);
+  return { amount, currency, date, number: n ? n[1]!.toUpperCase() : null, taxAmount };
+}
+
+/** Classe un élément entrant parmi les 6 issues (proposition uniquement : l'utilisateur valide ou choisit une autre issue). */
+export function classifyInbox(input: ClassifyInput): Classification {
+  const text = [input.subject, input.body?.slice(0, 20_000), ...(input.filenames ?? [])].filter(Boolean).join("\n");
+  const scores = Object.fromEntries(INBOX_OUTCOMES.map((o) => [o, 0])) as Record<InboxOutcome, number>;
+  const reasons: string[] = [];
+  for (const r of RULES) {
+    const m = r.words.exec(text);
+    if (m) { scores[r.outcome] += r.weight; reasons.push(`${r.outcome}:${m[0].toLowerCase()}`); }
+  }
+  const files = (input.filenames ?? []).map((f) => f.toLowerCase());
+  const mimes = input.mimeTypes ?? [];
+  if (files.some((f) => /\.(xlsx|xls|csv)$/.test(f))) { scores.devis_fournisseur += 2; reasons.push("devis_fournisseur:tableur"); }
+  if (mimes.some((m) => m.startsWith("image/")) || files.some((f) => /\.(jpe?g|png|webp|heic)$/.test(f))) { scores.depense += 1; scores.rapport_technique += 1; reasons.push("photo"); }
+  const kinds = input.senderKinds ?? [];
+  if (kinds.some((k) => k === "fournisseur" || k === "fabricant")) { scores.devis_fournisseur += 1; scores.facture += 1; reasons.push("expéditeur:fournisseur"); }
+  if (kinds.some((k) => k === "client" || k === "hopital" || k === "bailleur")) { scores.prospect += 1; scores.action_projet += 1; reasons.push("expéditeur:client"); }
+  const ranked = [...INBOX_OUTCOMES].sort((a, b) => scores[b] - scores[a] || INBOX_OUTCOMES.indexOf(a) - INBOX_OUTCOMES.indexOf(b));
+  const top = ranked[0]!, second = ranked[1]!;
+  const outcome: InboxOutcome = scores[top] === 0 ? "action_projet" : top;
+  const gap = scores[top] - scores[second];
+  const confidence = scores[top] >= 4 && gap >= 2 ? "haute" : scores[top] >= 2 && gap >= 1 ? "moyenne" : "faible";
+  return { outcome, scores, reasons, confidence, extracted: extractFields(text) };
+}

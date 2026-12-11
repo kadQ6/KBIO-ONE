@@ -10,7 +10,7 @@ import { EXPENSE_STATUSES, PAYMENT_METHODS, PO_STATUSES, VAT_RECOVERY_STATUSES, 
 import { D } from "@/lib/domain/money";
 import { resolveFx } from "@/lib/queries/fx";
 import { readSpreadsheet } from "@/lib/spreadsheet";
-import { MAX_UPLOAD_BYTES, detectKind, putObject } from "@/lib/storage";
+import { MAX_UPLOAD_BYTES, detectInboxKind, detectKind, putObject } from "@/lib/storage";
 import { mapError, type ActionState } from "./result";
 import { serverToday } from "@/lib/time/server";
 
@@ -416,5 +416,50 @@ export async function closeMonthAction(entityId: string, month: string): Promise
     const m = z.string().regex(/^\d{4}-\d{2}$/).parse(month);
     if (`${m}-01` >= (await serverToday()).slice(0, 7) + "-01") return { error: "finance.close.future" };
     await dbAsCurrentUser((tx, u) => tx`INSERT INTO period_closures (tenant_id, legal_entity_id, month) VALUES (${u.tenantId}, ${uuid.parse(entityId)}, ${`${m}-01`})`);
+  });
+}
+
+/* ================================================================ Justificatif de note de frais (2026-12-11) */
+const RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Joint (ou remplace) le justificatif d'une note de frais : PDF ou photo (JPEG, PNG, WebP), vérifiés par signature binaire, 10 Mo max.
+ * Même fichier = même document (dédoublonnage SHA-256). Refusé sur une note rejetée, ou remboursée qui a déjà son justificatif.
+ */
+export async function uploadExpenseReceiptAction(expenseId: string, form: FormData): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const id = uuid.parse(expenseId);
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "finance.receipt.badFile" };
+    if (file.size > RECEIPT_MAX_BYTES) return { error: "business.import.tooLarge" };
+    const buf = Buffer.from(await file.arrayBuffer());
+    const kind = detectInboxKind(file.name, buf);
+    if (!kind || !(kind.mime === "application/pdf" || kind.mime.startsWith("image/"))) return { error: "finance.receipt.badFile" };
+    const res = await dbAsCurrentUser(async (tx, u) => {
+      const [e] = await tx`SELECT status, document_id FROM expenses WHERE id = ${id} FOR UPDATE`;
+      if (!e) return "forbidden";
+      if (e.status === "rejetee" || (e.status === "remboursee" && e.document_id)) return "locked";
+      const { key, hash } = await putObject(u.tenantId, buf);
+      const base = path.basename(file.name, path.extname(file.name)).slice(0, 200) || "justificatif";
+      await tx`INSERT INTO documents (id, tenant_id, filename, mime_type, size_bytes, sha256, storage_key, category, created_by)
+        VALUES (${randomUUID()}, ${u.tenantId}, ${`${base}.${kind.ext}`}, ${kind.mime}, ${buf.length}, ${hash}, ${key}, 'justificatif_frais', ${u.userId})
+        ON CONFLICT (tenant_id, sha256) DO NOTHING`;
+      const [doc] = await tx`SELECT id FROM documents WHERE sha256 = ${hash}`;
+      if (!doc) return "forbidden";
+      await tx`UPDATE expenses SET document_id = ${String(doc.id)} WHERE id = ${id}`;
+      return "ok";
+    });
+    if (res === "locked") return { error: "finance.receipt.locked" };
+    if (res !== "ok") throw forbidden();
+  });
+}
+
+/** Retire le justificatif d'une note encore soumise (le document reste archivé, il n'est plus rattaché). */
+export async function removeExpenseReceiptAction(expenseId: string): Promise<ActionState> {
+  return run(async () => {
+    await requireCapability("finance.edit");
+    const r = await dbAsCurrentUser((tx) => tx`UPDATE expenses SET document_id = NULL WHERE id = ${uuid.parse(expenseId)} AND status = 'soumise' AND document_id IS NOT NULL`);
+    if (r.count === 0) return { error: "finance.receipt.locked" };
   });
 }

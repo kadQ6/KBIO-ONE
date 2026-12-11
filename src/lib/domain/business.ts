@@ -23,3 +23,4 @@ export const TENDER_STATUSES = ["veille", "analyse", "retenu", "ecarte"] as cons
 export const RFQ_STATUSES = ["brouillon", "envoyee", "cloturee"] as const;
 export const RFQ_SUPPLIER_STATUSES = ["a_envoyer", "envoyee", "relancee", "repondu", "decline"] as const;
 export const INCOTERMS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CPT", "CIP", "DAP", "DPU", "DDP"] as const;
+export const QUOTE_CONFORMITY = ["conforme", "partiel", "non_conforme"] as const;

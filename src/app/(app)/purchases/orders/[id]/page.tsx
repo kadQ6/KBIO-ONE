@@ -12,6 +12,8 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
+import { ThreeWayCard } from "./three-way";
+import { threeWayMatch, type MatchInvoiceLine } from "@/lib/domain/finance";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
 
@@ -39,8 +41,15 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       FROM invoices WHERE po_id = ${id} ORDER BY issue_date DESC` : [];
     const billed = seeFinance ? await tx`SELECT po_id, sum(CASE WHEN kind = 'avoir' THEN -1 ELSE 1 END * amount_ht)::text AS ht FROM invoices
       WHERE po_id = ${id} AND status = 'validee' GROUP BY po_id` : [];
+    // Contrôle à trois voies : lignes des factures validées rattachées à la commande (ou à l'une de ses lignes)
+    const invLines = seeFinance ? await tx`SELECT il.invoice_id, i.number, i.kind, il.po_line_id, il.reference, il.description, il.quantity::text AS quantity,
+        il.unit_price::text AS unit_price, il.discount_pct::text AS discount_pct
+      FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+      WHERE i.status = 'validee' AND i.direction = 'fournisseur'
+        AND (i.po_id = ${id} OR il.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}))
+      ORDER BY i.issue_date, i.number, il.position` : [];
     const options = await loadOptions(tx, ["suppliers"]);
-    return { po, lines, receipts, invoices, billed, options };
+    return { po, lines, receipts, invoices, billed, options, invLines };
   });
   if (!data) notFound();
   const { po } = data;
@@ -62,6 +71,11 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       <div id="commande-lignes" className="scroll-mt-20">
         <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} />
       </div>
+
+      {seeFinance && <ThreeWayCard currency={String(po.currency)}
+        match={threeWayMatch(data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), reference: (l.reference as string | null) ?? null, designation: String(l.designation),
+          quantity: String(l.quantity), unit_price: String(l.unit_price), received_qty: String(l.received_qty) })), data.invLines as unknown as MatchInvoiceLine[])}
+        hasInvoices={data.invoices.some((i) => i.status === "validee")} />}
 
       {seeFinance && (
         <Card className="mt-4">

@@ -378,7 +378,7 @@ export async function validateProposalVersionAction(versionId: string): Promise<
 
 /* ------------------------------------------------- Comparateur d'achats */
 
-const QUOTE_COST_FIELDS = ["acquisition_amount", "transport_amount", "options_amount"] as const;
+const QUOTE_COST_FIELDS = ["acquisition_amount", "transport_amount", "customs_amount", "options_amount"] as const;
 
 /** Achats › Comparateur : acquisition (vide = calcul depuis les lignes), transport, options retenues d'un devis fournisseur. */
 export async function updateQuoteCostAction(quoteId: string, field: string, value: string | null): Promise<ActionState> {

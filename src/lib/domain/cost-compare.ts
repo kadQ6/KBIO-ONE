@@ -1,10 +1,10 @@
 import Decimal from "decimal.js";
 /**
- * Comparateur d'achats : coût rendu par fournisseur = acquisition + transport + options retenues.
+ * Comparateur d'achats : coût rendu par fournisseur = acquisition + transport + douane + options retenues.
  * Fonction pure, utilisée côté serveur (rendu initial) et côté client (recalcul immédiat à la saisie).
  * `rate` convertit la devise du devis vers la devise de comparaison ; sans taux, le devis n'est pas classé.
  */
-export interface CostItem { id: string; acquisition: number; transport: number; options: number; rate: number | null }
+export interface CostItem { id: string; acquisition: number; transport: number; options: number; customs?: number; rate: number | null }
 export interface CostResult { id: string; total: number; converted: number | null; gap: number | null; gapPct: number | null; best: boolean }
 
 // Calculs en décimal exact (règle montants) : pas d'erreur d'arrondi binaire sur le classement ni sur les écarts
@@ -13,7 +13,7 @@ const r2 = (v: Decimal) => v.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 
 export function rankCosts(items: CostItem[]): CostResult[] {
   const rows = items.map((i) => {
-    const total = r2(dec(i.acquisition).plus(dec(i.transport)).plus(dec(i.options)));
+    const total = r2(dec(i.acquisition).plus(dec(i.transport)).plus(dec(i.customs)).plus(dec(i.options)));
     return { id: i.id, total, converted: i.rate === null ? null : r2(total.mul(dec(i.rate))) };
   });
   const comparable = rows.filter((r) => r.converted !== null && r.converted.gt(0)).map((r) => r.converted!);
@@ -35,4 +35,21 @@ export function parseAmount(input: string): number | null {
   if (s === "") return 0;
   if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
   return Number(s);
+}
+
+/** Durée de comparaison du coût global (années). */
+export const TCO_YEARS = 5;
+/**
+ * Coût global sur N ans (2026-12-11), dans la devise de comparaison : coût rendu + consommables annuels × N
+ * + maintenance annuelle × années hors garantie (max(0, N − garantie)). Sans taux de change : non calculé.
+ * Consommables ou maintenance non renseignés : comptés à 0 et signalés (`incomplete`).
+ */
+export function lifecycleCost(i: { converted: number | null; rate: number | null; warrantyMonths: number | null; consumablesAnnual: number | null; maintenanceAnnual: number | null }, years = TCO_YEARS) {
+  if (i.converted === null || i.rate === null) return null;
+  const warrantyYears = new Decimal(i.warrantyMonths ?? 0).div(12);
+  const paidYears = Decimal.max(new Decimal(years).minus(warrantyYears), 0);
+  const consumables = dec(i.consumablesAnnual).mul(years).mul(dec(i.rate));
+  const maintenance = dec(i.maintenanceAnnual).mul(paidYears).mul(dec(i.rate));
+  return { total: r2(dec(i.converted).plus(consumables).plus(maintenance)).toNumber(), consumables: r2(consumables).toNumber(), maintenance: r2(maintenance).toNumber(),
+    paidYears: paidYears.toDecimalPlaces(2).toNumber(), incomplete: i.consumablesAnnual === null || i.maintenanceAnnual === null };
 }

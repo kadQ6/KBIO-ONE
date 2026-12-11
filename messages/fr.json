@@ -18,7 +18,13 @@
     "more": "Plus",
     "mainNav": "Navigation principale",
     "assistant": "Assistant",
-    "purchases": "Achats"
+    "purchases": "Achats",
+    "section": {
+      "pilotage": "Pilotage",
+      "gestion": "Développement & gestion",
+      "operations": "Opérations techniques",
+      "travail": "Espace de travail"
+    }
   },
   "shell": {
     "search": "Rechercher…",
@@ -433,7 +439,13 @@
     "po_line_id": "Ligne de commande",
     "period": "Mois de paie",
     "run_id": "Paie",
-    "net_pay": "Net versé au salarié"
+    "net_pay": "Net versé au salarié",
+    "conformity": "Conformité",
+    "performance_notes": "Performances",
+    "customs_included": "Douane incluse",
+    "consumables_annual": "Consommables (par an)",
+    "maintenance_annual": "Maintenance (par an, hors garantie)",
+    "brand": "Marque"
   },
   "enums": {
     "orgKind": {
@@ -864,6 +876,11 @@
       "declaree": "Déclarée",
       "recuperee": "Récupérée",
       "non_recuperable": "Non récupérable"
+    },
+    "quoteConformity": {
+      "conforme": "Conforme",
+      "partiel": "Partiellement conforme",
+      "non_conforme": "Non conforme"
     }
   },
   "resources": {
@@ -1348,7 +1365,8 @@
       "clotures": "Clôtures",
       "tva": "TVA à récupérer",
       "tresorerie": "Vue d'ensemble",
-      "paie": "Paie"
+      "paie": "Paie",
+      "previsionnel": "Prévisionnel"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1591,7 +1609,8 @@
       "facturation": "Facturation",
       "rentabilite": "Rentabilité",
       "tresorerieHint": "Trésorerie = argent réellement encaissé et décaissé. La marge est suivie à part, dans Rentabilité.",
-      "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement."
+      "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement.",
+      "previsionnel": "Prévisionnel"
     },
     "payroll": {
       "title": "Paie",
@@ -1690,7 +1709,24 @@
         "nothingToPrefill": "Aucun salarié à ajouter : tous sont présents, ou aucun n'a de taux de coût dans la devise de la paie pour ce mois."
       }
     },
-    "synthTruncated": "Plus de {n} projets : totaux partiels. Filtrez par entité pour des totaux complets."
+    "synthTruncated": "Plus de {n} projets : totaux partiels. Filtrez par entité pour des totaux complets.",
+    "receipt": {
+      "title": "Justificatif",
+      "missing": "Aucun justificatif joint.",
+      "add": "Joindre le justificatif",
+      "replace": "Remplacer le justificatif",
+      "remove": "Retirer le justificatif",
+      "sending": "Envoi…",
+      "hint": "PDF ou photo (JPEG, PNG, WebP), 10 Mo max.",
+      "download": "Télécharger",
+      "preview": "Aperçu du justificatif {name}",
+      "kindImage": "Photo",
+      "kindPdf": "PDF",
+      "size": "{kb} Ko",
+      "badFile": "Fichier refusé : PDF ou photo (JPEG, PNG, WebP) attendu.",
+      "locked": "Justificatif non modifiable dans l'état actuel de la note.",
+      "file": "Fichier du justificatif"
+    }
   },
   "bio": {
     "title": "Biomédical",
@@ -2751,7 +2787,8 @@
       "rows": {
         "acquisition_amount": "Acquisition HT",
         "transport_amount": "Transport",
-        "options_amount": "Options retenues"
+        "options_amount": "Options retenues",
+        "customs_amount": "Douane"
       },
       "acquisitionHint": "Vide = somme des lignes hors options",
       "fromLines": "Lignes : {amount}",
@@ -2771,7 +2808,39 @@
       "quotes": "{n, plural, one {# devis} other {# devis}}",
       "target": "Devise de comparaison",
       "detail": "Comparatif ligne à ligne",
-      "help": "Modifiez directement l'acquisition, le transport et les options : totaux et écarts se recalculent immédiatement, l'enregistrement se fait en quittant la cellule (Entrée valide, Échap annule). Les taux de change viennent de Achats › Taux de change."
+      "help": "Modifiez directement l'acquisition, le transport et les options : totaux et écarts se recalculent immédiatement, l'enregistrement se fait en quittant la cellule (Entrée valide, Échap annule). Les taux de change viennent de Achats › Taux de change.",
+      "dim": {
+        "technique": "Technique",
+        "commerciale": "Commerciale",
+        "logistique": "Logistique",
+        "cycle": "Cycle de vie",
+        "brand": "Marque / modèle",
+        "references": "Références",
+        "conformity": "Conformité",
+        "notAssessed": "Non évaluée",
+        "performance": "Performances",
+        "discount": "Remise moyenne",
+        "quantity": "Quantités",
+        "quantityValue": "{q} ({n, plural, one {# ligne} other {# lignes}})",
+        "accessories": "Accessoires",
+        "payment": "Conditions de paiement",
+        "incoterm": "Incoterm",
+        "leadTime": "Délai de livraison",
+        "warranty": "Garantie",
+        "afterSales": "SAV",
+        "training": "Formation",
+        "included": "Incluse",
+        "notIncluded": "Non incluse",
+        "consumables": "Consommables",
+        "maintenance": "Maintenance (hors garantie)",
+        "perYear": "{amount} / an",
+        "unknown": "Non renseigné",
+        "tco": "Coût global {years} ans ({currency})",
+        "tcoHint": "Coût rendu + consommables × {years} + maintenance sur les années hors garantie",
+        "tcoBest": "Meilleur coût global",
+        "tcoIncomplete": "Consommables ou maintenance non renseignés"
+      },
+      "customsIncluded": "Douane incluse au devis"
     },
     "suppliers": {
       "empty": "Aucun fournisseur.",
@@ -3685,14 +3754,17 @@
       "reimburseSub": "Note approuvée, remboursement à enregistrer",
       "vat": "Déclarer la TVA de la note ({amount})",
       "fx": "Taux {from} → {to} non daté",
-      "fxSub": "Contre-valeur projet calculée à un taux sans date"
+      "fxSub": "Contre-valeur projet calculée à un taux sans date",
+      "receipt": "Joindre le justificatif",
+      "receiptSub": "Facture, ticket ou reçu : PDF ou photo"
     },
     "cta": {
       "fill": "Compléter",
       "decide": "Décider",
       "reimburse": "Rembourser",
       "declare": "Déclarer",
-      "open": "Ouvrir"
+      "open": "Ouvrir",
+      "attach": "Joindre"
     },
     "cycle": "Cycle de la note ({ok}/{total})",
     "step": {
@@ -3700,7 +3772,8 @@
       "person": "Personne indiquée",
       "approved": "Approuvée",
       "reimbursed": "Remboursée",
-      "vat": "TVA récupérée ou écartée"
+      "vat": "TVA récupérée ou écartée",
+      "receipt": "Justificatif joint"
     },
     "byCategory": "Notes de la personne par catégorie (12 mois)",
     "byCategoryChart": "Répartition par catégorie, en {currency}",
@@ -4095,5 +4168,110 @@
       "plan": "Planifier",
       "review": "Relire"
     }
+  },
+  "forecast": {
+    "title": "Prévisionnel",
+    "disclaimer": "Prévisionnel de gestion, calculé à partir des pièces enregistrées (factures validées, commandes, notes de frais, paie, banque). Il ne remplace ni la comptabilité réglementaire ni les états de l'expert-comptable.",
+    "truncated": "Plus de {n} projets : les indicateurs par projet sont partiels.",
+    "project": "Projet",
+    "currency": "Devise",
+    "cash": {
+      "title": "Trésorerie prévisionnelle 30 / 60 / 90 jours",
+      "none": "Aucun compte bancaire ni pièce ouverte : rien à projeter.",
+      "today": "Banque aujourd'hui",
+      "todaySub": "Soldes des comptes actifs (devise principale)",
+      "noBank": "Aucun compte bancaire dans cette devise",
+      "at": "À J+{n} ({date})",
+      "flowsSub": "+{in} / −{out} sur la tranche",
+      "negative": "Solde négatif",
+      "overdueIn": "Dont {amount} de créances déjà échues comptées à J+30 (encaissement incertain).",
+      "undatedOut": "Hors projection : {amount} de commandes engagées non encore facturées (sans échéance connue).",
+      "undatedIn": "Hors projection : {amount} de créances sans échéance.",
+      "later": "Au-delà de 90 jours : +{in} / −{out}.",
+      "others": "Autres devises (jamais additionnées) :",
+      "method": "Méthode : soldes bancaires + factures clients et fournisseurs validées restant dues à leur échéance (échues : J+30 ; facture fournisseur sans échéance : immédiate) + notes de frais approuvées à rembourser + paie restant à verser. Montants TTC, devise d'origine."
+    },
+    "need": {
+      "title": "Besoin de financement par projet",
+      "none": "Aucun projet en besoin de financement.",
+      "need": "Besoin",
+      "toInvoice": "Reste à facturer",
+      "method": "Besoin = −(encaissé − décaissé + créances ouvertes − dettes fournisseurs ouvertes − engagements non encore encourus), si négatif. Ordre de grandeur en devise projet. En orange : le reste à facturer ne couvre pas le besoin."
+    },
+    "margin": {
+      "title": "Marge finale estimée",
+      "none": "Aucun projet avec contrat : marge non calculable.",
+      "negative": "{n, plural, one {# projet à marge négative} other {# projets à marge négative}}",
+      "cost": "Coût final estimé",
+      "margin": "Marge",
+      "method": "Coût final = encouru + engagements restants + budget non engagé (coûts RH inclus). Projets classés par taux de marge croissant.",
+      "methodNoHr": "Coût final = encouru + engagements restants + budget non engagé, hors coûts RH (non visibles pour votre rôle)."
+    },
+    "aging": {
+      "title": "Créances par ancienneté",
+      "none": "Aucune créance ouverte.",
+      "notDue": "Non échu",
+      "d30": "1-30 j",
+      "d60": "31-60 j",
+      "d90": "61-90 j",
+      "over90": "> 90 j"
+    },
+    "conc": {
+      "title": "Concentration des créances par client",
+      "chart": "Part de chaque client dans les créances ouvertes ({currency})",
+      "alert": "{org} représente {share} des créances ouvertes.",
+      "others": "{n, plural, one {# autre client} other {# autres clients}}",
+      "sub": "{n, plural, one {# client} other {# clients}} · {total} ouverts"
+    },
+    "hr": {
+      "title": "Coûts RH prévisionnels",
+      "none": "Aucune affectation chiffrée sur les trois prochains mois.",
+      "total": "Total",
+      "method": "Affectations aux projets × coût employeur, en devise projet (mois en cours et deux suivants). Coûts refacturés par facture fournisseur exclus."
+    },
+    "off": {
+      "title": "Engagements hors budget",
+      "none": "Aucun engagement hors budget.",
+      "category": "Catégorie",
+      "committed": "Engagé",
+      "over": "Hors budget",
+      "noCategory": "Sans catégorie",
+      "reason": {
+        "noBudget": "aucun budget validé",
+        "overCategory": "dépasse le budget de la catégorie",
+        "noCategory": "catégorie non budgétée"
+      }
+    }
+  },
+  "threeWay": {
+    "title": "Contrôle commande / réception / facture",
+    "noInvoice": "Aucune facture fournisseur validée : le contrôle portera sur les lignes de facture rattachées à cette commande.",
+    "allOk": "{ok} ligne(s) sur {n} conformes, aucun écart.",
+    "summary": "{gaps, plural, =0 {Aucun écart} one {# ligne en écart} other {# lignes en écart}} sur {n} · {unmatched, plural, =0 {toutes les lignes de facture sont rattachées} one {# ligne de facture non rattachée} other {# lignes de facture non rattachées}}",
+    "priceDelta": "écart de prix cumulé {amount}",
+    "noLines": "Aucune ligne de commande.",
+    "line": "Ligne de commande",
+    "ordered": "Commandé",
+    "received": "Reçu",
+    "invoiced": "Facturé",
+    "price": "Prix commande",
+    "status": "Contrôle",
+    "st": {
+      "ok": "Conforme",
+      "ecart": "Écart",
+      "en_cours": "En cours"
+    },
+    "gap": {
+      "overOrdered": "Facturé au-delà de la quantité commandée",
+      "overReceived": "Facturé au-delà de la quantité reçue",
+      "price": "Prix net facturé : {prices}",
+      "reference": "Référence facturée : {refs}"
+    },
+    "toInvoice": "Reste à facturer : {n}",
+    "unmatched": "{n, plural, one {# ligne de facture non rattachée à une ligne de commande} other {# lignes de facture non rattachées à une ligne de commande}}",
+    "method": "Factures fournisseur validées, avoirs déduits. Prix comparé net de remise, à la devise de la commande. Référence comparée sans tenir compte des espaces, tirets ni majuscules. Le rattachement se fait sur la ligne de facture (« Ligne de commande »).",
+    "dashTitle": "Contrôle commande / réception / facture",
+    "dashNone": "Aucun écart entre commandes, réceptions et factures validées.",
+    "dashLines": "{n, plural, one {# ligne en écart} other {# lignes en écart}}"
   }
 }

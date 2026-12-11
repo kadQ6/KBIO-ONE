@@ -6,20 +6,28 @@ export interface NavItem {
   icon: string;
   capability?: Capability;
   group: "main" | "secondary";
+  /** Groupe visuel du menu (2026-12-11) : pilotage, développement & gestion, opérations techniques, espace de travail. */
+  section?: NavSection;
 }
 
-/** Les dix pages, dans l'ordre métier validé (2026-12-06) ; Paramètres à part. */
+export type NavSection = "pilotage" | "gestion" | "operations" | "travail";
+export const NAV_SECTIONS: NavSection[] = ["pilotage", "gestion", "operations", "travail"];
+
+/**
+ * Les dix pages (2026-12-06), présentées en quatre groupes (2026-12-11, demande utilisateur) sans changer les routes :
+ * Pilotage · Développement & gestion · Opérations techniques · Espace de travail. Paramètres à part.
+ */
 export const NAV: NavItem[] = [
-  { key: "today", href: "/today", icon: "sun", group: "main" },
-  { key: "business", href: "/business", icon: "briefcase", capability: "business.view", group: "main" },
-  { key: "projects", href: "/projects", icon: "folder", capability: "projects.view", group: "main" },
-  { key: "biomedical", href: "/biomedical", icon: "stethoscope", capability: "biomedical.view", group: "main" },
-  { key: "purchases", href: "/purchases", icon: "cart", capability: "purchases.view", group: "main" },
-  { key: "finance", href: "/finance", icon: "wallet", capability: "finance.view", group: "main" },
-  { key: "field", href: "/field", icon: "wrench", capability: "field.use", group: "main" },
-  { key: "resources", href: "/resources", icon: "users", capability: "resources.view", group: "main" },
-  { key: "inbox", href: "/inbox", icon: "inbox", capability: "inbox.use", group: "main" },
-  { key: "assistant", href: "/assistant", icon: "sparkles", capability: "projects.view", group: "main" },
+  { key: "today", href: "/today", icon: "sun", group: "main", section: "pilotage" },
+  { key: "projects", href: "/projects", icon: "folder", capability: "projects.view", group: "main", section: "pilotage" },
+  { key: "business", href: "/business", icon: "briefcase", capability: "business.view", group: "main", section: "gestion" },
+  { key: "purchases", href: "/purchases", icon: "cart", capability: "purchases.view", group: "main", section: "gestion" },
+  { key: "finance", href: "/finance", icon: "wallet", capability: "finance.view", group: "main", section: "gestion" },
+  { key: "biomedical", href: "/biomedical", icon: "stethoscope", capability: "biomedical.view", group: "main", section: "operations" },
+  { key: "field", href: "/field", icon: "wrench", capability: "field.use", group: "main", section: "operations" },
+  { key: "resources", href: "/resources", icon: "users", capability: "resources.view", group: "main", section: "travail" },
+  { key: "inbox", href: "/inbox", icon: "inbox", capability: "inbox.use", group: "main", section: "travail" },
+  { key: "assistant", href: "/assistant", icon: "sparkles", capability: "projects.view", group: "main", section: "travail" },
   { key: "settings", href: "/settings", icon: "settings", capability: "settings.manage", group: "secondary" },
 ];
 

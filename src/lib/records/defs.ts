@@ -11,7 +11,7 @@ import {
   ACCESSORY_STATUSES, CALIBRATION_RESULTS, COST_CATEGORIES, COST_NATURES, MODEL_DOC_TYPES, PROTOCOL_ITEM_KINDS, TOOL_KINDS, TOOL_STATUSES, WO_PRIORITIES,
 } from "@/lib/domain/gmao";
 import { HR_ABSENCE_KINDS, HR_CONTRACT_TYPES, HR_MISSION_STATUSES } from "@/lib/domain/hr";
-import { INCOTERMS, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
+import { INCOTERMS, QUOTE_CONFORMITY, RFQ_STATUSES, RFQ_SUPPLIER_STATUSES, TENDER_STATUSES } from "@/lib/domain/business";
 import {
   ACTION_STATUSES, ACTIVITY_KINDS, LOCATION_KINDS, MILESTONE_STATUSES, ORG_KINDS, PROJECT_ROLES, PROJECT_TYPES,
   RESERVATION_STATUSES, RISK_STATUSES,
@@ -356,6 +356,8 @@ export const RECORD_DEFS = {
       opportunity_id: reqId, rfq_id: id, supplier_org_id: reqId, quote_ref: txt(200), quote_date: date, validity_date: date, currency,
       incoterm: z.enum(INCOTERMS).nullish().or(z.literal("")).transform((v) => v || null), payment_terms: txt(500), lead_time_days: optInt,
       warranty_months: optInt, training_included: z.boolean(), transport_included: z.boolean(), after_sales: txt(1000), conformity_notes: txt(5000),
+      conformity: z.enum(QUOTE_CONFORMITY).nullish().or(z.literal("")).transform((v) => v || null), performance_notes: txt(5000),
+      customs_included: z.boolean(), consumables_annual: optDec(), maintenance_annual: optDec(),
       status: z.enum(["brouillon", "valide"]),
     }),
     fields: [
@@ -367,9 +369,12 @@ export const RECORD_DEFS = {
       { name: "incoterm", type: "select", options: INCOTERMS, enumKey: "incoterm" },
       { name: "lead_time_days", type: "number", min: 0 }, { name: "warranty_months", type: "number", min: 0 },
       { name: "payment_terms", type: "text", full: true }, { name: "after_sales", type: "text", full: true },
-      { name: "training_included", type: "checkbox" }, { name: "transport_included", type: "checkbox" },
+      { name: "training_included", type: "checkbox" }, { name: "transport_included", type: "checkbox" }, { name: "customs_included", type: "checkbox" },
+      { name: "consumables_annual", type: "text" }, { name: "maintenance_annual", type: "text" },
       { name: "status", type: "select", options: ["brouillon", "valide"], enumKey: "quoteStatus", required: true, defaultValue: "brouillon" },
+      { name: "conformity", type: "select", options: QUOTE_CONFORMITY, enumKey: "quoteConformity" },
       { name: "conformity_notes", type: "textarea", full: true },
+      { name: "performance_notes", type: "textarea", full: true },
     ],
     revalidate: ["layout:/business"],
   },
@@ -377,12 +382,13 @@ export const RECORD_DEFS = {
     table: "quote_lines",
     capability: "business.edit",
     schema: z.object({
-      quote_id: reqId, line_no: z.coerce.number().int().min(1), reference: txt(200), designation: req(1000), quantity: dec(0.0001), unit: txt(30),
+      quote_id: reqId, line_no: z.coerce.number().int().min(1), reference: txt(200), brand: txt(200), model: txt(200), designation: req(1000), quantity: dec(0.0001), unit: txt(30),
       unit_price: dec(0), discount_pct: pct, tax_pct: pct, is_option: z.boolean(), is_accessory: z.boolean(),
     }),
     fields: [
       { name: "quote_id", type: "text", hidden: true, required: true },
       { name: "line_no", type: "number", required: true, min: 1 }, { name: "reference", type: "text" },
+      { name: "brand", type: "text" }, { name: "model", type: "text" },
       { name: "designation", type: "text", required: true, full: true },
       { name: "quantity", type: "text", required: true, defaultValue: "1" }, { name: "unit", type: "text" },
       { name: "unit_price", type: "text", required: true }, { name: "discount_pct", type: "text", defaultValue: "0" },
@@ -485,10 +491,11 @@ export const RECORD_DEFS = {
   poLine: {
     table: "po_lines",
     capability: "purchases.edit",
-    schema: z.object({ po_id: reqId, line_no: z.coerce.number().int().min(1), designation: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0), tax_pct: pct }),
+    schema: z.object({ po_id: reqId, line_no: z.coerce.number().int().min(1), reference: txt(100), designation: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0), tax_pct: pct }),
     fields: [
       { name: "po_id", type: "text", hidden: true, required: true },
       { name: "line_no", type: "number", required: true, min: 1 }, { name: "unit", type: "text" },
+      { name: "reference", type: "text", max: 100 },
       { name: "designation", type: "text", required: true, full: true },
       { name: "quantity", type: "text", required: true, defaultValue: "1" }, { name: "unit_price", type: "text", required: true },
       { name: "tax_pct", type: "text", defaultValue: "0" },
@@ -532,11 +539,12 @@ export const RECORD_DEFS = {
     table: "invoice_lines",
     capability: "finance.edit",
     schema: z.object({
-      invoice_id: reqId, position: intRange(0, 100000).default(0), description: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0),
+      invoice_id: reqId, position: intRange(0, 100000).default(0), reference: txt(100), description: req(1000), quantity: dec(0.0001), unit: txt(30), unit_price: dec(0),
       discount_pct: pct, tax_pct: pct, po_line_id: id,
     }),
     fields: [
       { name: "invoice_id", type: "text", hidden: true, required: true },
+      { name: "reference", type: "text", max: 100 },
       { name: "description", type: "text", required: true, full: true },
       { name: "quantity", type: "text", required: true }, { name: "unit", type: "text" },
       { name: "unit_price", type: "text", required: true }, { name: "discount_pct", type: "text", defaultValue: "0" },

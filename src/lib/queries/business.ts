@@ -9,7 +9,8 @@ export async function loadComparisonData(tx: Tx, opportunityId: string) {
     WHERE opportunity_id = ${opportunityId} ORDER BY lot, line_no`;
   const quotes = await tx<(Quote & Record<string, unknown>)[]>`SELECT q.id, o.name AS supplier_name, q.currency, q.quote_date::text AS quote_date,
       q.quote_ref, q.validity_date::text AS validity_date, q.incoterm, q.payment_terms, q.lead_time_days, q.warranty_months,
-      q.training_included, q.transport_included, q.after_sales, q.conformity_notes, q.status, q.document_id, q.version
+      q.training_included, q.transport_included, q.after_sales, q.conformity_notes, q.status, q.document_id, q.version,
+      q.conformity, q.performance_notes, q.customs_included, q.consumables_annual::float8 AS consumables_annual, q.maintenance_annual::float8 AS maintenance_annual
     FROM supplier_quotes q JOIN organizations o ON o.id = q.supplier_org_id
     WHERE q.opportunity_id = ${opportunityId} ORDER BY q.created_at`;
   const lines = await tx<(QuoteLine & Record<string, unknown>)[]>`SELECT l.* FROM quote_lines l JOIN supplier_quotes q ON q.id = l.quote_id

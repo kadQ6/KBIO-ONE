@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { NavItem } from "@/lib/nav";
+import { NAV_SECTIONS, type NavItem } from "@/lib/nav";
 import { ICONS } from "./icons";
 import { BrandLogo } from "@/components/brand/brand-logo";
 
@@ -29,8 +29,8 @@ export function Sidebar({ items }: { items: NavItem[] }) {
     });
   };
 
-  const render = (group: NavItem["group"]) =>
-    items.filter((i) => i.group === group).map((item) => {
+  const render = (list: NavItem[]) =>
+    list.map((item) => {
       const Icon = ICONS[item.icon]!;
       const active = pathname === item.href || pathname.startsWith(item.href + "/");
       return (
@@ -63,8 +63,19 @@ export function Sidebar({ items }: { items: NavItem[] }) {
         )}
       </Link>
       <nav aria-label={t("mainNav")} className="flex flex-1 flex-col gap-4 overflow-y-auto px-2 py-2">
-        <ul className="space-y-1">{render("main")}</ul>
-        <ul className="space-y-1 border-t border-white/10 pt-3">{render("secondary")}</ul>
+        {NAV_SECTIONS.map((section) => {
+          const list = items.filter((i) => i.group === "main" && i.section === section);
+          if (!list.length) return null;
+          return (
+            <div key={section} role="group" aria-labelledby={`nav-section-${section}`}>
+              <h2 id={`nav-section-${section}`} className={cn("mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-sidebar-fg/60", collapsed && "sr-only")}>
+                {t(`section.${section}`)}
+              </h2>
+              <ul className={cn("space-y-1", collapsed && "border-t border-white/10 pt-2")}>{render(list)}</ul>
+            </div>
+          );
+        })}
+        <ul className="space-y-1 border-t border-white/10 pt-3">{render(items.filter((i) => i.group === "secondary"))}</ul>
       </nav>
       <button
         type="button"

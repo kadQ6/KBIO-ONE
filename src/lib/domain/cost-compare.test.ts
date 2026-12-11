@@ -34,3 +34,16 @@ describe("comparateur d'achats", () => {
     expect(r.map((x) => [x.total, x.converted, x.best, x.gap])).toEqual([[0.3, 0.9, true, 0], [0.3, 0.9, true, 0]]);
   });
 });
+
+describe("comparateur 4 dimensions (2026-12-11)", () => {
+  it("douane incluse dans le coût rendu ; coût global 5 ans avec maintenance hors garantie", async () => {
+    const { rankCosts, lifecycleCost } = await import("./cost-compare");
+    const [a] = rankCosts([{ id: "a", acquisition: 1000, transport: 100, customs: 50, options: 0, rate: 2 }]);
+    expect(a!.total).toBe(1150);
+    expect(a!.converted).toBe(2300);
+    const l = lifecycleCost({ converted: 2300, rate: 2, warrantyMonths: 24, consumablesAnnual: 10, maintenanceAnnual: 100 })!;
+    expect(l).toMatchObject({ consumables: 100, maintenance: 600, paidYears: 3, total: 3000, incomplete: false });
+    expect(lifecycleCost({ converted: 100, rate: 1, warrantyMonths: 120, consumablesAnnual: null, maintenanceAnnual: 50 })).toMatchObject({ maintenance: 0, incomplete: true });
+    expect(lifecycleCost({ converted: null, rate: null, warrantyMonths: null, consumablesAnnual: 1, maintenanceAnnual: 1 })).toBeNull();
+  });
+});

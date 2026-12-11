@@ -32,7 +32,7 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
   const showInvoices = can(role, "finance.project");
   const canApprove = can(role, "purchases.approve");
 
-  const pos = await dbAsCurrentUser(async (tx) => {
+  const { rows: pos, gaps } = await dbAsCurrentUser(async (tx) => {
     // CTE matérialisées : commandes et lignes filtrées/agrégées d'abord, puis jointures (contrôle RLS évalué une fois par ligne)
     const rows = await tx`
       WITH po AS MATERIALIZED (
@@ -52,7 +52,21 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
       FROM po JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id
         LEFT JOIN l ON l.po_id = po.id ${showInvoices ? tx`LEFT JOIN inv ON inv.po_id = po.id` : tx``}
       ORDER BY po.day LIMIT 2000`;
-    return rows.map((r) => ({ ...r, amount: Number(r.amount), received: Number(r.received), invoiced: r.invoiced === null ? null : Number(r.invoiced) })) as unknown as PO[];
+    // Contrôle à trois voies (2026-12-11) : commandes dont au moins une ligne est facturée au-delà du reçu / commandé, à un autre prix ou sous une autre référence
+    const gaps = showInvoices ? await tx`
+      WITH il AS MATERIALIZED (
+        SELECT il.po_line_id, sum(CASE WHEN i.kind = 'avoir' THEN -il.quantity ELSE il.quantity END) AS q,
+          bool_or(round(il.unit_price * (1 - il.discount_pct / 100), 4) <> round(pl.unit_price, 4)) AS price_gap,
+          bool_or(pl.reference IS NOT NULL AND il.reference IS NOT NULL
+            AND regexp_replace(upper(il.reference), '[^A-Z0-9]', '', 'g') <> regexp_replace(upper(pl.reference), '[^A-Z0-9]', '', 'g')) AS ref_gap
+        FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id JOIN po_lines pl ON pl.id = il.po_line_id
+        WHERE i.status = 'validee' AND i.direction = 'fournisseur' GROUP BY il.po_line_id)
+      SELECT po.id, po.reference, o.name AS supplier, count(*)::int AS n
+      FROM po_lines pl JOIN il ON il.po_line_id = pl.id JOIN purchase_orders po ON po.id = pl.po_id JOIN organizations o ON o.id = po.supplier_org_id
+      WHERE po.status <> 'annulee' AND (il.q > pl.received_qty OR il.q > pl.quantity OR il.price_gap OR il.ref_gap)
+      GROUP BY po.id, po.reference, o.name ORDER BY po.reference LIMIT 20` : [];
+    return { rows: rows.map((r) => ({ ...r, amount: Number(r.amount), received: Number(r.received), invoiced: r.invoiced === null ? null : Number(r.invoiced) })) as unknown as PO[],
+      gaps: gaps.map((g) => ({ id: String(g.id), reference: String(g.reference), supplier: String(g.supplier), n: Number(g.n) })) };
   });
 
   const money = (amount: number, currency: string) => fmt.number(amount, { style: "currency", currency, maximumFractionDigits: 0 });
@@ -169,6 +183,22 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
           </>}
         </Panel>
       </div>
+
+      {showInvoices && (
+        <Panel id="achats-controle" title={t("threeWay.dashTitle")} className="mb-4">
+          {gaps.length === 0 ? <p className="text-sm text-muted">{t("threeWay.dashNone")}</p> : (
+            <ul className="divide-y divide-border text-sm">
+              {gaps.map((g) => (
+                <li key={g.id} className="flex items-center gap-2 py-1.5">
+                  <Link href={`/purchases/orders/${g.id}#commande-controle`} className="font-mono text-fg hover:underline">{g.reference}</Link>
+                  <span className="min-w-0 truncate text-muted">{g.supplier}</span>
+                  <span className="ml-auto shrink-0 rounded-full bg-danger/10 px-2 text-xs font-semibold text-danger">{t("threeWay.dashLines", { n: g.n })}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      )}
 
       <Panel id="achats-flux" title={t("purchasesDash.flowTitle")} link={{ href: "/purchases?view=commandes", label: t("common.seeAll") }}>
         <ol className="grid gap-2 sm:grid-cols-5" aria-label={t("purchasesDash.flowChart")}>

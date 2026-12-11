@@ -18,7 +18,13 @@
     "more": "More",
     "mainNav": "Main navigation",
     "assistant": "Assistant",
-    "purchases": "Purchasing"
+    "purchases": "Purchasing",
+    "section": {
+      "pilotage": "Steering",
+      "gestion": "Development & management",
+      "operations": "Technical operations",
+      "travail": "Workspace"
+    }
   },
   "shell": {
     "search": "Search…",
@@ -433,7 +439,13 @@
     "po_line_id": "Order line",
     "period": "Payroll month",
     "run_id": "Payroll",
-    "net_pay": "Net paid to the employee"
+    "net_pay": "Net paid to the employee",
+    "conformity": "Compliance",
+    "performance_notes": "Performance",
+    "customs_included": "Customs included",
+    "consumables_annual": "Consumables (per year)",
+    "maintenance_annual": "Maintenance (per year, out of warranty)",
+    "brand": "Brand"
   },
   "enums": {
     "orgKind": {
@@ -864,6 +876,11 @@
       "declaree": "Declared",
       "recuperee": "Recovered",
       "non_recuperable": "Not recoverable"
+    },
+    "quoteConformity": {
+      "conforme": "Compliant",
+      "partiel": "Partially compliant",
+      "non_conforme": "Non-compliant"
     }
   },
   "resources": {
@@ -1348,7 +1365,8 @@
       "clotures": "Period close",
       "tva": "VAT to recover",
       "tresorerie": "Overview",
-      "paie": "Payroll"
+      "paie": "Payroll",
+      "previsionnel": "Forecast"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1591,7 +1609,8 @@
       "facturation": "Invoicing",
       "rentabilite": "Profitability",
       "tresorerieHint": "Cash = money actually received and paid out. Margin is tracked separately, under Profitability.",
-      "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates."
+      "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates.",
+      "previsionnel": "Forecast"
     },
     "payroll": {
       "title": "Payroll",
@@ -1690,7 +1709,24 @@
         "nothingToPrefill": "No employee to add: all are present, or none has a cost rate in the payroll currency for this month."
       }
     },
-    "synthTruncated": "More than {n} projects: partial totals. Filter by entity for complete totals."
+    "synthTruncated": "More than {n} projects: partial totals. Filter by entity for complete totals.",
+    "receipt": {
+      "title": "Receipt",
+      "missing": "No receipt attached.",
+      "add": "Attach receipt",
+      "replace": "Replace receipt",
+      "remove": "Remove receipt",
+      "sending": "Uploading…",
+      "hint": "PDF or photo (JPEG, PNG, WebP), 10 MB max.",
+      "download": "Download",
+      "preview": "Receipt preview {name}",
+      "kindImage": "Photo",
+      "kindPdf": "PDF",
+      "size": "{kb} KB",
+      "badFile": "File refused: PDF or photo (JPEG, PNG, WebP) expected.",
+      "locked": "Receipt cannot be changed in the note's current state.",
+      "file": "Receipt file"
+    }
   },
   "bio": {
     "title": "Biomedical",
@@ -2751,7 +2787,8 @@
       "rows": {
         "acquisition_amount": "Acquisition (excl. tax)",
         "transport_amount": "Transport",
-        "options_amount": "Selected options"
+        "options_amount": "Selected options",
+        "customs_amount": "Customs"
       },
       "acquisitionHint": "Empty = sum of non-option lines",
       "fromLines": "Lines: {amount}",
@@ -2771,7 +2808,39 @@
       "quotes": "{n, plural, one {# quote} other {# quotes}}",
       "target": "Comparison currency",
       "detail": "Line-by-line comparison",
-      "help": "Edit acquisition, transport and options directly: totals and gaps update instantly and are saved when you leave the cell (Enter saves, Esc cancels). Exchange rates come from Purchasing › Exchange rates."
+      "help": "Edit acquisition, transport and options directly: totals and gaps update instantly and are saved when you leave the cell (Enter saves, Esc cancels). Exchange rates come from Purchasing › Exchange rates.",
+      "dim": {
+        "technique": "Technical",
+        "commerciale": "Commercial",
+        "logistique": "Logistics",
+        "cycle": "Lifecycle",
+        "brand": "Brand / model",
+        "references": "References",
+        "conformity": "Compliance",
+        "notAssessed": "Not assessed",
+        "performance": "Performance",
+        "discount": "Average discount",
+        "quantity": "Quantities",
+        "quantityValue": "{q} ({n, plural, one {# line} other {# lines}})",
+        "accessories": "Accessories",
+        "payment": "Payment terms",
+        "incoterm": "Incoterm",
+        "leadTime": "Delivery lead time",
+        "warranty": "Warranty",
+        "afterSales": "After-sales",
+        "training": "Training",
+        "included": "Included",
+        "notIncluded": "Not included",
+        "consumables": "Consumables",
+        "maintenance": "Maintenance (out of warranty)",
+        "perYear": "{amount} / year",
+        "unknown": "Not provided",
+        "tco": "{years}-year total cost ({currency})",
+        "tcoHint": "Landed cost + consumables × {years} + maintenance over out-of-warranty years",
+        "tcoBest": "Best total cost",
+        "tcoIncomplete": "Consumables or maintenance not provided"
+      },
+      "customsIncluded": "Customs included in quote"
     },
     "suppliers": {
       "empty": "No supplier.",
@@ -3685,14 +3754,17 @@
       "reimburseSub": "Approved, reimbursement to record",
       "vat": "Declare the expense VAT ({amount})",
       "fx": "Undated {from} → {to} rate",
-      "fxSub": "Project value computed with an undated rate"
+      "fxSub": "Project value computed with an undated rate",
+      "receipt": "Attach the receipt",
+      "receiptSub": "Invoice, ticket or receipt: PDF or photo"
     },
     "cta": {
       "fill": "Complete",
       "decide": "Decide",
       "reimburse": "Reimburse",
       "declare": "Declare",
-      "open": "Open"
+      "open": "Open",
+      "attach": "Attach"
     },
     "cycle": "Expense cycle ({ok}/{total})",
     "step": {
@@ -3700,7 +3772,8 @@
       "person": "Person set",
       "approved": "Approved",
       "reimbursed": "Reimbursed",
-      "vat": "VAT recovered or written off"
+      "vat": "VAT recovered or written off",
+      "receipt": "Receipt attached"
     },
     "byCategory": "Person's expenses by category (12 months)",
     "byCategoryChart": "Split by category, in {currency}",
@@ -4095,5 +4168,110 @@
       "plan": "Plan",
       "review": "Review"
     }
+  },
+  "forecast": {
+    "title": "Forecast",
+    "disclaimer": "Management forecast computed from recorded documents (validated invoices, orders, expense notes, payroll, bank). It does not replace statutory accounting or the chartered accountant's statements.",
+    "truncated": "More than {n} projects: per-project indicators are partial.",
+    "project": "Project",
+    "currency": "Currency",
+    "cash": {
+      "title": "Cash forecast 30 / 60 / 90 days",
+      "none": "No bank account or open document: nothing to project.",
+      "today": "Bank today",
+      "todaySub": "Active account balances (main currency)",
+      "noBank": "No bank account in this currency",
+      "at": "At D+{n} ({date})",
+      "flowsSub": "+{in} / −{out} in the period",
+      "negative": "Negative balance",
+      "overdueIn": "Includes {amount} of overdue receivables counted at D+30 (uncertain collection).",
+      "undatedOut": "Not projected: {amount} of committed orders not yet invoiced (no known due date).",
+      "undatedIn": "Not projected: {amount} of receivables without due date.",
+      "later": "Beyond 90 days: +{in} / −{out}.",
+      "others": "Other currencies (never added up):",
+      "method": "Method: bank balances + validated customer and supplier invoices still due at their due date (overdue: D+30; supplier invoice without due date: immediate) + approved expense notes to reimburse + payroll still to pay. Amounts incl. tax, original currency."
+    },
+    "need": {
+      "title": "Financing need per project",
+      "none": "No project needs financing.",
+      "need": "Need",
+      "toInvoice": "Left to invoice",
+      "method": "Need = −(collected − paid out + open receivables − open supplier debts − commitments not yet incurred), when negative. Order of magnitude in project currency. Orange: what is left to invoice does not cover the need."
+    },
+    "margin": {
+      "title": "Estimated final margin",
+      "none": "No project with a contract: margin cannot be computed.",
+      "negative": "{n, plural, one {# project with a negative margin} other {# projects with a negative margin}}",
+      "cost": "Estimated final cost",
+      "margin": "Margin",
+      "method": "Final cost = incurred + remaining commitments + uncommitted budget (HR costs included). Projects sorted by ascending margin rate.",
+      "methodNoHr": "Final cost = incurred + remaining commitments + uncommitted budget, excluding HR costs (not visible to your role)."
+    },
+    "aging": {
+      "title": "Receivables ageing",
+      "none": "No open receivable.",
+      "notDue": "Not due",
+      "d30": "1-30 d",
+      "d60": "31-60 d",
+      "d90": "61-90 d",
+      "over90": "> 90 d"
+    },
+    "conc": {
+      "title": "Receivables concentration by customer",
+      "chart": "Share of each customer in open receivables ({currency})",
+      "alert": "{org} accounts for {share} of open receivables.",
+      "others": "{n, plural, one {# other customer} other {# other customers}}",
+      "sub": "{n, plural, one {# customer} other {# customers}} · {total} open"
+    },
+    "hr": {
+      "title": "Forecast HR costs",
+      "none": "No costed assignment over the next three months.",
+      "total": "Total",
+      "method": "Project assignments × employer cost, in project currency (current month and next two). Costs re-invoiced through supplier invoices excluded."
+    },
+    "off": {
+      "title": "Off-budget commitments",
+      "none": "No off-budget commitment.",
+      "category": "Category",
+      "committed": "Committed",
+      "over": "Off budget",
+      "noCategory": "No category",
+      "reason": {
+        "noBudget": "no validated budget",
+        "overCategory": "exceeds the category budget",
+        "noCategory": "category not budgeted"
+      }
+    }
+  },
+  "threeWay": {
+    "title": "Order / receipt / invoice check",
+    "noInvoice": "No validated supplier invoice: the check will cover invoice lines linked to this order.",
+    "allOk": "{ok} of {n} line(s) match, no gap.",
+    "summary": "{gaps, plural, =0 {No gap} one {# line with a gap} other {# lines with gaps}} out of {n} · {unmatched, plural, =0 {all invoice lines are linked} one {# invoice line not linked} other {# invoice lines not linked}}",
+    "priceDelta": "cumulative price gap {amount}",
+    "noLines": "No order line.",
+    "line": "Order line",
+    "ordered": "Ordered",
+    "received": "Received",
+    "invoiced": "Invoiced",
+    "price": "Order price",
+    "status": "Check",
+    "st": {
+      "ok": "Matches",
+      "ecart": "Gap",
+      "en_cours": "In progress"
+    },
+    "gap": {
+      "overOrdered": "Invoiced beyond the ordered quantity",
+      "overReceived": "Invoiced beyond the received quantity",
+      "price": "Net invoiced price: {prices}",
+      "reference": "Invoiced reference: {refs}"
+    },
+    "toInvoice": "Left to invoice: {n}",
+    "unmatched": "{n, plural, one {# invoice line not linked to an order line} other {# invoice lines not linked to an order line}}",
+    "method": "Validated supplier invoices, credit notes deducted. Price compared net of discount, in order currency. Reference compared ignoring spaces, dashes and case. Linking is done on the invoice line ('Order line').",
+    "dashTitle": "Order / receipt / invoice check",
+    "dashNone": "No gap between orders, receipts and validated invoices.",
+    "dashLines": "{n, plural, one {# line with a gap} other {# lines with gaps}}"
   }
 }

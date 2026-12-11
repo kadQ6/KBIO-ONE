@@ -247,3 +247,47 @@ export function vatIsLate(issueDate: string, status: VatRecoveryStatus, today: s
   if (status === "recuperee" || status === "non_recuperable") return false;
   return today.slice(0, 10) > vatLateFrom(issueDate, months);
 }
+
+/* ------------------------------------------- Contrôle à trois voies commande / réception / facture (2026-12-11) */
+export interface MatchPoLine { id: string; line_no: number; reference: string | null; designation: string; quantity: Num; unit_price: Num; received_qty: Num }
+export interface MatchInvoiceLine { invoice_id: string; number: string; kind: "facture" | "avoir"; po_line_id: string | null; reference: string | null; description: string; quantity: Num; unit_price: Num; discount_pct: Num }
+export type MatchStatus = "ok" | "ecart" | "en_cours";
+const normRef = (r: string | null) => (r ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+/**
+ * Ligne à ligne : quantités commandée / reçue / facturée (avoirs déduits), prix unitaire net facturé vs prix commande,
+ * référence facturée vs référence commandée. Écart = facturé > reçu, facturé > commandé, prix différent ou référence différente.
+ * « En cours » = pas d'écart mais réception ou facturation incomplète. Lignes de facture non rattachées listées à part.
+ */
+export function threeWayMatch(po: MatchPoLine[], inv: MatchInvoiceLine[]) {
+  const rows = po.map((l) => {
+    const mine = inv.filter((i) => i.po_line_id === l.id);
+    const sign = (i: MatchInvoiceLine) => (i.kind === "avoir" ? -1 : 1);
+    const invoiced = mine.reduce((s, i) => s.plus(D(i.quantity).mul(sign(i))), D(0));
+    const net = (i: MatchInvoiceLine) => D(i.unit_price).mul(D(1).minus(D(i.discount_pct).div(100)));
+    const priceDelta = mine.reduce((s, i) => s.plus(net(i).minus(l.unit_price).mul(i.quantity).mul(sign(i))), D(0)).toDecimalPlaces(2);
+    const priceLines = mine.filter((i) => !net(i).toDecimalPlaces(4).eq(D(l.unit_price).toDecimalPlaces(4)));
+    const refLines = l.reference ? mine.filter((i) => i.reference && normRef(i.reference) !== normRef(l.reference)) : [];
+    const ordered = D(l.quantity), received = D(l.received_qty);
+    const gaps = {
+      overReceived: invoiced.gt(received), overOrdered: invoiced.gt(ordered),
+      price: priceLines.length > 0, reference: refLines.length > 0,
+    };
+    const hasGap = gaps.overReceived || gaps.overOrdered || gaps.price || gaps.reference;
+    const status: MatchStatus = hasGap ? "ecart" : received.gte(ordered) && invoiced.gte(received) ? "ok" : "en_cours";
+    return {
+      id: l.id, line_no: l.line_no, reference: l.reference, designation: l.designation, unit_price: D(l.unit_price),
+      ordered, received, invoiced, toInvoice: Decimal.max(received.minus(invoiced), 0), priceDelta,
+      invoicedPrices: [...new Set(mine.map((i) => net(i).toDecimalPlaces(4).toString()))],
+      invoicedRefs: [...new Set(mine.map((i) => i.reference).filter((r): r is string => !!r))],
+      invoices: [...new Map(mine.map((i) => [i.invoice_id, i.number])).entries()].map(([id, number]) => ({ id, number })),
+      gaps, status,
+    };
+  });
+  const unmatched = inv.filter((i) => !i.po_line_id || !po.some((l) => l.id === i.po_line_id));
+  return {
+    rows, unmatched,
+    summary: { lines: rows.length, gaps: rows.filter((r) => r.status === "ecart").length, ok: rows.filter((r) => r.status === "ok").length, unmatched: unmatched.length,
+      priceDelta: rows.reduce((s, r) => s.plus(r.priceDelta), D(0)) },
+  };
+}

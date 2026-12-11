@@ -1,19 +1,25 @@
 "use client";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { updateQuoteCostAction } from "@/lib/actions/business";
-import { parseAmount, rankCosts } from "@/lib/domain/cost-compare";
+import { TCO_YEARS, lifecycleCost, parseAmount, rankCosts } from "@/lib/domain/cost-compare";
 import { cn } from "@/lib/utils";
 
 export interface ComparatorQuote {
   id: string; supplier: string; currency: string; rate: number | null;
   /** Calculé depuis les lignes du devis (hors options) et options proposées. */
   linesAcquisition: number; optionsProposed: number;
-  acquisition: number | null; transport: number; options: number;
-  leadTime: number | null; warranty: number | null; incoterm: string | null; transportIncluded: boolean; trainingIncluded: boolean;
+  acquisition: number | null; transport: number; options: number; customs: number;
+  leadTime: number | null; warranty: number | null; incoterm: string | null; transportIncluded: boolean; trainingIncluded: boolean; customsIncluded: boolean;
+  /** Technique (2026-12-11) : marques/modèles et références des lignes, conformité déclarée, performances */
+  brandModels: string[]; references: string[]; conformity: string | null; conformityNotes: string | null; performance: string | null;
+  /** Commerciale : remise moyenne pondérée (%), quantité totale et nombre de lignes, accessoires (montant net) */
+  discountPct: number | null; quantity: number; lineCount: number; accessories: number; paymentTerms: string | null;
+  /** Cycle de vie */
+  afterSales: string | null; consumablesAnnual: number | null; maintenanceAnnual: number | null;
 }
 
-type Field = "acquisition_amount" | "transport_amount" | "options_amount";
+type Field = "acquisition_amount" | "transport_amount" | "customs_amount" | "options_amount";
 
 /**
  * Comparateur type tableur : une colonne par fournisseur ; acquisition, transport et options modifiables directement.
@@ -31,7 +37,7 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
   const value = (q: ComparatorQuote, f: Field): number => {
     const k = key(q.id, f);
     if (k in draft) { const v = parseAmount(draft[k]!); if (v !== null) return v; }
-    const s = k in saved ? saved[k] : f === "acquisition_amount" ? q.acquisition : f === "transport_amount" ? q.transport : q.options;
+    const s = k in saved ? saved[k] : f === "acquisition_amount" ? q.acquisition : f === "transport_amount" ? q.transport : f === "customs_amount" ? q.customs : q.options;
     return f === "acquisition_amount" && (s === null || s === undefined) ? q.linesAcquisition : Number(s ?? 0);
   };
   const isOverride = (q: ComparatorQuote) => {
@@ -41,10 +47,13 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
 
   const results = useMemo(() => rankCosts(quotes.map((q) => ({
     id: q.id, rate: q.rate,
-    acquisition: value(q, "acquisition_amount"), transport: value(q, "transport_amount"), options: value(q, "options_amount"),
+    acquisition: value(q, "acquisition_amount"), transport: value(q, "transport_amount"), customs: value(q, "customs_amount"), options: value(q, "options_amount"),
   // eslint-disable-next-line react-hooks/exhaustive-deps -- value() dépend de draft/saved
   }))), [quotes, draft, saved]);
   const res = (id: string) => results.find((r) => r.id === id)!;
+  const tco = quotes.map((q) => ({ id: q.id, l: lifecycleCost({ converted: res(q.id).converted, rate: q.rate, warrantyMonths: q.warranty, consumablesAnnual: q.consumablesAnnual, maintenanceAnnual: q.maintenanceAnnual }) }));
+  const tcoBest = Math.min(...tco.filter((x) => x.l && x.l.total > 0).map((x) => x.l!.total));
+  const tcoOf = (id: string) => tco.find((x) => x.id === id)!.l;
 
   const commit = (q: ComparatorQuote, f: Field, raw: string | null) => {
     const k = key(q.id, f);
@@ -77,6 +86,18 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
     );
   };
 
+  const section = (k: "technique" | "commerciale" | "logistique" | "cycle") => (
+    <tr className="bg-surface-2">
+      <th scope="colgroup" colSpan={quotes.length + 1} className="px-3 py-1.5 text-left text-xs font-semibold uppercase tracking-wide text-muted">{t(`purchases.compare.dim.${k}`)}</th>
+    </tr>
+  );
+  const info = (k: string, render: (q: ComparatorQuote) => ReactNode) => (
+    <tr>
+      <th scope="row" className="px-3 py-2 text-left font-normal">{t(`purchases.compare.dim.${k}`)}</th>
+      {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top text-sm">{render(q)}</td>)}
+    </tr>
+  );
+
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-surface" tabIndex={0} aria-label={t("purchases.compare.title")}>
       <table className="w-full min-w-[640px] text-sm">
@@ -91,6 +112,22 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
+          {section("technique")}
+          {info("brand", (q) => q.brandModels.join(" · ") || "—")}
+          {info("references", (q) => q.references.join(", ") || "—")}
+          <tr>
+            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.dim.conformity")}</th>
+            {quotes.map((q) => (
+              <td key={q.id} className="px-3 py-2 text-right align-top">
+                {q.conformity ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", q.conformity === "conforme" ? "bg-ok/10 text-ok" : q.conformity === "partiel" ? "bg-warn/10 text-warn" : "bg-danger/10 text-danger")}>
+                  {t(`enums.quoteConformity.${q.conformity}`)}</span> : <span className="text-xs text-muted">{t("purchases.compare.dim.notAssessed")}</span>}
+                {q.conformityNotes && <span className="mt-0.5 block text-xs text-muted">{q.conformityNotes}</span>}
+              </td>
+            ))}
+          </tr>
+          {info("performance", (q) => q.performance ?? "—")}
+
+          {section("commerciale")}
           <tr>
             <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.acquisition_amount")}
               <span className="block text-xs text-muted">{t("purchases.compare.acquisitionHint")}</span></th>
@@ -101,16 +138,29 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
               </td>
             ))}
           </tr>
+          {info("discount", (q) => (q.discountPct === null ? "—" : `${fmt.number(q.discountPct, { maximumFractionDigits: 1 })} %`))}
+          {info("quantity", (q) => t("purchases.compare.dim.quantityValue", { q: fmt.number(q.quantity, { maximumFractionDigits: 2 }), n: q.lineCount }))}
+          {info("accessories", (q) => (q.accessories > 0 ? num(q.accessories, q.currency) : "—"))}
+          <tr>
+            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.options_amount")}</th>
+            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "options_amount")}
+              {q.optionsProposed > 0 && <span className="mt-0.5 block text-xs text-muted">{t("purchases.compare.optionsProposed", { amount: num(q.optionsProposed) })}</span>}</td>)}
+          </tr>
+          {info("payment", (q) => q.paymentTerms ?? "—")}
+
+          {section("logistique")}
+          {info("incoterm", (q) => q.incoterm ?? "—")}
           <tr>
             <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.transport_amount")}</th>
             {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "transport_amount")}
               {q.transportIncluded && <span className="mt-0.5 block text-xs text-muted">{t("purchases.compare.transportIncluded")}</span>}</td>)}
           </tr>
           <tr>
-            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.options_amount")}</th>
-            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "options_amount")}
-              {q.optionsProposed > 0 && <span className="mt-0.5 block text-xs text-muted">{t("purchases.compare.optionsProposed", { amount: num(q.optionsProposed) })}</span>}</td>)}
+            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.rows.customs_amount")}</th>
+            {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right align-top">{cell(q, "customs_amount")}
+              {q.customsIncluded && <span className="mt-0.5 block text-xs text-muted">{t("purchases.compare.customsIncluded")}</span>}</td>)}
           </tr>
+          {info("leadTime", (q) => (q.leadTime === null ? "—" : t("purchases.compare.leadTime", { n: q.leadTime })))}
           <tr className="bg-surface-2/50 font-semibold">
             <th scope="row" className="px-3 py-2 text-left">{t("purchases.compare.total")}</th>
             {quotes.map((q) => <td key={q.id} className="px-3 py-2 text-right tabular-nums">{num(res(q.id).total, q.currency)}</td>)}
@@ -131,14 +181,25 @@ export function CostComparator({ quotes, target, canEdit }: { quotes: Comparator
                 {r.gap === null ? "—" : r.best ? t("purchases.compare.best") : <>+{num(r.gap, target)} <span className="text-xs">(+{fmt.number(r.gapPct ?? 0)} %)</span></>}</td>;
             })}
           </tr>
-          <tr className="text-xs text-muted">
-            <th scope="row" className="px-3 py-2 text-left font-normal">{t("purchases.compare.conditions")}</th>
-            {quotes.map((q) => (
-              <td key={q.id} className="px-3 py-2 text-right">
-                {[q.leadTime !== null ? t("purchases.compare.leadTime", { n: q.leadTime }) : null, q.warranty !== null ? t("purchases.compare.warranty", { n: q.warranty }) : null,
-                  q.incoterm, q.trainingIncluded ? t("fields.training_included") : null].filter(Boolean).join(" · ") || "—"}
-              </td>
-            ))}
+
+          {section("cycle")}
+          {info("warranty", (q) => (q.warranty === null ? "—" : t("purchases.compare.warranty", { n: q.warranty })))}
+          {info("afterSales", (q) => q.afterSales ?? "—")}
+          {info("training", (q) => (q.trainingIncluded ? t("purchases.compare.dim.included") : t("purchases.compare.dim.notIncluded")))}
+          {info("consumables", (q) => (q.consumablesAnnual === null ? t("purchases.compare.dim.unknown") : t("purchases.compare.dim.perYear", { amount: num(q.consumablesAnnual, q.currency) })))}
+          {info("maintenance", (q) => (q.maintenanceAnnual === null ? t("purchases.compare.dim.unknown") : t("purchases.compare.dim.perYear", { amount: num(q.maintenanceAnnual, q.currency) })))}
+          <tr className="bg-surface-2/50 font-semibold">
+            <th scope="row" className="px-3 py-2 text-left">{t("purchases.compare.dim.tco", { years: TCO_YEARS, currency: target })}
+              <span className="block text-xs font-normal text-muted">{t("purchases.compare.dim.tcoHint", { years: TCO_YEARS })}</span></th>
+            {quotes.map((q) => {
+              const l = tcoOf(q.id);
+              const best = l !== null && l.total === tcoBest;
+              return <td key={q.id} className={cn("px-3 py-2 text-right tabular-nums", best && "text-ok")}>
+                {l === null ? <span className="text-xs font-normal text-warn">{t("purchases.compare.noRate", { from: q.currency, to: target })}</span> : <>
+                  {num(l.total, target)}{best && <span className="block text-xs">{t("purchases.compare.dim.tcoBest")}</span>}
+                  {l.incomplete && <span className="block text-xs font-normal text-warn">{t("purchases.compare.dim.tcoIncomplete")}</span>}</>}
+              </td>;
+            })}
           </tr>
         </tbody>
       </table>

@@ -19,15 +19,16 @@ import { loadOptions } from "@/lib/queries/options";
 import { VatDashboard } from "./vat-dashboard";
 import { PAYROLL_MODES, PayrollOverview, type PayrollMode } from "./payroll-view";
 import { FinanceDashboard } from "./finance-dashboard";
+import { ForecastView } from "./forecast-view";
 import { cn, isoDay } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("finance");
-const VIEWS = ["tableau", "tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
+const VIEWS = ["tableau", "previsionnel", "tresorerie", "paiements", "paie", "banque", "creances", "fournisseurs", "tva", "clotures", "synthese"] as const;
 type View = (typeof VIEWS)[number];
 /** Trois rubriques distinctes : la trésorerie (flux d'argent), la facturation (pièces), la rentabilité (marges) — jamais mélangées. */
-const GROUPS = { tableau: ["tableau"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
+const GROUPS = { tableau: ["tableau"], previsionnel: ["previsionnel"], tresorerie: ["tresorerie", "paiements", "paie", "banque"], facturation: ["creances", "fournisseurs", "tva", "clotures"], rentabilite: ["synthese"] } as const satisfies Record<string, readonly View[]>;
 type Group = keyof typeof GROUPS;
 /** Projets agrégés par la synthèse ; au-delà, les totaux sont signalés partiels. */
 const SYNTH_MAX = 2000;
@@ -157,7 +158,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           FROM payroll_payments pp JOIN payroll_runs r ON r.id = pp.run_id
           WHERE r.currency = ${acc.currency as string} AND pp.legal_entity_id = ${acc.legal_entity_id as string} AND NOT EXISTS (SELECT 1 FROM bank_transactions WHERE payroll_payment_id = pp.id)`);
       }
-    } else if (view === "tableau") {
+    } else if (view === "tableau" || view === "previsionnel") {
       // Tableau de bord : données chargées par FinanceDashboard
     } else {
       r.closures = await tx`SELECT c.*, le.code AS entity_code, u.full_name AS author FROM period_closures c JOIN legal_entities le ON le.id = c.legal_entity_id
@@ -191,9 +192,10 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </div>} />
       <ViewTabs label={t("finance.title")} current={group}
         tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("financeDash.tab") : t(`finance.groups.${g}`), href: `/finance?view=${GROUPS[g][0]}${entity ? `&entity=${entity}` : ""}` }))}
-        sub={group === "tableau" ? undefined : { current: view, tabs: GROUPS[group].filter((v) => v !== "paie" || payrollView).map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />
+        sub={group === "tableau" || group === "previsionnel" ? undefined : { current: view, tabs: GROUPS[group].filter((v) => v !== "paie" || payrollView).map((v) => ({ key: v, label: t(`finance.views.${v}`), href: `/finance?view=${v}${entity ? `&entity=${entity}` : ""}` })) }} />
 
       {view === "tableau" && <>{entityFilter}<FinanceDashboard entity={entity} /></>}
+      {view === "previsionnel" && <>{entityFilter}<ForecastView entity={entity} showHr={payrollView} /></>}
 
       {(view === "synthese" || view === "tresorerie") && (() => {
         const rows = (r.projects ?? []).map((p) => ({ p, f: fin.get(String(p.id))! })).filter((x) => x.f);

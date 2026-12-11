@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { ExpenseActions, VatRecoveryEditor } from "@/components/finance/finance-client";
+import { ExpenseActions, ExpenseReceipt, VatRecoveryEditor } from "@/components/finance/finance-client";
 import { EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
 import { Card, PageHeader } from "@/components/ui/feedback";
@@ -28,9 +28,9 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
   const canEdit = can(user.role, "finance.edit");
   const data = await dbAsCurrentUser(async (tx) => {
     const [e] = await tx`SELECT e.*, coalesce(hp.full_name, u.full_name) AS who, p.code AS project_code, p.title AS project_title,
-        p.currency AS project_currency, c.full_name AS author
+        p.currency AS project_currency, c.full_name AS author, doc.filename AS doc_filename, doc.mime_type AS doc_mime, doc.size_bytes AS doc_size
       FROM expenses e JOIN projects p ON p.id = e.project_id LEFT JOIN hr_people hp ON hp.id = e.person_id LEFT JOIN users u ON u.id = e.employee_id
-      LEFT JOIN users c ON c.id = e.created_by WHERE e.id = ${id}`;
+      LEFT JOIN users c ON c.id = e.created_by LEFT JOIN documents doc ON doc.id = e.document_id WHERE e.id = ${id}`;
     if (!e) return null;
     const dash = await loadExpenseDashboard(tx, e as R);
     const options = canEdit && e.status === "soumise" ? await loadOptions(tx, ["users", "hrPeople"], { projectId: String(e.project_id) }) : {};
@@ -76,6 +76,12 @@ export default async function ExpensePage({ params }: { params: Promise<{ id: st
       <ExpenseDashboard e={e} dash={dash} today={today} projectCurrency={String(e.project_currency)} canEdit={canEdit} />
 
       <Card>
+        <h2 id="note-justificatif" className="mb-3 scroll-mt-20 text-sm font-semibold">{t("finance.receipt.title")}</h2>
+        <ExpenseReceipt expenseId={id} status={status} canEdit={canEdit}
+          doc={e.document_id && e.doc_filename ? { id: String(e.document_id), filename: String(e.doc_filename), mime: String(e.doc_mime), size: Number(e.doc_size) } : null} />
+      </Card>
+
+      <Card className="mt-4">
         <h2 id="note-detail" className="mb-3 scroll-mt-20 text-sm font-semibold">{t("expenseDash.detail")}</h2>
         <dl className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
           {rows.map(([k, v]) => <div key={k} className="flex justify-between gap-3 border-b border-border/60 py-1"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}

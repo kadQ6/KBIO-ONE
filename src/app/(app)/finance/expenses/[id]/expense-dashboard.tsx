@@ -52,6 +52,7 @@ export async function ExpenseDashboard({ e, dash, today, projectCurrency, canEdi
     focus.push({ key: "approve", kind: waiting ? "po" : "action", title: t("expenseDash.f.approve", { amount: money(ttc.toNumber()) }),
       sub: t("expenseDash.f.approveSub", { days: age }), href: "#note-entete", cta: t("expenseDash.cta.decide") });
   }
+  if (canEdit && !e.document_id && status !== "rejetee") focus.push({ key: "receipt", kind: "action", title: t("expenseDash.f.receipt"), sub: t("expenseDash.f.receiptSub"), href: "#note-justificatif", cta: t("expenseDash.cta.attach") });
   if (canEdit && status === "approuvee") focus.push({ key: "pay", kind: "po", title: t("expenseDash.f.reimburse", { amount: money(ttc.toNumber()) }), sub: t("expenseDash.f.reimburseSub"), href: "#note-entete", cta: t("expenseDash.cta.reimburse") });
   if (vatLate) focus.push({ key: "vat", kind: "vat", title: t("expenseDash.f.vat", { amount: money(tax.toNumber()) }), sub: t(`enums.vatRecovery.${vatStatus}`), href: "/finance?view=tva&source=note", cta: t("expenseDash.cta.declare") });
   if (foreign && !e.fx_date && status !== "rejetee") focus.push({ key: "fx", kind: "action", title: t("expenseDash.f.fx", { from: ccy, to: projectCurrency }), sub: t("expenseDash.f.fxSub"), href: "#note-entete", cta: t("expenseDash.cta.open") });
@@ -59,6 +60,7 @@ export async function ExpenseDashboard({ e, dash, today, projectCurrency, canEdi
   const steps = [
     { key: "submitted", ok: true },
     { key: "person", ok: dash.hasPerson },
+    { key: "receipt", ok: !!e.document_id },
     { key: "approved", ok: accepted },
     { key: "reimbursed", ok: status === "remboursee" },
     ...(tax.gt(0) ? [{ key: "vat", ok: vatEligible && (vatStatus === "recuperee" || vatStatus === "non_recuperable") }] : []),

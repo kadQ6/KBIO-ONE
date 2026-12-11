@@ -86,6 +86,17 @@ test.describe("Achats — comparateur de devis", () => {
     await page.reload();
     await expect(input("Acquisition HT", supB)).toHaveValue("19000,00");
 
+    // 4 dimensions (2026-12-11) : technique, commerciale, logistique, cycle de vie ; douane comptée dans le coût rendu
+    for (const h of ["Technique", "Commerciale", "Logistique", "Cycle de vie"]) await expect(table.getByRole("columnheader", { name: h, exact: true })).toBeVisible();
+    await expect(table.getByRole("row", { name: /^Références/ })).toContainText("MON-100, PSE-200");
+    await expect(table.getByRole("row", { name: /^Conformité/ })).toContainText("Non évaluée");
+    // A = 18 000 + 2 500 transport + 1 000 douane = 21 500 > B 19 000 : écart +2 500
+    await input("Douane", supA).fill("1000");
+    await input("Douane", supA).press("Enter");
+    await expect(table.getByRole("row", { name: /Écart au moins-disant/ })).toContainText(new RegExp(`\\+2${sp}500,00`));
+    await expect(table.getByRole("row", { name: /Coût global 5 ans/ })).toContainText("Consommables ou maintenance non renseignés");
+    await expect(table.getByRole("row", { name: /Coût global 5 ans/ })).toContainText("Meilleur coût global");
+
     // Profil lecture : comparatif visible, aucune cellule modifiable
     await login(page, "lecture@exemple.test");
     await page.goto(url);

@@ -1,8 +1,8 @@
 "use client";
 
-import { DeleteButton, useRun } from "@/components/actions/use-run";
+import { ActionError, DeleteButton, useRun } from "@/components/actions/use-run";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -12,6 +12,7 @@ import type { Option } from "@/components/records/record-form";
 import {
   allocatePaymentAction, closeMonthAction, invoiceToPayrollAction, invoiceLinesFromPoAction, createBudgetAction, deleteFinanceRowAction, importBankStatementAction, reconcileAction,
   recordInvoicePaymentAction, setExpenseStatusAction, setInvoiceStatusAction, setPoStatusAction, setVatRecoveryAction, setVatRecoveryBulkAction, prefillPayrollLinesAction, setInvoicePersonAction, validateBudgetAction,
+  removeExpenseReceiptAction, uploadExpenseReceiptAction,
 } from "@/lib/actions/finance";
 import type { ActionState } from "@/lib/actions/result";
 import { PAYMENT_METHODS, VAT_RECOVERY_STATUSES, type VatRecoveryStatus } from "@/lib/domain/finance";
@@ -334,5 +335,50 @@ export function InvoicePersonPicker({ invoiceId, personId, options }: { invoiceI
       </Select>
       <InlineErr state={state} />
     </label>
+  );
+}
+
+/**
+ * Justificatif d'une note de frais (2026-12-11) : aperçu (photo) ou lien (PDF), ajout / remplacement par fichier ou appareil photo,
+ * retrait tant que la note est soumise. Les droits et l'état de la note sont revérifiés côté serveur.
+ */
+export function ExpenseReceipt({ expenseId, status, doc, canEdit }: {
+  expenseId: string; status: string; canEdit: boolean;
+  doc: { id: string; filename: string; mime: string; size: number } | null;
+}) {
+  const t = useTranslations("finance.receipt");
+  const { pending, state, run } = useRun();
+  const formRef = useRef<HTMLFormElement>(null);
+  const editable = canEdit && status !== "rejetee" && !(status === "remboursee" && doc);
+  const image = doc && doc.mime.startsWith("image/");
+  return (
+    <div className="space-y-3 text-sm">
+      {doc ? (
+        <div className="flex flex-wrap items-start gap-4">
+          {image && <a href={`/documents/${doc.id}`} className="block shrink-0" title={t("download")}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/documents/${doc.id}?inline=1`} alt={t("preview", { name: doc.filename })} className="h-40 max-w-56 rounded-md border border-border object-contain" />
+          </a>}
+          <div className="space-y-1">
+            <a href={`/documents/${doc.id}`} className="font-medium text-accent hover:underline">{doc.filename}</a>
+            <p className="text-xs text-muted">{t(image ? "kindImage" : "kindPdf")} · {t("size", { kb: Math.max(1, Math.round(doc.size / 1024)) })}</p>
+            {canEdit && status === "soumise" && (
+              <button type="button" disabled={pending} className="text-xs text-danger hover:underline" onClick={() => run(() => removeExpenseReceiptAction(expenseId))}>{t("remove")}</button>
+            )}
+          </div>
+        </div>
+      ) : <p className="text-muted">{t("missing")}</p>}
+      {editable && (
+        <form ref={formRef} className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
+          e.preventDefault(); const fd = new FormData(e.currentTarget);
+          run(() => uploadExpenseReceiptAction(expenseId, fd), () => formRef.current?.reset());
+        }}>
+          <Input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="h-9 max-w-72" aria-label={t("file")} />
+          <Button type="submit" size="sm" variant="outline" disabled={pending}>{pending ? t("sending") : t(doc ? "replace" : "add")}</Button>
+          <span className="text-xs text-muted">{t("hint")}</span>
+        </form>
+      )}
+      <ActionError state={state} />
+    </div>
   );
 }

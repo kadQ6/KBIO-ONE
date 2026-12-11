@@ -32,6 +32,25 @@ type View = (typeof VIEWS)[number];
  * Achats (module indépendant) : comparateur de devis (coûts rendus modifiables), commandes (tableau éditable type Excel), fournisseurs.
  * Les factures fournisseurs, leur paiement et la TVA restent dans Finances › Facturation (une seule saisie, un seul écran).
  */
+/** Comparateur 4 dimensions (2026-12-11) : données techniques, commerciales et cycle de vie d'un devis. */
+function quoteDimensions(q: Record<string, unknown>, qLines: Record<string, unknown>[]) {
+  const main = qLines.filter((l) => !l.is_option && !l.is_accessory);
+  const gross = main.reduce((s, l) => s.plus(D(String(l.quantity)).mul(String(l.unit_price))), D(0));
+  const net = main.reduce((s, l) => s.plus(lineNet(l as never)), D(0));
+  const uniq = (xs: unknown[]) => [...new Set(xs.filter((x): x is string => typeof x === "string" && x.trim() !== ""))];
+  const optNum = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return {
+    brandModels: uniq(main.map((l) => [l.brand, l.model].filter(Boolean).join(" ") || null)).slice(0, 6),
+    references: uniq(main.map((l) => l.reference)).slice(0, 8),
+    conformity: (q.conformity as string | null) ?? null, conformityNotes: (q.conformity_notes as string | null) ?? null, performance: (q.performance_notes as string | null) ?? null,
+    discountPct: gross.gt(0) ? gross.minus(net).div(gross).mul(100).toNumber() : null,
+    quantity: main.reduce((s, l) => s.plus(String(l.quantity)), D(0)).toNumber(), lineCount: main.length,
+    accessories: qLines.filter((l) => l.is_accessory).reduce((s, l) => s.plus(lineNet(l as never)), D(0)).toNumber(),
+    paymentTerms: (q.payment_terms as string | null) ?? null, afterSales: (q.after_sales as string | null) ?? null,
+    consumablesAnnual: optNum(q.consumables_annual), maintenanceAnnual: optNum(q.maintenance_annual),
+  };
+}
+
 export default async function PurchasesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requirePage("purchases.view");
   const sp = await searchParams;
@@ -74,7 +93,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
         GROUP BY o.id ORDER BY (o.stage IN ('gagne','perdu','abandonne')), max(q.created_at) DESC LIMIT 100` : [];
     const current = view === "comparateur" ? (consultations.find((c) => c.id === opp) ?? consultations[0]) : undefined;
     const cmp = current ? await loadComparisonData(tx, String(current.id)) : null;
-    const costs = current ? await tx`SELECT id, acquisition_amount::float8 AS acquisition, transport_amount::float8 AS transport, options_amount::float8 AS options
+    const costs = current ? await tx`SELECT id, acquisition_amount::float8 AS acquisition, transport_amount::float8 AS transport, options_amount::float8 AS options, customs_amount::float8 AS customs
         FROM supplier_quotes WHERE opportunity_id = ${String(current.id)}` : [];
     // Fournisseurs : commandes et devis par fournisseur (montants par devise, jamais additionnés entre devises)
     const suppliers = view === "fournisseurs" ? await tx`SELECT o.id, o.name, o.country,
@@ -113,6 +132,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
       acquisition: c?.acquisition === null || c?.acquisition === undefined ? null : Number(c.acquisition), transport: Number(c?.transport ?? 0), options: Number(c?.options ?? 0),
       leadTime: (q.lead_time_days as number | null) ?? null, warranty: (q.warranty_months as number | null) ?? null, incoterm: (q.incoterm as string | null) ?? null,
       transportIncluded: Boolean(q.transport_included), trainingIncluded: Boolean(q.training_included),
+      customs: Number(c?.customs ?? 0), customsIncluded: Boolean(q.customs_included),
+      ...quoteDimensions(q, qLines),
     };
   }) : [];
   const currencies = [...new Set([target, ...quotes.map((q) => q.currency)])];
