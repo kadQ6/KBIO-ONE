@@ -13,7 +13,8 @@ const STAGE_RAMP = ["bg-accent/25", "bg-accent/35", "bg-accent/45", "bg-accent/5
  * Business › Tableau de bord (2026-12-08) : pipeline pondéré, flux d'opportunités, transformation sur 12 mois,
  * offres en attente, ce qui est à faire maintenant, entonnoir par étape et prochaines échéances. Données réelles (RLS) uniquement.
  */
-export async function BusinessDashboard() {
+/** Périmètre global : entité et pays de l'opportunité. */
+export async function BusinessDashboard({ scope = {} }: { scope?: { entity?: string | null; country?: string | null } } = {}) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const timeZone = await getTimeZone();
@@ -22,44 +23,45 @@ export async function BusinessDashboard() {
   const stages = OPEN_STAGES as string[];
 
   const data = await dbAsCurrentUser(async (tx) => {
+    const inScope = tx`${scope.entity ? tx`o.legal_entity_id = ${scope.entity}` : tx`true`} AND ${scope.country ? tx`o.country = ${scope.country}` : tx`true`}`;
     const byStage = await tx`SELECT stage::text AS stage, currency, count(*)::int AS n,
         coalesce(sum(estimated_amount), 0)::text AS total,
         coalesce(sum(estimated_amount * coalesce(probability, 0) / 100.0), 0)::text AS weighted,
         count(*) FILTER (WHERE estimated_amount IS NULL)::int AS no_amount,
         count(*) FILTER (WHERE probability IS NULL)::int AS no_prob
-      FROM opportunities WHERE archived_at IS NULL AND stage::text IN ${tx(stages)} GROUP BY 1, 2`;
+      FROM opportunities o WHERE archived_at IS NULL AND stage::text IN ${tx(stages)} AND ${inScope} GROUP BY 1, 2`;
     const [flow] = await tx`SELECT
         count(*) FILTER (WHERE created_at >= ${mb.monthStart}::date)::int AS new_month,
         count(*) FILTER (WHERE created_at >= ${mb.prevStart}::date AND created_at < ${addDays(mb.prevSameDay, 1)}::date)::int AS new_prev
-      FROM opportunities WHERE archived_at IS NULL`;
+      FROM opportunities o WHERE archived_at IS NULL AND ${inScope}`;
     // Transformation : dernière clôture de chaque opportunité sur 12 mois glissants
     const [conv] = await tx`SELECT count(*) FILTER (WHERE x.to_stage = 'gagne')::int AS won, count(*)::int AS closed
       FROM (SELECT DISTINCT ON (h.opportunity_id) h.opportunity_id, h.to_stage::text AS to_stage
             FROM opportunity_stage_history h JOIN opportunities o ON o.id = h.opportunity_id
-            WHERE h.to_stage IN ('gagne','perdu','abandonne') AND h.changed_at >= now() - interval '12 months' AND o.archived_at IS NULL
+            WHERE h.to_stage IN ('gagne','perdu','abandonne') AND h.changed_at >= now() - interval '12 months' AND o.archived_at IS NULL AND ${inScope}
             ORDER BY h.opportunity_id, h.changed_at DESC) x`;
-    const goNoGo = await tx`SELECT id, title, deadline::text FROM opportunities
-      WHERE archived_at IS NULL AND stage = 'go_nogo' AND go_decision IS NULL ORDER BY deadline NULLS LAST, created_at LIMIT 20`;
-    const deadlines = await tx`SELECT id, title, deadline::text, stage::text AS stage FROM opportunities
-      WHERE archived_at IS NULL AND stage::text IN ${tx(stages)} AND deadline <= current_date + 7 ORDER BY deadline LIMIT 20`;
-    const lateNext = await tx`SELECT id, title, next_action, next_action_date::text FROM opportunities
-      WHERE archived_at IS NULL AND stage::text IN ${tx(stages)} AND next_action_date < current_date ORDER BY next_action_date LIMIT 20`;
+    const goNoGo = await tx`SELECT id, title, deadline::text FROM opportunities o
+      WHERE archived_at IS NULL AND ${inScope} AND stage = 'go_nogo' AND go_decision IS NULL ORDER BY deadline NULLS LAST, created_at LIMIT 20`;
+    const deadlines = await tx`SELECT id, title, deadline::text, stage::text AS stage FROM opportunities o
+      WHERE archived_at IS NULL AND ${inScope} AND stage::text IN ${tx(stages)} AND deadline <= current_date + 7 ORDER BY deadline LIMIT 20`;
+    const lateNext = await tx`SELECT id, title, next_action, next_action_date::text FROM opportunities o
+      WHERE archived_at IS NULL AND ${inScope} AND stage::text IN ${tx(stages)} AND next_action_date < current_date ORDER BY next_action_date LIMIT 20`;
     // Consultations dont la date de réponse est dépassée et où des fournisseurs n'ont pas répondu
     const lateRfq = await tx`SELECT r.id, r.title, r.due_date::text, o.id AS opp_id, o.title AS opp_title,
         (SELECT count(*)::int FROM rfq_suppliers s WHERE s.rfq_id = r.id AND s.status IN ('envoyee','relancee')) AS waiting
       FROM rfqs r JOIN opportunities o ON o.id = r.opportunity_id
-      WHERE o.archived_at IS NULL AND r.status = 'envoyee' AND r.due_date < current_date
+      WHERE o.archived_at IS NULL AND ${inScope} AND r.status = 'envoyee' AND r.due_date < current_date
         AND EXISTS (SELECT 1 FROM rfq_suppliers s WHERE s.rfq_id = r.id AND s.status IN ('envoyee','relancee'))
       ORDER BY r.due_date LIMIT 20`;
     const upcoming = await tx`SELECT id, kind, title, due::text AS due, opp_id FROM (
         SELECT o.id, 'deadline' AS kind, o.title, o.deadline AS due, o.id AS opp_id FROM opportunities o
-          WHERE o.archived_at IS NULL AND o.stage::text IN ${tx(stages)} AND o.deadline BETWEEN current_date AND current_date + 30
+          WHERE o.archived_at IS NULL AND ${inScope} AND o.stage::text IN ${tx(stages)} AND o.deadline BETWEEN current_date AND current_date + 30
         UNION ALL
         SELECT o.id, 'next_action', coalesce(o.next_action, o.title), o.next_action_date, o.id FROM opportunities o
-          WHERE o.archived_at IS NULL AND o.stage::text IN ${tx(stages)} AND o.next_action_date BETWEEN current_date AND current_date + 30
+          WHERE o.archived_at IS NULL AND ${inScope} AND o.stage::text IN ${tx(stages)} AND o.next_action_date BETWEEN current_date AND current_date + 30
         UNION ALL
         SELECT r.id, 'rfq', r.title, r.due_date, r.opportunity_id FROM rfqs r JOIN opportunities o ON o.id = r.opportunity_id
-          WHERE o.archived_at IS NULL AND r.status = 'envoyee' AND r.due_date BETWEEN current_date AND current_date + 30
+          WHERE o.archived_at IS NULL AND ${inScope} AND r.status = 'envoyee' AND r.due_date BETWEEN current_date AND current_date + 30
       ) x ORDER BY due, title LIMIT 8`;
     return { byStage, flow, conv, goNoGo, deadlines, lateNext, lateRfq, upcoming };
   });

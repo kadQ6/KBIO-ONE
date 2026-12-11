@@ -69,11 +69,13 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   // Barre « Fichiers » : type de données de la vue courante
   const ioKind: IoKind | null = view === "comparateur" ? "supplierQuote" : view === "commandes" ? "purchaseOrder" : view === "fournisseurs" ? "organization" : view === "fx" ? "fxRate" : null;
   if (view === "tableau") {
+    const dsc = await scopedFilters(sp, ["entity", "country", "project"] as const);
     return (
       <>
         <PageHeader title={t("purchases.title")} description={t("purchases.description")} />
         <ViewTabs label={t("purchases.title")} current={view} tabs={tabs} />
-        <PurchasesDashboard role={user.role} />
+        <ScopeNote applied={dsc.applied} />
+        <PurchasesDashboard role={user.role} scope={{ entity: dsc.entity, country: dsc.country, project: dsc.project }} />
       </>
     );
   }

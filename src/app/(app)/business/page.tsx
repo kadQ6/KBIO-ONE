@@ -44,7 +44,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const stage = (OPPORTUNITY_STAGES as readonly string[]).includes(sp.stage ?? "") ? sp.stage! : null;
   const tstatus = (TENDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null;
-  const sc = await scopedFilters(sp, view === "pipeline" ? ["entity", "country", "period"] as const : ["entity"] as const);
+  const sc = await scopedFilters(sp, view === "pipeline" ? ["entity", "country", "period"] as const : view === "tableau" ? ["entity", "country"] as const : ["entity"] as const);
   const entity = sc.entity;
   const since = periodStart(sc.period ?? null, await serverToday());
   const canEdit = can(user.role, "business.edit");
@@ -164,7 +164,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
       <ViewTabs label={t("business.title")} current={view}
         tabs={VIEWS.map((v) => ({ key: v, label: v === "tableau" ? t("businessDash.tab") : t(`business.views.${v}`), href: v === "tableau" ? "/business" : `/business?view=${v}` }))} />
 
-      {view === "tableau" && <BusinessDashboard />}
+      {view === "tableau" && <><ScopeNote applied={sc.applied} /><BusinessDashboard scope={{ entity: sc.entity, country: sc.country ?? null }} /></>}
 
       {view === "pipeline" && (
         <>

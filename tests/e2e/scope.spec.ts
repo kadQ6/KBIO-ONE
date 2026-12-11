@@ -39,6 +39,15 @@ test("périmètre : défini, indiqué partout, appliqué aux listes, remplacé p
     await page.goto("/business");
     await expect(page.locator("#perimetre [data-dim=entity]")).toContainText("DEMO-DJ");
 
+    // Tableaux de bord : périmètre appliqué et signalé
+    await page.goto("/projects");
+    await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
+    await expect(page.getByRole("link", { name: new RegExp(`SCP-FR-${id}`) })).toHaveCount(0);
+    await page.goto("/business");
+    await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
+    await page.goto("/purchases");
+    await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
+
     // Liste des projets : préfiltrée et signalée
     await page.goto(`/projects?view=liste&q=${id}`);
     await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");

@@ -22,7 +22,8 @@ type PO = { id: string; reference: string; status: string; project_id: string; c
  * Achats — tableau de bord (2026-12-08) : engagé du mois, commandes à approuver, en attente de livraison, facturé > commandé,
  * « À faire maintenant », principaux fournisseurs (12 mois) et flux demande → facturée. Données réelles ; jamais d'addition entre devises.
  */
-export async function PurchasesDashboard({ role }: { role: Role }) {
+/** scope : périmètre global (entité, pays, projet de la commande). */
+export async function PurchasesDashboard({ role, scope = {} }: { role: Role; scope?: { entity?: string | null; country?: string | null; project?: string | null } }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const today = await serverToday();
@@ -33,6 +34,8 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
   const canApprove = can(role, "purchases.approve");
 
   const { rows: pos, gaps } = await dbAsCurrentUser(async (tx) => {
+    const inScope = tx`${scope.entity ? tx`p.legal_entity_id = ${scope.entity}` : tx`true`} AND ${scope.country ? tx`p.country = ${scope.country}` : tx`true`}
+      AND ${scope.project ? tx`p.id = ${scope.project}` : tx`true`}`;
     // CTE matérialisées : commandes et lignes filtrées/agrégées d'abord, puis jointures (contrôle RLS évalué une fois par ligne)
     const rows = await tx`
       WITH po AS MATERIALIZED (
@@ -51,6 +54,7 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
         ${showInvoices ? tx`inv.invoiced::float8` : tx`NULL::float8`} AS invoiced
       FROM po JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id
         LEFT JOIN l ON l.po_id = po.id ${showInvoices ? tx`LEFT JOIN inv ON inv.po_id = po.id` : tx``}
+      WHERE ${inScope}
       ORDER BY po.day LIMIT 2000`;
     // Contrôle à trois voies (2026-12-11) : commandes dont au moins une ligne est facturée au-delà du reçu / commandé, à un autre prix ou sous une autre référence
     const gaps = showInvoices ? await tx`
@@ -63,7 +67,8 @@ export async function PurchasesDashboard({ role }: { role: Role }) {
         WHERE i.status = 'validee' AND i.direction = 'fournisseur' GROUP BY il.po_line_id)
       SELECT po.id, po.reference, o.name AS supplier, count(*)::int AS n
       FROM po_lines pl JOIN il ON il.po_line_id = pl.id JOIN purchase_orders po ON po.id = pl.po_id JOIN organizations o ON o.id = po.supplier_org_id
-      WHERE po.status <> 'annulee' AND (il.q > pl.received_qty OR il.q > pl.quantity OR il.price_gap OR il.ref_gap)
+        JOIN projects p ON p.id = po.project_id
+      WHERE po.status <> 'annulee' AND ${inScope} AND (il.q > pl.received_qty OR il.q > pl.quantity OR il.price_gap OR il.ref_gap)
       GROUP BY po.id, po.reference, o.name ORDER BY po.reference LIMIT 20` : [];
     return { rows: rows.map((r) => ({ ...r, amount: Number(r.amount), received: Number(r.received), invoiced: r.invoiced === null ? null : Number(r.invoiced) })) as unknown as PO[],
       gaps: gaps.map((g) => ({ id: String(g.id), reference: String(g.reference), supplier: String(g.supplier), n: Number(g.n) })) };

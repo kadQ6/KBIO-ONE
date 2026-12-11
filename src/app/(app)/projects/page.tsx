@@ -45,6 +45,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     : listAsked ? "portefeuille" : "tableau";
   if (view === "journal" || view === "actions" || view === "risques") return <CrossProjectView view={view} sp={sp} userId={user.userId} role={user.role} />;
   if (view === "tableau") {
+    const dsc = await scopedFilters(sp, ["entity", "country", "project"] as const);
     const options = canCreate ? await dbAsCurrentUser((tx) => loadOptions(tx, ["entities", "organizations", "users"])) : {};
     return (
       <>
@@ -52,7 +53,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           actions={<div className="flex flex-wrap gap-2"><DataMenu canImport={false} canDeposit={can(user.role, "inbox.use")} />
             {canCreate && <CreateRecordButton kind="project" title={t("projects.new")} label={t("projects.new")} options={options} />}</div>} />
         <ProjectTabs current="tableau" />
-        <ProjectsDashboard />
+        <ScopeNote applied={dsc.applied} />
+        <ProjectsDashboard scope={{ entity: dsc.entity, country: dsc.country, project: dsc.project }} />
       </>
     );
   }

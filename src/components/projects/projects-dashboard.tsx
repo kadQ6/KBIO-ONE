@@ -17,7 +17,10 @@ const HEALTH_DOT: Record<Health, string> = { critique: "bg-danger", vigilance: "
 const WEEKS = 8;
 const SHOWN = 18;
 
-export async function ProjectsDashboard() {
+/** Périmètre global : entité, pays, projet (la période ne s'applique pas à un état « en cours »). */
+export type DashScope = { entity?: string | null; country?: string | null; project?: string | null };
+
+export async function ProjectsDashboard({ scope = {} }: { scope?: DashScope } = {}) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const timeZone = await getTimeZone();
@@ -25,7 +28,10 @@ export async function ProjectsDashboard() {
   const ws = weekStart(today);
   const horizon = addDays(ws, WEEKS * 7);
 
+  const scoped = Boolean(scope.entity || scope.country || scope.project);
   const data = await dbAsCurrentUser(async (tx) => {
+    const inScope = tx`${scope.entity ? tx`p.legal_entity_id = ${scope.entity}` : tx`true`} AND ${scope.country ? tx`p.country = ${scope.country}` : tx`true`}
+      AND ${scope.project ? tx`p.id = ${scope.project}` : tx`true`}`;
     const projects = await tx`
       WITH ms AS MATERIALIZED (SELECT project_id, due_date, title FROM milestones WHERE status NOT IN ('atteint','annule')),
            ms_agg AS (SELECT project_id, count(*) FILTER (WHERE due_date < ${today}::date)::int AS late_ms, min(due_date) FILTER (WHERE due_date >= ${today}::date) AS next_due
@@ -36,23 +42,25 @@ export async function ProjectsDashboard() {
              coalesce(ms_agg.late_ms, 0) AS late_ms, ms_agg.next_due::text AS next_due, coalesce(rs.blocking, 0) AS blocking, coalesce(rk.crit_risks, 0) AS crit_risks
       FROM projects p
       LEFT JOIN ms_agg ON ms_agg.project_id = p.id LEFT JOIN rs ON rs.project_id = p.id LEFT JOIN rk ON rk.project_id = p.id
-      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') ORDER BY p.code LIMIT 500`;
+      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') AND ${inScope} ORDER BY p.code LIMIT 500`;
     const milestones = await tx`
       WITH m AS MATERIALIZED (SELECT id, title, due_date, project_id FROM milestones
         WHERE status NOT IN ('atteint','annule') AND due_date < ${horizon}::date)
       SELECT m.id, m.title, m.due_date::text AS due_date, p.id AS project_id, p.code FROM m JOIN projects p ON p.id = m.project_id
-      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') ORDER BY m.due_date LIMIT 2000`;
+      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') AND ${inScope} ORDER BY m.due_date LIMIT 2000`;
     const reservations = await tx`
       WITH r AS MATERIALIZED (SELECT id, title, created_at, project_id FROM reservations WHERE status <> 'levee' AND is_blocking)
       SELECT r.id, r.title, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
-      WHERE p.archived_at IS NULL ORDER BY r.created_at LIMIT 10`;
+      WHERE p.archived_at IS NULL AND ${inScope} ORDER BY r.created_at LIMIT 10`;
     const risks = await tx`
       WITH r AS MATERIALIZED (SELECT id, title, criticity, created_at, project_id FROM risks WHERE status <> 'clos' AND criticity >= 15)
       SELECT r.id, r.title, r.criticity, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
-      WHERE p.archived_at IS NULL AND p.status NOT IN ('cloture_final','annule') ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`;
+      WHERE p.archived_at IS NULL AND p.status NOT IN ('cloture_final','annule') AND ${inScope} ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`;
+    // Hors périmètre : toutes les actions visibles ; avec périmètre : celles des projets retenus seulement
     const [actions] = await tx`
-      WITH a AS MATERIALIZED (SELECT due_date FROM actions WHERE status IN ('a_faire','en_cours','bloquee'))
-      SELECT count(*)::int AS open, count(*) FILTER (WHERE due_date < ${today}::date)::int AS late FROM a`;
+      WITH a AS MATERIALIZED (SELECT due_date, project_id FROM actions WHERE status IN ('a_faire','en_cours','bloquee'))
+      SELECT count(*)::int AS open, count(*) FILTER (WHERE a.due_date < ${today}::date)::int AS late FROM a
+      ${scoped ? tx`JOIN projects p ON p.id = a.project_id WHERE ${inScope}` : tx``}`;
     return { projects, milestones, reservations, risks, actions };
   });
 
