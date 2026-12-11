@@ -57,8 +57,10 @@ for _ in $(seq "$ADDED"); do
 done
 git -C "$DIR" reset -q --keep "$PREV"
 if docker image inspect "kbio-one:prev-${PREV:0:12}" >/dev/null 2>&1; then docker image tag "kbio-one:prev-${PREV:0:12}" kbio-one:latest; fi
-docker compose up -d --no-build --remove-orphans
-if [ "$ROLLBACK_OK" = 1 ] && wait_health; then
+# Quelques essais : le port de l'ancien conteneur peut être libéré avec un léger retard
+STARTED=0
+for _ in 1 2 3; do docker compose up -d --no-build --remove-orphans && { STARTED=1; break; }; sleep 5; done
+if [ "$ROLLBACK_OK" = 1 ] && [ "$STARTED" = 1 ] && wait_health; then
   echo "Retour arrière terminé : version ${PREV:0:12} en service ($ADDED migration(s) annulée(s))."
 else
   echo "Retour arrière INCOMPLET. Restauration de la base depuis la sauvegarde d'avant mise à jour :"

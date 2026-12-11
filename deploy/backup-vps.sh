@@ -35,7 +35,10 @@ trap - ERR
 
 # Copie hors serveur (facultative). Un échec ici n'efface pas la sauvegarde locale ; il est signalé aux administrateurs.
 REMOTE="${KBIO_OFFSITE_REMOTE:-$(grep -s '^KBIO_OFFSITE_REMOTE=' .env | cut -d= -f2- || true)}"
-if [ "${KBIO_SKIP_OFFSITE:-}" = 1 ]; then exit 0; fi  # sauvegarde préalable à une mise à jour : état du soir inchangé
+if [ "${KBIO_SKIP_OFFSITE:-}" = 1 ]; then  # sauvegarde préalable à une mise à jour : état du soir gardé s'il existe
+  [ -f "$STATUS_DIR/backup-status.json" ] || status ok off
+  exit 0
+fi
 if [ -z "$REMOTE" ]; then status ok off; exit 0; fi
 OFFSITE=failed
 ENC="$OUT.tar.gpg"
