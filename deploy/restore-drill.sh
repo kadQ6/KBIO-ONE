@@ -41,9 +41,19 @@ echo "  restaurée : $R_SCHEMA"
 echo "  en service : $P_SCHEMA"
 echo "  données restaurées : $(docker exec "$NAME" psql -U kbio_owner -d kbio -Atc "$C")"
 echo "  données en service : $(docker compose exec -T db psql -U kbio_owner -d kbio -Atc "$C")"
+# Verdict : structure identique, ou sauvegarde antérieure à des migrations appliquées depuis (ex. sauvegarde préalable
+# à une mise à jour) : elle est alors valable si toutes ses migrations figurent dans la base en service.
+M="SELECT name FROM schema_migrations ORDER BY name"
+R_MIG=$(docker exec "$NAME" psql -U kbio_owner -d kbio -Atc "$M")
+P_MIG=$(docker compose exec -T db psql -U kbio_owner -d kbio -Atc "$M")
+LATER=$(comm -13 <(printf '%s\n' "$R_MIG") <(printf '%s\n' "$P_MIG") | grep . || true)
+UNKNOWN=$(comm -23 <(printf '%s\n' "$R_MIG") <(printf '%s\n' "$P_MIG") | grep . || true)
 if [ "$R_SCHEMA" = "$P_SCHEMA" ]; then
   echo "EXERCICE RÉUSSI : structure identique (les données en service peuvent avoir avancé depuis la sauvegarde)."
+elif [ -z "$UNKNOWN" ] && [ -n "$LATER" ]; then
+  echo "EXERCICE RÉUSSI : sauvegarde antérieure à $(echo "$LATER" | wc -l) migration(s) appliquée(s) depuis : $(echo "$LATER" | tr '\n' ' ')"
+  echo "  Une restauration réelle serait suivie de ces migrations (service migrate au démarrage)."
 else
-  echo "ÉCART de structure entre la sauvegarde et la base en service (normal seulement si une migration a eu lieu depuis)."
+  echo "ÉCART de structure entre la sauvegarde et la base en service : à examiner avant de compter sur cette sauvegarde."
   exit 1
 fi
