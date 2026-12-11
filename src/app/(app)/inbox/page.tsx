@@ -16,7 +16,7 @@ import { titled } from "@/i18n/metadata";
 export const generateMetadata = titled("inbox");
 export const dynamic = "force-dynamic";
 type SP = { view?: string; q?: string; page?: string; capture?: string };
-const VIEWS = ["tableau", "a_traiter", "rattache", "ignore", "brouillons"] as const;
+const VIEWS = ["tableau", "a_traiter", "rattache", "traite", "ignore", "brouillons"] as const;
 
 export default async function InboxPage({ searchParams }: { searchParams: Promise<SP> }) {
   await requirePage("inbox.use");

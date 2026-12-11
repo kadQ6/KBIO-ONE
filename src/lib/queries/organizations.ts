@@ -48,5 +48,29 @@ export async function loadOrganization(tx: Tx, id: string, s: OrgScope) {
     s.hr ? tx`SELECT id, full_name, job_title FROM hr_people WHERE employer_org_id = ${id} AND archived_at IS NULL ORDER BY full_name LIMIT 100` : none,
     tx`SELECT count(*)::int AS n FROM inbox_items WHERE organization_id = ${id}`,
   ]);
-  return { org, contacts, sites, opportunities, tenders, projects, contracts, invoices, orders, quotes, equipment, people, inboxCount: Number(inbox[0]?.n ?? 0) };
+  // 360° étendu (2026-12-11) : interventions (dont installations / mises en service), garanties, échanges
+  const isMaker = ((org.kinds as string[] | null) ?? []).some((k) => k === "fabricant" || k === "fournisseur");
+  const [interventions, warranties, exchanges] = await Promise.all([
+    s.biomedical ? tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on::text AS started_on, p.code AS project_code
+      FROM interventions i JOIN projects p ON p.id = i.project_id
+      WHERE p.client_org_id = ${id} OR EXISTS (SELECT 1 FROM intervention_equipment ie JOIN equipment e ON e.id = ie.equipment_id
+        WHERE ie.intervention_id = i.id AND (e.organization_id = ${id} OR (${isMaker} AND app.norm(e.manufacturer) = app.norm(${String(org.name)}))))
+      ORDER BY i.started_on DESC NULLS LAST, i.id LIMIT 50` : none,
+    // Garanties : parc du client, ou matériel dont le fabricant porte le nom de l'organisation (fournisseur / fabricant)
+    s.biomedical ? tx`SELECT id, code, designation, manufacturer, model, warranty_end::text AS warranty_end, organization_id = ${id} AS owned
+      FROM equipment WHERE archived_at IS NULL AND warranty_end IS NOT NULL
+        AND (organization_id = ${id} OR (${isMaker} AND app.norm(manufacturer) = app.norm(${String(org.name)})))
+      ORDER BY warranty_end LIMIT 100` : none,
+    // Échanges : éléments K'Inbox rattachés à l'organisation (RLS : les siens, ou rattachés à un projet visible) et journal des projets du client
+    tx`SELECT * FROM (
+        SELECT 'inbox' AS src, i.id, coalesce(i.subject, '') AS title, i.received_at::date::text AS day, i.source AS kind, NULL::uuid AS project_id
+          FROM inbox_items i WHERE i.organization_id = ${id}
+        UNION ALL
+        SELECT 'journal', a.id, coalesce(a.title, left(a.body, 120)), a.occurred_on::text, a.kind, a.project_id
+          FROM activities a JOIN projects p ON p.id = a.project_id
+          WHERE p.client_org_id = ${id} AND a.kind IN ('email','reunion','visite','document','decision')
+      ) x ORDER BY day DESC LIMIT 30`,
+  ]);
+  return { org, contacts, sites, opportunities, tenders, projects, contracts, invoices, orders, quotes, equipment, people, inboxCount: Number(inbox[0]?.n ?? 0),
+    interventions, warranties, exchanges };
 }

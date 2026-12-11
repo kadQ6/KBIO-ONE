@@ -724,7 +724,8 @@
     "inboxStatus": {
       "a_traiter": "À traiter",
       "rattache": "Rattaché",
-      "ignore": "Ignoré"
+      "ignore": "Ignoré",
+      "traite": "Traité"
     },
     "connectionStatus": {
       "non_teste": "Non testée",
@@ -1940,12 +1941,14 @@
       "a_traiter": "À traiter",
       "rattache": "Rattachés",
       "ignore": "Ignorés",
-      "brouillons": "Emails préparés"
+      "brouillons": "Emails préparés",
+      "traite": "Traités"
     },
     "empty": {
       "a_traiter": "Rien à traiter.",
       "rattache": "Aucun élément rattaché.",
-      "ignore": "Aucun élément ignoré."
+      "ignore": "Aucun élément ignoré.",
+      "traite": "Aucun élément traité."
     },
     "capture": {
       "button": "Importer dans l'Inbox",
@@ -2115,6 +2118,71 @@
         "courrier": "Courrier",
         "fiche_technique": "Fiche technique",
         "autre": "Autre"
+      }
+    },
+    "outcome": {
+      "title": "Issue",
+      "choose": "Que faire de cet élément ?",
+      "proposed": "proposée",
+      "open": "Ouvrir la fiche",
+      "already": "Une fiche a déjà été créée depuis cet élément.",
+      "extracted": "Détecté (à vérifier) : montant {amount} · date {date} · n° {number}",
+      "k": {
+        "prospect": "Nouveau prospect",
+        "devis_fournisseur": "Devis fournisseur",
+        "facture": "Facture à traiter",
+        "action_projet": "Action projet",
+        "rapport_technique": "Rapport technique",
+        "depense": "Dépense et justificatif"
+      },
+      "create": {
+        "prospect": "Créer l'opportunité",
+        "devis_fournisseur": "Créer le devis fournisseur",
+        "facture": "Créer la facture (brouillon)",
+        "action_projet": "Créer l'action",
+        "rapport_technique": "Classer le rapport",
+        "depense": "Créer la note de frais"
+      },
+      "done": {
+        "prospect": "Opportunité créée.",
+        "devis_fournisseur": "Devis fournisseur créé, pièce jointe rattachée.",
+        "facture": "Facture fournisseur créée en brouillon, pièce jointe rattachée.",
+        "action_projet": "Action créée sur le projet.",
+        "rapport_technique": "Rapport classé au journal du projet.",
+        "depense": "Note de frais créée (soumise), justificatif joint."
+      },
+      "hint": {
+        "prospect": "Crée une opportunité au stade « Détecté » dans Business ; le texte du message est repris en description.",
+        "devis_fournisseur": "Crée un devis dans l'opportunité choisie ; les lignes s'importent ensuite depuis l'onglet Devis.",
+        "facture": "Crée une facture fournisseur en brouillon : à contrôler puis valider dans Finances.",
+        "action_projet": "Crée une action « À faire » sur le projet.",
+        "rapport_technique": "Ajoute une entrée « Document » au journal du projet et range les pièces dans la fiche équipement choisie.",
+        "depense": "Crée une note de frais soumise à votre nom ; la pièce PDF ou photo devient le justificatif."
+      },
+      "f": {
+        "title": "Intitulé",
+        "label": "Libellé",
+        "legal_entity_id": "Entité",
+        "client_org_id": "Client",
+        "currency": "Devise",
+        "estimated_amount": "Montant estimé",
+        "deadline": "Date limite",
+        "opportunity_id": "Opportunité",
+        "supplier_org_id": "Fournisseur",
+        "quote_ref": "Référence du devis",
+        "quote_date": "Date du devis",
+        "project_id": "Projet",
+        "org_id": "Fournisseur",
+        "number": "Numéro de facture",
+        "issue_date": "Date de facture",
+        "due_date": "Échéance",
+        "amount_ht": "Montant HT",
+        "tax_amount": "TVA",
+        "priority": "Priorité",
+        "equipment_id": "Équipement",
+        "category": "Catégorie",
+        "spent_on": "Date de la dépense",
+        "amount_ttc": "Montant TTC"
       }
     }
   },
@@ -3915,7 +3983,14 @@
     "people": "Intervenants externes",
     "dirClient": "Client",
     "dirSupplier": "Fournisseur",
-    "open360": "Ouvrir la fiche"
+    "open360": "Ouvrir la fiche",
+    "installations": "Installations et mises en service",
+    "interventions": "Interventions",
+    "warranties": "Garanties",
+    "byMaker": "par fabricant",
+    "warrantyEnded": "Échue le {date}",
+    "warrantyUntil": "Jusqu'au {date} ({n} j)",
+    "exchanges": "Échanges"
   },
   "orgDash": {
     "opportunities": "Opportunités ouvertes",

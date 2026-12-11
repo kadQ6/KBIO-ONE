@@ -10,7 +10,9 @@ import { aiStatus } from "@/lib/ai/client";
 import type { Extraction } from "@/lib/ai/features";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
-import { emailOf, replySubject, type Suggestion } from "@/lib/domain/inbox";
+import { classifyInbox, emailOf, replySubject, INBOX_OUTCOMES, type InboxOutcome, type Suggestion } from "@/lib/domain/inbox";
+import { OutcomeForm } from "@/components/inbox/outcome-form";
+import { can } from "@/lib/auth/permissions";
 import { loadOptions } from "@/lib/queries/options";
 import { titled } from "@/i18n/metadata";
 import { OrgLink } from "@/components/ui/org-link";
@@ -21,7 +23,7 @@ export const generateMetadata = titled("inbox");
 export const dynamic = "force-dynamic";
 
 export default async function InboxItemPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePage("inbox.use");
+  const user = await requirePage("inbox.use");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const t = await getTranslations();
@@ -30,9 +32,10 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
 
   const data = await dbAsCurrentUser(async (tx, u) => {
     const [it] = await tx`SELECT i.*, p.code AS project_code, p.title AS project_title, o.name AS org_name, e.code AS eq_code,
-        concat_ws(' ', c.first_name, c.last_name) AS contact_name, pu.full_name AS processed_name
+        concat_ws(' ', c.first_name, c.last_name) AS contact_name, pu.full_name AS processed_name, sq.opportunity_id AS created_opp
       FROM inbox_items i LEFT JOIN projects p ON p.id = i.project_id LEFT JOIN organizations o ON o.id = i.organization_id
       LEFT JOIN contacts c ON c.id = i.contact_id LEFT JOIN equipment e ON e.id = i.equipment_id LEFT JOIN users pu ON pu.id = i.processed_by
+      LEFT JOIN supplier_quotes sq ON i.created_kind = 'supplier_quote' AND sq.id = i.created_id
       WHERE i.id = ${id}`;
     if (!it) return null;
     const mine = it.owner_id === u.userId;
@@ -46,8 +49,17 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
         WHERE archived_at IS NULL AND status NOT IN ('cloture_final','annule') AND app.project_write_ok(tenant_id, id) ORDER BY code LIMIT 1000`).map((r) => ({ value: String(r.value), label: String(r.label) })),
       ...(await loadOptions(tx, ["organizations", "contacts", "equipment"])),
     } : null;
+    // Issues (2026-12-11) : type de l'expéditeur pour la classification, options des formulaires de création
+    const senderOrgId = (s.organization_id as string | null) ?? (it.organization_id as string | null);
+    const [senderOrg] = senderOrgId ? await tx`SELECT kinds FROM organizations WHERE id = ${senderOrgId}` : [];
+    const outcomeOptions = mine && !it.created_id ? {
+      ...(await loadOptions(tx, ["entities", "organizations", "suppliers", "opportunities"])),
+      // Projets visibles (RLS) : la création reste contrôlée par la RLS du module (finances, actions, journal)
+      projects: (await tx`SELECT id AS value, code || ' — ' || title AS label FROM projects WHERE archived_at IS NULL AND status NOT IN ('cloture_final','annule')
+        ORDER BY code LIMIT 1000`).map((r) => ({ value: String(r.value), label: String(r.label) })),
+    } : null;
     const drafts = mine ? await tx`SELECT id, subject, status, sent_at FROM email_drafts WHERE inbox_item_id = ${id} ORDER BY created_at DESC` : [];
-    return { it, mine, atts, s, sugProjects, options, drafts, ai: mine ? (await aiStatus(tx)).ok : false };
+    return { it, mine, atts, s, sugProjects, options, drafts, senderKinds: (senderOrg?.kinds as string[] | undefined) ?? [], outcomeOptions, ai: mine ? (await aiStatus(tx)).ok : false };
   });
   if (!data) notFound();
   const { it, mine, atts, s, sugProjects, options, ai } = data;
@@ -55,6 +67,21 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
   const top = s.projects?.[0]?.id;
   const topCode = sugProjects.find((x) => x.id === top)?.code as string | undefined ?? null;
   const reasonText = (r: { kind: string; value: string }) => t(`inbox.reason.${r.kind}`, { value: r.value });
+  // Classification déterministe (proposition) + extraction ; l'extraction IA, si présente et validée par l'utilisateur, n'est pas utilisée ici
+  const cls = classifyInbox({ subject: it.subject as string | null, body: it.body_text as string | null, sender: it.sender as string | null,
+    filenames: atts.map((a) => String(a.filename)), mimeTypes: atts.map((a) => String(a.mime_type)), senderKinds: data.senderKinds });
+  const today = await serverToday();
+  const allowed = INBOX_OUTCOMES.filter((o) => can(user.role, o === "prospect" || o === "devis_fournisseur" ? "business.edit" : o === "facture" || o === "depense" ? "finance.edit" : "inbox.use")) as InboxOutcome[];
+  const ccy = cls.extracted.currency ?? "EUR";
+  const subj = String(it.subject ?? "").slice(0, 300);
+  const outcomeDefaults: Record<string, string | null> = {
+    title: subj || null, label: subj ? subj.slice(0, 500) : null, currency: ccy, estimated_amount: cls.extracted.amount,
+    client_org_id: s.organization_id ?? null, supplier_org_id: s.organization_id ?? null, org_id: s.organization_id ?? null,
+    project_id: top && data.outcomeOptions?.projects.some((p) => p.value === top) ? top : null, equipment_id: s.equipment_ids?.[0] ?? null,
+    number: cls.extracted.number, quote_ref: cls.extracted.number, issue_date: cls.extracted.date ?? today, quote_date: cls.extracted.date, spent_on: cls.extracted.date ?? today,
+    amount_ht: cls.extracted.amount && cls.extracted.taxAmount ? String((Number(cls.extracted.amount) - Number(cls.extracted.taxAmount)).toFixed(2)) : cls.extracted.amount,
+    amount_ttc: cls.extracted.amount, tax_amount: cls.extracted.taxAmount, category: /taxi|uber|train|vol|billet|péage|parking|carburant/i.test(subj) ? "transport" : /hôtel|hotel/i.test(subj) ? "hebergement" : /restaurant|repas/i.test(subj) ? "repas" : "autre",
+  };
 
   return (
     <>
@@ -88,6 +115,21 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
           </Card>
         </div>
         <div className="space-y-4 xl:col-span-2">
+          {mine && it.status !== "ignore" && (
+            <Card id="issue" className="scroll-mt-20 space-y-2 text-sm">
+              <h2 className="flex flex-wrap items-center gap-2 font-semibold">{t("inbox.outcome.title")}
+                {!it.created_id && <><Badge tone="accent">{t(`inbox.outcome.k.${cls.outcome}`)}</Badge><StatusBadge kind="confidence" value={cls.confidence} /></>}</h2>
+              {it.created_id ? (
+                <p>{t(`inbox.outcome.done.${it.outcome}`)} <Link href={createdHref(it)} className="text-accent hover:underline">{t("inbox.outcome.open")}</Link></p>
+              ) : <>
+                <p className="text-xs text-muted">{t("inbox.outcome.extracted", {
+                  amount: cls.extracted.amount ? `${cls.extracted.amount} ${cls.extracted.currency ?? ""}`.trim() : "—", date: cls.extracted.date ?? "—", number: cls.extracted.number ?? "—" })}</p>
+                {data.outcomeOptions && <OutcomeForm itemId={id} proposed={cls.outcome} allowed={allowed} defaults={outcomeDefaults}
+                  options={{ projects: data.outcomeOptions.projects, organizations: data.outcomeOptions.organizations ?? [], suppliers: data.outcomeOptions.suppliers ?? [],
+                    entities: data.outcomeOptions.entities ?? [], opportunities: data.outcomeOptions.opportunities ?? [], equipment: options?.equipment ?? [] }} />}
+              </>}
+            </Card>
+          )}
           {it.status === "rattache" && (
             <Card className="space-y-1 text-sm">
               <h2 className="font-semibold">{t("inbox.item.attachedTitle")}</h2>
@@ -158,4 +200,18 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
       </div>
     </>
   );
+}
+
+/** Lien vers la fiche créée depuis l'élément (issue validée). */
+function createdHref(it: Record<string, unknown>): string {
+  const id = String(it.created_id);
+  switch (it.created_kind) {
+    case "opportunity": return `/business/opportunities/${id}`;
+    case "invoice": return `/finance/invoices/${id}`;
+    case "expense": return `/finance/expenses/${id}`;
+    case "action": return `/projects/${it.project_id}?tab=actions`;
+    case "activity": return `/projects/${it.project_id}?tab=journal`;
+    case "supplier_quote": return it.created_opp ? `/business/opportunities/${it.created_opp}?tab=devis` : "/business";
+    default: return "/business";
+  }
 }

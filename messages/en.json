@@ -724,7 +724,8 @@
     "inboxStatus": {
       "a_traiter": "To process",
       "rattache": "Filed",
-      "ignore": "Ignored"
+      "ignore": "Ignored",
+      "traite": "Processed"
     },
     "connectionStatus": {
       "non_teste": "Not tested",
@@ -1940,12 +1941,14 @@
       "a_traiter": "To process",
       "rattache": "Filed",
       "ignore": "Ignored",
-      "brouillons": "Prepared emails"
+      "brouillons": "Prepared emails",
+      "traite": "Processed"
     },
     "empty": {
       "a_traiter": "Nothing to process.",
       "rattache": "No filed items.",
-      "ignore": "No ignored items."
+      "ignore": "No ignored items.",
+      "traite": "No processed item."
     },
     "capture": {
       "button": "Import into Inbox",
@@ -2115,6 +2118,71 @@
         "courrier": "Letter",
         "fiche_technique": "Data sheet",
         "autre": "Other"
+      }
+    },
+    "outcome": {
+      "title": "Outcome",
+      "choose": "What should happen with this item?",
+      "proposed": "suggested",
+      "open": "Open the record",
+      "already": "A record has already been created from this item.",
+      "extracted": "Detected (to check): amount {amount} · date {date} · no. {number}",
+      "k": {
+        "prospect": "New prospect",
+        "devis_fournisseur": "Supplier quote",
+        "facture": "Invoice to process",
+        "action_projet": "Project action",
+        "rapport_technique": "Technical report",
+        "depense": "Expense and receipt"
+      },
+      "create": {
+        "prospect": "Create the opportunity",
+        "devis_fournisseur": "Create the supplier quote",
+        "facture": "Create the invoice (draft)",
+        "action_projet": "Create the action",
+        "rapport_technique": "File the report",
+        "depense": "Create the expense note"
+      },
+      "done": {
+        "prospect": "Opportunity created.",
+        "devis_fournisseur": "Supplier quote created, attachment linked.",
+        "facture": "Supplier invoice created as draft, attachment linked.",
+        "action_projet": "Action created on the project.",
+        "rapport_technique": "Report filed in the project log.",
+        "depense": "Expense note created (submitted), receipt attached."
+      },
+      "hint": {
+        "prospect": "Creates an opportunity at the \"Detected\" stage in Business; the message text becomes the description.",
+        "devis_fournisseur": "Creates a quote in the chosen opportunity; lines are then imported from the Quotes tab.",
+        "facture": "Creates a draft supplier invoice: check it then validate it in Finance.",
+        "action_projet": "Creates a to-do action on the project.",
+        "rapport_technique": "Adds a \"Document\" entry to the project log and files attachments on the chosen equipment.",
+        "depense": "Creates a submitted expense note in your name; the PDF or photo becomes the receipt."
+      },
+      "f": {
+        "title": "Title",
+        "label": "Label",
+        "legal_entity_id": "Entity",
+        "client_org_id": "Customer",
+        "currency": "Currency",
+        "estimated_amount": "Estimated amount",
+        "deadline": "Deadline",
+        "opportunity_id": "Opportunity",
+        "supplier_org_id": "Supplier",
+        "quote_ref": "Quote reference",
+        "quote_date": "Quote date",
+        "project_id": "Project",
+        "org_id": "Supplier",
+        "number": "Invoice number",
+        "issue_date": "Invoice date",
+        "due_date": "Due date",
+        "amount_ht": "Amount excl. tax",
+        "tax_amount": "VAT",
+        "priority": "Priority",
+        "equipment_id": "Equipment",
+        "category": "Category",
+        "spent_on": "Expense date",
+        "amount_ttc": "Amount incl. tax"
       }
     }
   },
@@ -3915,7 +3983,14 @@
     "people": "External staff",
     "dirClient": "Customer",
     "dirSupplier": "Supplier",
-    "open360": "Open record"
+    "open360": "Open record",
+    "installations": "Installations and commissioning",
+    "interventions": "Interventions",
+    "warranties": "Warranties",
+    "byMaker": "by manufacturer",
+    "warrantyEnded": "Ended on {date}",
+    "warrantyUntil": "Until {date} ({n} d)",
+    "exchanges": "Exchanges"
   },
   "orgDash": {
     "opportunities": "Open opportunities",

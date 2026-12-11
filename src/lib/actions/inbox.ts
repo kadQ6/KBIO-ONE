@@ -217,3 +217,96 @@ export async function deleteExternalLinkAction(id: string): Promise<ActionState>
     return { ok: true };
   } catch (e) { return mapError(e); }
 }
+
+/* ------------------------------------------------------------------ Issues validées (2026-12-11) */
+const optStr = (max: number) => z.string().trim().max(max).nullish().transform((v) => v || null);
+const reqStr = (max: number) => z.string().trim().min(1).max(max);
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const optDay = day.nullish().or(z.literal("")).transform((v) => v || null);
+const amount = z.string().trim().transform((v) => v.replace(/[\s  ]/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/));
+const optAmount = z.string().trim().nullish().transform((v) => (v ? v.replace(/[\s  ]/g, "").replace(",", ".") : null)).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/).nullable());
+const ccy = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
+const OUTCOME_SCHEMAS = {
+  prospect: z.object({ title: reqStr(300), legal_entity_id: uuid, client_org_id: optId, currency: ccy, estimated_amount: optAmount, deadline: optDay }),
+  devis_fournisseur: z.object({ opportunity_id: uuid, supplier_org_id: uuid, currency: ccy, quote_ref: optStr(200), quote_date: optDay }),
+  facture: z.object({ project_id: uuid, org_id: uuid, number: reqStr(100), issue_date: day, due_date: optDay, currency: ccy, amount_ht: amount, tax_amount: optAmount }),
+  action_projet: z.object({ project_id: uuid, title: reqStr(300), due_date: optDay, priority: z.coerce.number().int().min(1).max(4) }),
+  rapport_technique: z.object({ project_id: uuid, equipment_id: optId, title: reqStr(300) }),
+  depense: z.object({ project_id: uuid, spent_on: day, category: z.enum(["transport", "hebergement", "repas", "materiel", "autre"]), label: reqStr(500), currency: ccy, amount_ttc: amount, tax_amount: optAmount }),
+} as const;
+const OUTCOME_CAPABILITY = { prospect: "business.edit", devis_fournisseur: "business.edit", facture: "finance.edit", action_projet: "inbox.use", rapport_technique: "inbox.use", depense: "finance.edit" } as const;
+type Outcome = keyof typeof OUTCOME_SCHEMAS;
+
+/**
+ * Statut : « rattaché » pour l'action et le rapport (contenu du projet, droit d'écriture projet requis), « traité » sinon (la fiche vit dans son module).
+ * Validation utilisateur d'une issue K'Inbox : crée la fiche dans le module concerné (opportunité, devis fournisseur, facture fournisseur
+ * en brouillon, action, entrée de journal, note de frais soumise), rattache la pièce et marque l'élément traité. Droits : capacité du module + RLS.
+ */
+export async function convertInboxItemAction(id: string, outcome: string, _: ActionState, form: FormData): Promise<ActionState> {
+  try {
+    const kind = z.enum(Object.keys(OUTCOME_SCHEMAS) as [Outcome, ...Outcome[]]).parse(outcome);
+    await requireCapability(OUTCOME_CAPABILITY[kind]);
+    const itemId = uuid.parse(id);
+    const raw = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
+    const parsed = OUTCOME_SCHEMAS[kind].safeParse(raw);
+    if (!parsed.success) return { error: "errors.validation", fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
+    const v = parsed.data as unknown as Record<"amount_ht" | "amount_ttc" | "category" | "client_org_id" | "currency" | "deadline" | "due_date" | "equipment_id" | "estimated_amount" | "issue_date" | "label" | "legal_entity_id" | "number" | "opportunity_id" | "org_id" | "priority" | "project_id" | "quote_date" | "quote_ref" | "spent_on" | "supplier_org_id" | "tax_amount" | "title", string | number | null>;
+    const out = await dbAsCurrentUser(async (tx, u) => {
+      const [it] = await tx`SELECT * FROM inbox_items WHERE id = ${itemId} AND owner_id = ${u.userId} FOR UPDATE`;
+      if (!it) throw new Error("introuvable");
+      if (it.created_id) throw new Error("deja");
+      const atts = await tx`SELECT a.document_id, a.filename, a.is_original, d.mime_type FROM inbox_attachments a JOIN documents d ON d.id = a.document_id
+        WHERE a.inbox_item_id = ${itemId} ORDER BY a.is_original, a.filename`;
+      // Pièce principale : pièce jointe (PDF puis image) ; à défaut l'original (fichier déposé ou message)
+      const pick = (pred: (m: string) => boolean) => atts.find((a) => (!a.is_original || it.source === "fichier") && pred(String(a.mime_type)));
+      const doc = (pick((m) => m === "application/pdf") ?? pick((m) => m.startsWith("image/")) ?? pick(() => true) ?? atts[0])?.document_id as string | undefined;
+      const receipt = (pick((m) => m === "application/pdf") ?? pick((m) => /^image\/(jpeg|png|webp)$/.test(m)))?.document_id as string | undefined;
+      const excerpt = [it.sender ? `De : ${it.sender}` : null, it.body_text ? String(it.body_text).slice(0, 3000) : null, `Source : K'Inbox (${it.source})`].filter(Boolean).join("\n\n");
+      const newId = randomUUID();
+      let createdKind: string, project: string | null = null, href: string;
+      switch (kind) {
+        case "prospect":
+          await tx`INSERT INTO opportunities (id, tenant_id, title, legal_entity_id, client_org_id, currency, estimated_amount, deadline, description, owner_id)
+            VALUES (${newId}, ${u.tenantId}, ${v.title}, ${v.legal_entity_id}, ${v.client_org_id}, ${v.currency}, ${v.estimated_amount}, ${v.deadline}, ${excerpt.slice(0, 10000)}, ${u.userId})`;
+          createdKind = "opportunity"; href = `/business/opportunities/${newId}`; break;
+        case "devis_fournisseur":
+          await tx`INSERT INTO supplier_quotes (id, tenant_id, opportunity_id, supplier_org_id, currency, quote_ref, quote_date, document_id)
+            VALUES (${newId}, ${u.tenantId}, ${v.opportunity_id}, ${v.supplier_org_id}, ${v.currency}, ${v.quote_ref}, ${v.quote_date}, ${doc ?? null})`;
+          createdKind = "supplier_quote"; href = `/business/opportunities/${v.opportunity_id}?tab=devis`; break;
+        case "facture":
+          await tx`INSERT INTO invoices (id, tenant_id, project_id, direction, org_id, number, issue_date, due_date, currency, amount_ht, tax_amount, status, document_id, notes)
+            VALUES (${newId}, ${u.tenantId}, ${v.project_id}, 'fournisseur', ${v.org_id}, ${v.number}, ${v.issue_date}, ${v.due_date}, ${v.currency}, ${v.amount_ht}, ${v.tax_amount ?? "0"},
+              'brouillon', ${doc ?? null}, ${"Créée depuis K'Inbox"})`;
+          createdKind = "invoice"; project = String(v.project_id); href = `/finance/invoices/${newId}`; break;
+        case "action_projet":
+          await tx`INSERT INTO actions (id, tenant_id, project_id, title, due_date, priority, description)
+            VALUES (${newId}, ${u.tenantId}, ${v.project_id}, ${v.title}, ${v.due_date}, ${v.priority}, ${excerpt.slice(0, 5000)})`;
+          createdKind = "action"; project = String(v.project_id); href = `/projects/${v.project_id}?tab=actions`; break;
+        case "rapport_technique":
+          await tx`INSERT INTO activities (id, tenant_id, project_id, kind, occurred_on, title, body)
+            VALUES (${newId}, ${u.tenantId}, ${v.project_id}, 'document', ${new Date(String(it.received_at)).toISOString().slice(0, 10)}, ${v.title}, ${excerpt.slice(0, 20000)})`;
+          if (v.equipment_id) for (const a of atts.filter((x) => !x.is_original || it.source === "fichier")) {
+            await tx`INSERT INTO equipment_documents (tenant_id, equipment_id, document_id, caption) VALUES (${u.tenantId}, ${v.equipment_id}, ${a.document_id}, ${String(a.filename).slice(0, 300)})
+              ON CONFLICT (equipment_id, document_id) DO NOTHING`;
+          }
+          createdKind = "activity"; project = String(v.project_id); href = `/projects/${v.project_id}?tab=journal`; break;
+        case "depense":
+          await tx`INSERT INTO expenses (id, tenant_id, project_id, employee_id, spent_on, category, label, currency, amount_ttc, tax_amount, document_id)
+            VALUES (${newId}, ${u.tenantId}, ${v.project_id}, ${u.userId}, ${v.spent_on}, ${v.category}, ${v.label}, ${v.currency}, ${v.amount_ttc}, ${v.tax_amount ?? "0"}, ${receipt ?? null})`;
+          createdKind = "expense"; project = String(v.project_id); href = `/finance/expenses/${newId}`; break;
+      }
+      await tx`UPDATE inbox_items SET outcome = ${kind}, created_kind = ${createdKind}, created_id = ${newId},
+        status = ${kind === "action_projet" || kind === "rapport_technique" ? "rattache" : "traite"}, project_id = coalesce(${project}::uuid, project_id),
+        activity_id = ${kind === "rapport_technique" ? newId : it.activity_id ?? null},
+        equipment_id = coalesce(${(v.equipment_id as string | null) ?? null}::uuid, equipment_id) WHERE id = ${itemId}`;
+      return { href, project };
+    });
+    refresh(`/inbox/${itemId}`, ...(out.project ? [`/projects/${out.project}`] : []), "/business", "/finance");
+    return { ok: true, data: { href: out.href } };
+  } catch (e) {
+    if (e instanceof Error && e.message === "introuvable") return { error: "errors.forbidden" };
+    if (e instanceof Error && e.message === "deja") return { error: "inbox.outcome.already" };
+    if (/Rattachement interdit/.test(String((e as Error)?.message))) return { error: "inbox.err.projectForbidden" };
+    return mapError(e);
+  }
+}

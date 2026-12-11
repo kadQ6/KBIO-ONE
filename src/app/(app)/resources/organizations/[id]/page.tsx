@@ -217,6 +217,53 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
         </Panel>
       )}
 
+      {scope.biomedical && data.interventions.length > 0 && (() => {
+        const inst = data.interventions.filter((r) => ((r.types as string[]) ?? []).some((k) => k === "installation" || k === "mes"));
+        const table = (rows: R[]) => <DataTable rows={rows} rowKey={(r) => String(r.id)} columns={[
+          { key: "code", header: t("fields.code"), render: (r) => <Link className="font-mono text-accent hover:underline" href={`/biomedical/interventions/${String(r.id)}`}>{String(r.code)}</Link> },
+          { key: "title", header: t("fields.title"), render: (r) => <>{String(r.title)}<span className="block text-xs text-muted">{((r.types as string[]) ?? []).map((k) => t(`enums.interventionType.${k}`)).join(" · ")} · {String(r.project_code)}</span></> },
+          { key: "d", header: t("fields.started_on"), hideOnMobile: true, render: (r) => d(r.started_on) },
+          { key: "st", header: t("fields.status"), render: (r) => <StatusBadge kind="interventionStatus" value={String(r.status)} /> },
+        ]} />;
+        return <>
+          {inst.length > 0 && <Panel id="org-installations" title={`${t("org.installations")} (${inst.length})`} className="mt-4">{table(inst)}</Panel>}
+          <Panel id="org-interventions" title={`${t("org.interventions")} (${data.interventions.length >= 50 ? "50+" : data.interventions.length})`} className="mt-4">{table(data.interventions)}</Panel>
+        </>;
+      })()}
+
+      {scope.biomedical && data.warranties.length > 0 && (
+        <Panel id="org-garanties" title={`${t("org.warranties")} (${data.warranties.length})`} className="mt-4">
+          <ul className="divide-y divide-border text-sm">
+            {data.warranties.map((w) => {
+              const end = String(w.warranty_end);
+              const days = Math.round((Date.parse(`${end}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
+              return (
+                <li key={String(w.id)} className="flex flex-wrap items-center gap-2 py-1.5">
+                  <Link className="font-mono text-accent hover:underline" href={`/biomedical/equipment/${String(w.id)}`}>{String(w.code)}</Link>
+                  <span className="min-w-0 truncate">{String(w.designation)}{w.owned ? null : <span className="text-xs text-muted"> · {t("org.byMaker")}</span>}</span>
+                  <span className={`ml-auto shrink-0 text-xs font-semibold ${days < 0 ? "text-muted" : days <= 90 ? "text-warn" : "text-ok"}`}>
+                    {days < 0 ? t("org.warrantyEnded", { date: d(end) }) : t("org.warrantyUntil", { date: d(end), n: days })}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
+      )}
+
+      {data.exchanges.length > 0 && (
+        <Panel id="org-echanges" title={`${t("org.exchanges")} (${data.exchanges.length >= 30 ? "30+" : data.exchanges.length})`} className="mt-4">
+          <ul className="divide-y divide-border text-sm">
+            {data.exchanges.map((x) => (
+              <li key={`${x.src}-${x.id}`} className="flex flex-wrap items-center gap-2 py-1.5">
+                <span className="w-24 shrink-0 text-xs text-muted">{d(x.day)}</span>
+                <Badge>{x.src === "inbox" ? t("nav.inbox") : t(`enums.activityKind.${x.kind}`)}</Badge>
+                <Link className="min-w-0 truncate text-fg hover:underline" href={x.src === "inbox" ? `/inbox/${String(x.id)}` : `/projects/${String(x.project_id)}?tab=journal`}>{String(x.title) || "—"}</Link>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
+
       {scope.hr && data.people.length > 0 && (
         <Panel id="org-intervenants" title={`${t("org.people")} (${data.people.length})`} className="mt-4">
           <ul className="divide-y divide-border text-sm">
