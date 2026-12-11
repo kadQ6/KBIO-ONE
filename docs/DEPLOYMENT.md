@@ -110,7 +110,8 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   2. phrase de passe de chiffrement : `openssl rand -base64 48 > /root/.kbio-offsite.pass && chmod 600 /root/.kbio-offsite.pass`, **à copier aussi dans un coffre** (sans elle, les copies sont illisibles) ;
   3. `echo 'KBIO_OFFSITE_REMOTE=kbio-offsite:kbio-one' >> /opt/kbio-one/deploy/.env`.
   Chaque nuit, la sauvegarde est archivée, chiffrée (gpg AES-256), envoyée, sa taille distante vérifiée ; 30 jours gardés (`KBIO_OFFSITE_DAYS`).
-  Destination retenue (2026-12-11, décision utilisateur) : espace SFTP de l'hébergement Hostinger existant, sans coût supplémentaire.
+  Destination en service depuis le 2026-12-11 : espace SFTP de l'hébergement web Hostinger (machine distincte du VPS, au Royaume-Uni), sans coût supplémentaire.
+  L'accès SSH doit rester activé sur cet hébergement (hPanel → Sites web → Avancé → Accès SSH), sinon la copie échoue et l'alerte s'affiche.
   Authentification par clé dédiée (`/root/.ssh/kbio_offsite`, clé publique ajoutée dans hPanel), empreinte du serveur figée
   (`known_hosts_file`), dossier `kbio-one-sauvegardes` hors `public_html`. Seules les copies `kbio-one-*.tar.gpg` de plus de 30 jours sont supprimées.
   Relire une copie : `rclone copy kbio-offsite:kbio-one/<nom>.tar.gpg . && gpg --batch --passphrase-file /root/.kbio-offsite.pass -d <nom>.tar.gpg | tar -xf -`.
