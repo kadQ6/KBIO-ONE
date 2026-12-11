@@ -1,0 +1,52 @@
+# Supervision externe de la production (2026-12-11). Exécutée par GitHub, donc hors du VPS : détecte aussi un serveur éteint.
+# Toutes les 15 min (GitHub peut décaler l'heure de quelques minutes). Contrôles, en lecture seule :
+#   - /api/health renvoie 200 et "status":"ok" (base et stockage), 3 essais espacés de 20 s avant de conclure à une panne ;
+#   - /login renvoie 200 ;
+#   - le certificat HTTPS expire dans plus de 14 jours (renouvellement Let's Encrypt automatique bloqué sinon).
+# En cas d'échec, l'exécution échoue et GitHub envoie un e-mail (Paramètres GitHub → Notifications → Actions).
+# Aucun secret, aucune donnée lue : seulement les pages publiques ci-dessus.
+name: Supervision
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "Adresse à contrôler (test d'alerte : mettre une adresse injoignable)"
+        default: "https://one.kbio-conseil.com"
+
+permissions: {}
+
+concurrency:
+  group: supervision
+  cancel-in-progress: false
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      BASE_URL: ${{ inputs.base_url || 'https://one.kbio-conseil.com' }}
+    steps:
+      - name: Santé (/api/health)
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -sS --max-time 15 -w '\n%{http_code}' "$BASE_URL/api/health" || true)
+            code=$(printf '%s' "$body" | tail -1); json=$(printf '%s' "$body" | sed '$d')
+            if [ "$code" = 200 ] && printf '%s' "$json" | grep -q '"status":"ok"'; then echo "OK ($json)"; exit 0; fi
+            echo "Essai $i : HTTP ${code:-aucune réponse} ${json}"; [ "$i" -lt 3 ] && sleep 20
+          done
+          echo "::error title=K'BIO ONE indisponible::/api/health ne répond pas correctement après 3 essais"; exit 1
+      - name: Page de connexion (/login)
+        run: |
+          code=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "$BASE_URL/login" || true)
+          [ "$code" = 200 ] || { echo "::error title=Connexion indisponible::/login renvoie ${code:-aucune réponse}"; exit 1; }
+          echo "OK (200)"
+      - name: Certificat HTTPS
+        run: |
+          host=${BASE_URL#https://}; host=${host%%/*}
+          end=$(echo | openssl s_client -servername "$host" -connect "$host:443" 2>/dev/null | openssl x509 -noout -enddate | cut -d= -f2)
+          [ -n "$end" ] || { echo "::error title=Certificat illisible::$host"; exit 1; }
+          days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+          echo "Expire le $end ($days jours)"
+          [ "$days" -gt 14 ] || { echo "::error title=Certificat bientôt expiré::$host expire dans $days jours"; exit 1; }
