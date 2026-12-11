@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, "claude/lot-d-prep"]
+    branches: [main]
   pull_request:
 
 # Une seule exécution par branche : un nouveau push annule la précédente
