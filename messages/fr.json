@@ -4604,5 +4604,32 @@
     "dashTitle": "Contrôle commande / réception / facture",
     "dashNone": "Aucun écart entre commandes, réceptions et factures validées.",
     "dashLines": "{n, plural, one {# ligne en écart} other {# lignes en écart}}"
+  },
+  "scope": {
+    "label": "Périmètre",
+    "none": "tout l'espace",
+    "hint": "· appliqué aux listes qui l'indiquent",
+    "edit": "Modifier",
+    "define": "Définir",
+    "clear": "Effacer",
+    "panelTitle": "Périmètre de travail",
+    "panelHelp": "Préremplit les filtres des listes (Projets, Planning, Business, Finances, Achats, Parc biomédical). Un filtre choisi sur une page l'emporte. Ce n'est pas une restriction d'accès.",
+    "loading": "Chargement…",
+    "all": "Tous",
+    "allTime": "Toute période",
+    "save": "Appliquer",
+    "appliedHere": "Périmètre appliqué ici :",
+    "dims": {
+      "entity": "Entité",
+      "country": "Pays",
+      "project": "Projet",
+      "period": "Période"
+    },
+    "periods": {
+      "30j": "30 derniers jours",
+      "90j": "90 derniers jours",
+      "12m": "12 derniers mois",
+      "annee": "Année en cours"
+    }
   }
 }

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { scopedFilters } from "@/lib/scope";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { EquipmentImport } from "@/components/biomedical/bio-client";
 import { ViewTabs } from "@/components/ui/view-tabs";
@@ -47,14 +49,16 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const today = await serverToday();
   const off = (page - 1) * PAGE_SIZE;
 
+  // Périmètre global : projet → base du parc (paramètre « base »), pays → pays du site ; seulement sur la vue Parc
+  const sc = view === "parc" ? await scopedFilters({ ...sp, ...("base" in sp ? { project: sp.base } : {}) }, ["country", "project"] as const) : null;
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["sites", "organizations", "locations", "projects", "parts"]);
     if (view === "tableau") return { options, rows: [] as Record<string, unknown>[], filters: {} };
     if (view === "bases") return { options, rows: [] as Record<string, unknown>[], filters: {}, bases: await loadBases(tx) };
     if (view === "parc") {
       const status = pick(sp.status, EQUIPMENT_STATUSES), crit = pick(sp.crit, CRITICALITIES);
-      const base = sp.base === "none" ? "none" : sp.base && /^[0-9a-f-]{36}$/.test(sp.base) ? sp.base : null;
-      const rows = await loadParc(tx, { base, q: tsq, status, crit, site, limit: PAGE_SIZE + 1, offset: off });
+      const base = sp.base === "none" ? "none" : sp.base && /^[0-9a-f-]{36}$/.test(sp.base) ? sp.base : "base" in sp ? null : sc?.project ?? null;
+      const rows = await loadParc(tx, { base, q: tsq, status, crit, site, country: sc?.country ?? null, limit: PAGE_SIZE + 1, offset: off });
       return { options, rows, filters: { status, crit, base } };
     }
     if (view === "interventions" || view === "qualification") {
@@ -146,6 +150,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
             { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: EQUIPMENT_STATUSES.map((s) => ({ value: s, label: t(`enums.equipmentStatus.${s}`) })) },
             { name: "crit", label: t("fields.criticality"), value: (data.filters as { crit?: string }).crit ?? "", options: CRITICALITIES.map((s) => ({ value: s, label: t(`enums.criticality.${s}`) })) },
           ]} />
+          <ScopeNote applied={sc?.applied ?? []} />
           {list.length === 0 ? <EmptyState title={sp.q || site ? t("resources.emptyFiltered") : t("bio.equipment.empty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
               { key: "code", header: t("fields.code"), className: "font-mono text-xs", render: (r) => <Link href={`/biomedical/equipment/${r.id}`} className="text-accent hover:underline">{String(r.code)}</Link> },

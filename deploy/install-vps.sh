@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Installation / mise à jour de K'BIO ONE sur le VPS (Ubuntu, Docker, nginx hôte). À lancer en root :
 #   curl -fsSL https://raw.githubusercontent.com/kadQ6/KBIO-ONE/main/deploy/install-vps.sh -o /root/kbio-install.sh && bash /root/kbio-install.sh
+# Dépôt privé : le téléchargement ci-dessus n'est plus possible ; la copie /root/kbio-install.sh reste valable
+# (elle récupère le code par la clé de déploiement puis exécute la version du dépôt).
 # Idempotent. Ne modifie AUCUN autre site : ajoute seulement /etc/nginx/sites-available/one.kbio-conseil.com,
 # vérifie la configuration (nginx -t) avant tout rechargement, et retire son propre lien en cas d'erreur.
 set -euo pipefail
@@ -12,8 +14,14 @@ command -v docker >/dev/null || { echo "Docker absent."; exit 1; }
 command -v nginx >/dev/null || { echo "nginx absent."; exit 1; }
 grep -rqs "sites-enabled" /etc/nginx/nginx.conf || { echo "nginx n'inclut pas sites-enabled : configuration à adapter manuellement."; exit 1; }
 
-# 1. Code (dépôt public) et secrets générés sur le serveur (jamais affichés)
-if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only; else git clone --depth 1 https://github.com/kadQ6/KBIO-ONE.git "$DIR"; fi
+# 1. Code et secrets générés sur le serveur (jamais affichés). Dépôt public : HTTPS ; dépôt privé : clé de déploiement
+#    (deploy/setup-deploy-key.sh règle l'adresse SSH et core.sshCommand de la copie, donc « git pull » suffit ensuite).
+if [ -d "$DIR/.git" ]; then git -C "$DIR" pull --ff-only
+elif [ -f /root/.ssh/kbio_deploy ] && [ -s /root/.ssh/known_hosts_github ]; then
+  GIT_SSH_COMMAND="ssh -i /root/.ssh/kbio_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes" \
+    git clone --depth 1 git@github.com:kadQ6/KBIO-ONE.git "$DIR"
+  git -C "$DIR" config core.sshCommand "ssh -i /root/.ssh/kbio_deploy -o IdentitiesOnly=yes -o UserKnownHostsFile=/root/.ssh/known_hosts_github -o StrictHostKeyChecking=yes"
+else git clone --depth 1 https://github.com/kadQ6/KBIO-ONE.git "$DIR"; fi
 # Toujours exécuter la version du dépôt qui vient d'être récupérée (une copie ancienne de ce script ne reste pas figée)
 if [ "${KBIO_REEXEC:-}" != 1 ] && ! cmp -s "$0" "$DIR/deploy/install-vps.sh"; then KBIO_REEXEC=1 exec bash "$DIR/deploy/install-vps.sh"; fi
 cd "$DIR/deploy"

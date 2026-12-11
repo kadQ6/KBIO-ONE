@@ -115,8 +115,30 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   Authentification par clé dédiée (`/root/.ssh/kbio_offsite`, clé publique ajoutée dans hPanel), empreinte du serveur figée
   (`known_hosts_file`), dossier `kbio-one-sauvegardes` hors `public_html`. Seules les copies `kbio-one-*.tar.gpg` de plus de 30 jours sont supprimées.
   Relire une copie : `rclone copy kbio-offsite:kbio-one/<nom>.tar.gpg . && gpg --batch --passphrase-file /root/.kbio-offsite.pass -d <nom>.tar.gpg | tar -xf -`.
-- Supervision externe (2026-12-11) : `.github/workflows/supervision.yml`, exécuté par GitHub toutes les 15 min (décalages possibles) :
+- Supervision externe (2026-12-11) : `.github/workflows/supervision.yml`, exécuté par GitHub toutes les heures (minute 23 ; décalages possibles) :
   `/api/health` (200 et `status: ok`, 3 essais), `/login` (200), certificat HTTPS valable plus de 14 jours. Échec ⇒ exécution en échec
   ⇒ e-mail GitHub (réglage : github.com → Settings → Notifications → Actions → e-mail, « échecs seulement »). Lancement manuel et test
   d'alerte : onglet Actions → Supervision → « Run workflow » (champ adresse). GitHub suspend les tâches planifiées d'un dépôt public
   sans activité pendant 60 jours : réactiver depuis l'onglet Actions si besoin.
+
+## Passage du dépôt en privé (préparé le 2026-12-11)
+Ordre à suivre, sans interruption du service :
+1. Sur le VPS, en root : `bash /opt/kbio-one/deploy/setup-deploy-key.sh`. Il crée `/root/.ssh/kbio_deploy` (clé dédiée, jamais affichée),
+   fige l'empreinte de github.com (arrêt sans rien modifier si elle diffère de celle publiée par GitHub) et affiche la clé **publique**.
+2. GitHub → kadQ6/KBIO-ONE → Settings → Deploy keys → Add deploy key : coller la clé publique, **sans** « Allow write access ».
+3. Relancer `bash /opt/kbio-one/deploy/setup-deploy-key.sh` : l'accès est vérifié, puis la copie `/opt/kbio-one` passe sur
+   `git@github.com:kadQ6/KBIO-ONE.git` (`core.sshCommand` de la copie). Tant que la clé n'est pas acceptée, rien n'est changé.
+4. GitHub → Settings → General → Danger Zone → Change visibility → Private.
+5. Mises à jour inchangées : `bash /root/kbio-install.sh` (la copie locale récupère le code par la clé, puis exécute la version du dépôt).
+   Le téléchargement par `raw.githubusercontent.com` ne fonctionne plus en privé : garder `/root/kbio-install.sh` sur le serveur.
+Retour en arrière : rendre le dépôt public ; la copie SSH continue de fonctionner (ou `git -C /opt/kbio-one remote set-url origin https://github.com/kadQ6/KBIO-ONE.git`).
+
+**Coût GitHub Actions en privé** (gratuit tant que le dépôt est public) : le forfait gratuit d'un compte personnel inclut un quota mensuel
+de minutes pour les dépôts privés (2 000 min au 2026-12-11, à vérifier dans Settings → Billing). Consommation mesurée :
+- CI : 6 à 8 min par push sur `main` (≈ 25 pushes certains jours de livraison ⇒ ≈ 200 min/jour) — **poste principal** ;
+- supervision : passée de toutes les 15 min (≈ 2 900 min/mois, au-delà du quota à elle seule) à toutes les heures (≈ 720 min/mois).
+Constat : aucune exécution planifiée de la supervision n'avait eu lieu 3 h après son ajout (seuls les lancements manuels figurent) ;
+GitHub ne garantit pas les tâches planifiées. Recommandation : supervision externe dédiée (contrôle HTTP de `/api/health` toutes les
+1 à 5 min, alerte e-mail), qui ne consomme aucune minute ; puis désactiver la tâche planifiée GitHub (garder le lancement manuel).
+Pour la CI en privé : regrouper les pushes, ou limiter l'E2E complet aux pushes sur `main` et aux demandes de fusion.
+

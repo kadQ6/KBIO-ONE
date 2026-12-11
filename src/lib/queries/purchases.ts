@@ -1,7 +1,8 @@
 import type { Tx } from "@/lib/db";
+import { periodStart, SCOPE_PERIODS } from "@/lib/domain/scope";
 
 export const PURCHASE_GRID_STATUSES = ["demande", "approuvee", "envoyee", "recue_partielle", "recue", "annulee"] as const;
-export interface PurchaseGridFilters { q: string | null; status: string | null; project: string | null; entity: string | null }
+export interface PurchaseGridFilters { q: string | null; status: string | null; project: string | null; entity: string | null; since?: string | null }
 
 /** Lignes de commande tous projets (RLS : achats visibles), filtrées, bornées. */
 export function loadPurchaseLines(tx: Tx, f: PurchaseGridFilters, limit = 500) {
@@ -15,15 +16,17 @@ export function loadPurchaseLines(tx: Tx, f: PurchaseGridFilters, limit = 500) {
     WHERE ${f.status ? tx`po.status = ${f.status}` : tx`po.status <> 'annulee'`}
       AND ${f.project ? tx`p.id = ${f.project}` : tx`true`}
       AND ${f.entity ? tx`p.legal_entity_id = ${f.entity}` : tx`true`}
+      AND ${f.since ? tx`po.created_at >= ${f.since}::date` : tx`true`}
       AND ${like ? tx`(l.designation ILIKE ${like} OR po.reference ILIKE ${like} OR o.name ILIKE ${like})` : tx`true`}
     ORDER BY po.created_at DESC, po.reference, l.line_no LIMIT ${limit}`;
 }
 
-export function parseGridFilters(sp: { q?: string; status?: string; project?: string; entity?: string }): PurchaseGridFilters {
+export function parseGridFilters(sp: { q?: string; status?: string; project?: string; entity?: string; periode?: string }): PurchaseGridFilters {
   const uuid = (v?: string) => (v && /^[0-9a-f-]{36}$/i.test(v) ? v : null);
   return {
     q: sp.q?.trim().slice(0, 100) || null,
     status: (PURCHASE_GRID_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null,
     project: uuid(sp.project), entity: uuid(sp.entity),
+    since: periodStart(sp.periode && (SCOPE_PERIODS as readonly string[]).includes(sp.periode) ? sp.periode : null, new Date().toISOString().slice(0, 10)),
   };
 }

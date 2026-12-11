@@ -6,6 +6,9 @@ import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { periodStart } from "@/lib/domain/scope";
+import { scopedFilters } from "@/lib/scope";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { StatusBadge } from "@/components/status-badges";
@@ -41,7 +44,9 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const stage = (OPPORTUNITY_STAGES as readonly string[]).includes(sp.stage ?? "") ? sp.stage! : null;
   const tstatus = (TENDER_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null;
-  const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
+  const sc = await scopedFilters(sp, view === "pipeline" ? ["entity", "country", "period"] as const : ["entity"] as const);
+  const entity = sc.entity;
+  const since = periodStart(sc.period ?? null, await serverToday());
   const canEdit = can(user.role, "business.edit");
   const kanban = view === "pipeline" && sp.layout !== "list";
   // Barre « Fichiers » : type de données de la vue courante (offres et tableau de bord : dépôt seul)
@@ -65,6 +70,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])
             AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
             AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+            AND ${sc.country ? tx`o.country = ${sc.country}` : tx`true`} AND ${since ? tx`o.created_at >= ${since}::date` : tx`true`}
           ORDER BY o.next_action_date NULLS LAST, o.updated_at DESC LIMIT 300`;
         // Colonne « Gagnée » et indicateurs de l'année : gains, taux de transformation (gagnées / closes), relances en retard
         const won = await tx`
@@ -93,6 +99,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
           AND ${stage ? tx`o.stage = ${stage}` : tx`o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])`}
           AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+          AND ${sc.country ? tx`o.country = ${sc.country}` : tx`true`} AND ${since ? tx`o.created_at >= ${since}::date` : tx`true`}
         ORDER BY o.next_action_date NULLS LAST, o.deadline NULLS LAST, o.updated_at DESC
         LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`;
       return { options, pipeline, rows };
@@ -188,6 +195,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
               <FilterBar action="/business" q={sp.q} persistKey="business-kanban" hidden={{ view: "pipeline" }} selects={[
                 { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
               ]} />
+              <ScopeNote applied={sc.applied} />
               {(() => {
                 const st = (data as { stats?: Record<string, number> }).stats;
                 const won = ((data as { won?: Record<string, unknown>[] }).won ?? []);
@@ -226,6 +234,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
             { name: "stage", label: t("fields.stage"), value: stage ?? "", options: OPPORTUNITY_STAGES.map((s) => ({ value: s, label: t(`enums.opportunityStage.${s}`) })) },
             { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
           ]} />
+          <ScopeNote applied={sc.applied} />
           {list.length === 0 ? <EmptyState title={sp.q || stage || entity ? t("resources.emptyFiltered") : t("business.emptyOpportunities")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
               { key: "title", header: t("fields.title"), render: (r) => (
@@ -274,6 +283,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
             { name: "status", label: t("fields.status"), value: sp.status === "all" ? "all" : "", options: [{ value: "all", label: t("business.consultationsAll") }] },
             { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
           ]} />
+          <ScopeNote applied={sc.applied} />
           {list.length === 0 ? <EmptyState title={t("business.consultationsEmpty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
               { key: "title", header: t("fields.title"), render: (r) => (
@@ -301,6 +311,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
             <FilterBar action="/business" q={sp.q} persistKey="business-relances" hidden={{ view: "relances" }} selects={[
               { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
             ]} />
+            <ScopeNote applied={sc.applied} />
             <p className="mb-3 flex flex-wrap gap-2 text-sm" id="relances-synthese">
               {(["en_retard", "a_relancer", "non_envoyee", "en_attente"] as const).map((k) => <Badge key={k} tone={k === "en_retard" ? "danger" : k === "a_relancer" ? "warn" : "neutral"}>
                 {t(`business.followUp.state.${k}`)} : {count(k)}</Badge>)}
@@ -327,6 +338,7 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
           <FilterBar action="/business" q={sp.q} persistKey="business-offres" hidden={{ view: "offres" }} selects={[
             { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: data.options.entities ?? [] },
           ]} />
+          <ScopeNote applied={sc.applied} />
           {list.length === 0 ? <EmptyState title={t("business.offersEmpty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
               { key: "title", header: t("fields.title"), render: (r) => (

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { scopedFilters } from "@/lib/scope";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { ViewTabs } from "@/components/ui/view-tabs";
@@ -44,7 +46,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const asked = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tableau";
   const view: View = asked === "paie" && !payrollView ? "tresorerie" : asked;
   const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly View[]).includes(view))!;
-  const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
+  const sc = await scopedFilters(sp, ["entity"] as const);
+  const entity = sc.entity;
   const canEdit = can(user.role, "finance.edit");
   // Barre « Fichiers » : paiements → payment ; pièces (créances, fournisseurs, TVA, clôtures) → invoice ; autres vues : dépôt seul
   const ioKind: IoKind | null = view === "paiements" ? "payment" : view === "creances" || view === "fournisseurs" || view === "tva" || view === "clotures" ? "invoice" : null;
@@ -169,6 +172,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const { options, r, fin } = data;
 
   const entityFilter = (
+    <>
+    <ScopeNote applied={sc.applied} />
     <form method="get" className="mb-4 flex flex-wrap items-end gap-2 text-sm">
       <input type="hidden" name="view" value={view} />
       <select name="entity" defaultValue={entity ?? ""} aria-label={t("fields.legal_entity_id")} className="h-9 rounded-md border border-border bg-surface px-2">
@@ -177,6 +182,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       </select>
       <button type="submit" className="h-9 rounded-md border border-border bg-surface px-3 hover:bg-surface-2">{t("common.apply")}</button>
     </form>
+    </>
   );
 
   return (

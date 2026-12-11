@@ -85,3 +85,7 @@ module ne voit donc que les lignes de son périmètre.
 - **Matrice de conformité, consultation multi-fournisseurs, relances** : lecture `biz_read` (admin, direction, chef de projet, lecture) ; écriture `business.edit` / `biz_write` (admin, direction, chef de projet). Technicien et finance : aucun accès (RLS).
 - **Offre client et demande de prix (PDF / Word / Excel)** : quiconque voit l'opportunité ; l'offre client ne contient jamais de coût d'achat ni de note interne.
 - **Devis → bon de commande** : `purchases.edit` (admin, direction, chef de projet, finance) et droit d'écriture achats sur le projet (RLS des commandes) ; devis validé seulement ; une commande non annulée par devis.
+
+## Périmètre global — 2026-12-11
+- Préférence d'affichage de chaque utilisateur (cookie du navigateur, propre à l'espace) : **ne donne ni ne retire aucun droit**. Les listes restent soumises à la RLS ; les choix proposés (entités, pays, projets) sont lus avec les droits de l'utilisateur, et un projet devenu invisible est ignoré.
+

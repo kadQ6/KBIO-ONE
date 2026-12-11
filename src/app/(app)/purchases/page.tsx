@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { scopedFilters } from "@/lib/scope";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { FilterBar } from "@/components/list/filter-bar";
@@ -56,7 +58,8 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const f = parseGridFilters(sp);
+  const sc = await scopedFilters(sp, ["entity", "project", "period"] as const);
+  const f = { ...parseGridFilters({ ...sp, periode: sc.period ?? undefined }), entity: sc.entity, project: sc.project };
   const canEdit = can(user.role, "purchases.edit");
   if (sp.view === "factures") redirect("/finance?view=fournisseurs");
   const view: View | "tableau" = sp.view === "lignes" ? "commandes" : (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tableau";
@@ -139,7 +142,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
     };
   }) : [];
   const currencies = [...new Set([target, ...quotes.map((q) => q.currency)])];
-  const qs = new URLSearchParams(Object.entries({ q: f.q, status: f.status, project: f.project, entity: f.entity }).filter(([, v]) => v) as [string, string][]).toString();
+  const qs = new URLSearchParams(Object.entries({ q: f.q, status: f.status, project: f.project, entity: f.entity, periode: sc.period }).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
     <>
@@ -237,6 +240,7 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
             { name: "project", label: t("fields.project_id"), value: f.project ?? "", options: data.projects.map((p) => ({ value: String(p.id), label: String(p.code) })) },
             { name: "entity", label: t("fields.legal_entity_id"), value: f.entity ?? "", options: data.options.entities ?? [] },
           ]} />
+          <ScopeNote applied={sc.applied} />
           {totals.size > 0 && (
             <Card className="mb-4">
               <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">

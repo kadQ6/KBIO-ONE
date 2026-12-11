@@ -13,6 +13,8 @@ import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { scopedFilters } from "@/lib/scope";
 
 export const generateMetadata = titled("planning");
 /** Au-delà, la frise devient illisible : les projets suivants sont signalés (filtrer par entité), jamais masqués en silence. */
@@ -25,7 +27,8 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
   const sp = await searchParams;
   const t = await getTranslations();
   const zoom: GanttZoom = (GANTT_ZOOMS as readonly string[]).includes(sp.zoom ?? "") ? (sp.zoom as GanttZoom) : "mois";
-  const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
+  const sc = await scopedFilters(sp, ["entity"] as const);
+  const entity = sc.entity;
   const today = await serverToday();
   const { from, to } = ganttWindow(today, zoom);
 
@@ -69,6 +72,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
               className={cn("px-3 py-1.5", zoom === z ? "bg-surface-2 font-medium" : "hover:bg-surface-2")}>{t(`planning.zooms.${z}`)}</Link>
           ))}
         </div>
+        <ScopeNote applied={sc.applied} />
         <form method="get" className="flex items-end gap-2 text-sm">
           <input type="hidden" name="zoom" value={zoom} />
           <select name="entity" defaultValue={entity ?? ""} aria-label={t("fields.legal_entity_id")} className="h-9 rounded-md border border-border bg-surface px-2">

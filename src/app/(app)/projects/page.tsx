@@ -2,6 +2,9 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FilterBar } from "@/components/list/filter-bar";
+import { ScopeNote } from "@/components/shell/scope-bar";
+import { periodStart } from "@/lib/domain/scope";
+import { scopedFilters } from "@/lib/scope";
 import { PAGE_SIZE, Pagination, pageParam } from "@/components/list/pagination";
 import { CreateRecordButton } from "@/components/records/record-panel";
 import { RiskBadge, StatusBadge } from "@/components/status-badges";
@@ -34,7 +37,6 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const status = (PROJECT_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status! : null;
   const type = (PROJECT_TYPES as readonly string[]).includes(sp.type ?? "") ? sp.type! : null;
-  const entity = sp.entity && /^[0-9a-f-]{36}$/.test(sp.entity) ? sp.entity : null;
   const canCreate = can(user.role, "projects.create");
   // Sans vue : tableau de bord, sauf si une recherche, un filtre, une page ou une création est demandé (liste)
   const listAsked = Boolean(sp.q || sp.status || sp.type || sp.entity || sp.page || sp.reset || sp.new);
@@ -55,6 +57,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     );
   }
 
+  const sc = await scopedFilters(sp, ["entity", "country", "period"] as const);
+  const entity = sc.entity;
+  const since = periodStart(sc.period, await serverToday());
   const { rows, options } = await dbAsCurrentUser(async (tx) => ({
     options: await loadOptions(tx, canCreate ? ["entities", "organizations", "users"] : ["entities"]),
     rows: await tx`
@@ -71,6 +76,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         AND ${status ? tx`p.status = ${status}` : tx`p.status NOT IN ('cloture_final','annule')`}
         AND ${type ? tx`p.project_type = ${type}` : tx`true`}
         AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
+        AND ${sc.country ? tx`p.country = ${sc.country}` : tx`true`}
+        AND ${since ? tx`(p.end_date IS NULL OR p.end_date >= ${since})` : tx`true`}
       ORDER BY p.updated_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`,
   }));
   const list = rows.slice(0, PAGE_SIZE);
@@ -87,6 +94,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         { name: "type", label: t("fields.project_type"), value: type ?? "", options: PROJECT_TYPES.map((s) => ({ value: s, label: t(`enums.projectType.${s}`) })) },
         { name: "entity", label: t("fields.legal_entity_id"), value: entity ?? "", options: options.entities ?? [] },
       ]} />
+      <ScopeNote applied={sc.applied} />
       {list.length === 0 ? <EmptyState title={sp.q || status || type || entity ? t("resources.emptyFiltered") : t("projects.empty")} /> : (
         <DataTable rows={list} rowKey={(r) => r.id} columns={[
           { key: "code", header: t("fields.code"), className: "whitespace-nowrap font-mono text-xs", render: (r) => <Link href={`/projects/${r.id}`} className="text-accent hover:underline">{r.code}</Link> },

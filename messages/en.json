@@ -4604,5 +4604,32 @@
     "dashTitle": "Order / receipt / invoice check",
     "dashNone": "No gap between orders, receipts and validated invoices.",
     "dashLines": "{n, plural, one {# line with a gap} other {# lines with gaps}}"
+  },
+  "scope": {
+    "label": "Scope",
+    "none": "whole workspace",
+    "hint": "· applied to lists that show it",
+    "edit": "Edit",
+    "define": "Set",
+    "clear": "Clear",
+    "panelTitle": "Working scope",
+    "panelHelp": "Prefills list filters (Projects, Planning, Business, Finance, Purchasing, Biomedical fleet). A filter chosen on a page wins. This is not an access restriction.",
+    "loading": "Loading…",
+    "all": "All",
+    "allTime": "Any time",
+    "save": "Apply",
+    "appliedHere": "Scope applied here:",
+    "dims": {
+      "entity": "Entity",
+      "country": "Country",
+      "project": "Project",
+      "period": "Period"
+    },
+    "periods": {
+      "30j": "Last 30 days",
+      "90j": "Last 90 days",
+      "12m": "Last 12 months",
+      "annee": "Current year"
+    }
   }
 }

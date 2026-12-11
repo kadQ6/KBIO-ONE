@@ -1,5 +1,7 @@
 # Supervision externe de la production (2026-12-11). Exécutée par GitHub, donc hors du VPS : détecte aussi un serveur éteint.
-# Toutes les 15 min (GitHub peut décaler l'heure de quelques minutes). Contrôles, en lecture seule :
+# Toutes les heures à la minute 23 (hors des pointes de l'heure pleine, où GitHub retarde ou saute des exécutions planifiées) ;
+# coût maîtrisé si le dépôt devient privé (~720 min/mois). Pour une détection en quelques minutes : supervision externe
+# dédiée (voir docs/DEPLOYMENT.md). Contrôles, en lecture seule :
 #   - /api/health renvoie 200 et "status":"ok" (base et stockage), 3 essais espacés de 20 s avant de conclure à une panne ;
 #   - /login renvoie 200 ;
 #   - le certificat HTTPS expire dans plus de 14 jours (renouvellement Let's Encrypt automatique bloqué sinon).
@@ -8,7 +10,7 @@
 name: Supervision
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       base_url:
