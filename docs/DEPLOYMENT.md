@@ -104,7 +104,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   si aucune n'a réussi depuis 36 h ou si l'état est introuvable.
 - Exercice de restauration (lot D) : `bash /opt/kbio-one/deploy/restore-drill.sh [dossier]` restaure la sauvegarde (la plus récente par défaut)
   dans un conteneur PostgreSQL jetable, sans réseau ni volume, puis compare tables, politiques RLS et migrations à la base en service.
-  Ne touche ni à la base en service ni aux pièces. À faire chaque trimestre. Une sauvegarde antérieure à des migrations appliquées depuis est acceptée (verdict détaillé). Exercice sur le serveur le 2026-12-11 : restauration sans erreur, données identiques.
+  Ne touche ni à la base en service ni aux pièces. À faire chaque trimestre. Une sauvegarde antérieure à des migrations appliquées depuis est acceptée (verdict détaillé). Exercice sur le serveur le 2026-12-11 : réussi (restauration sans erreur, données identiques).
 - Copie hors serveur (lot D) — **désactivée** tant que la destination n'est pas choisie (coût selon le fournisseur) :
   1. `apt-get install -y rclone` puis `rclone config` sur le serveur (destination nommée, ex. `kbio-offsite`, identifiants saisis sur le serveur uniquement) ;
   2. phrase de passe de chiffrement : `openssl rand -base64 48 > /root/.kbio-offsite.pass && chmod 600 /root/.kbio-offsite.pass`, **à copier aussi dans un coffre** (sans elle, les copies sont illisibles) ;
