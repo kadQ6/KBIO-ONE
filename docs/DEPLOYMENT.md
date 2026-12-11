@@ -115,3 +115,8 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   Authentification par clé dédiée (`/root/.ssh/kbio_offsite`, clé publique ajoutée dans hPanel), empreinte du serveur figée
   (`known_hosts_file`), dossier `kbio-one-sauvegardes` hors `public_html`. Seules les copies `kbio-one-*.tar.gpg` de plus de 30 jours sont supprimées.
   Relire une copie : `rclone copy kbio-offsite:kbio-one/<nom>.tar.gpg . && gpg --batch --passphrase-file /root/.kbio-offsite.pass -d <nom>.tar.gpg | tar -xf -`.
+- Supervision externe (2026-12-11) : `.github/workflows/supervision.yml`, exécuté par GitHub toutes les 15 min (décalages possibles) :
+  `/api/health` (200 et `status: ok`, 3 essais), `/login` (200), certificat HTTPS valable plus de 14 jours. Échec ⇒ exécution en échec
+  ⇒ e-mail GitHub (réglage : github.com → Settings → Notifications → Actions → e-mail, « échecs seulement »). Lancement manuel et test
+  d'alerte : onglet Actions → Supervision → « Run workflow » (champ adresse). GitHub suspend les tâches planifiées d'un dépôt public
+  sans activité pendant 60 jours : réactiver depuis l'onglet Actions si besoin.
