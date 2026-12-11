@@ -74,3 +74,9 @@ module ne voit donc que les lignes de son périmètre.
 - **Saisir les données de nature, personnaliser le modèle** : gestionnaires du projet (`app.project_manage_ok` : admin, direction, chef de projet responsable) ; projet clôturé définitivement : lecture seule.
 - **Créer les jalons manquants** : droit d'écriture sur le projet (`app.project_write_ok`).
 - Un document non retenu par le modèle du projet renvoie 404.
+
+## Cycle de vie équipement — 2026-12-11
+- **Voir** : quiconque voit l'équipement.
+- **Enregistrer une étape** : `biomedical.edit` et droit d'écriture sur le projet de rattachement s'il y en a un (contrôlé en base).
+- **Autoriser l'exploitation** (y compris retour de maintenance) : décision humaine d'une personne habilitée — admin, direction, ou gestionnaire du projet de rattachement ; jamais automatique ; refusée tant qu'une réserve bloquante est ouverte sur l'équipement.
+- Journal non modifiable et non supprimable.

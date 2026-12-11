@@ -883,6 +883,17 @@
       "conforme": "Conforme",
       "partiel": "Partiellement conforme",
       "non_conforme": "Non conforme"
+    },
+    "lifecycleStage": {
+      "commande": "Commandé",
+      "receptionne": "Réceptionné",
+      "affecte": "Affecté",
+      "prerequis_valides": "Prérequis validés",
+      "installe": "Installé",
+      "mis_en_service": "Mis en service",
+      "forme": "Formation réalisée",
+      "autorise": "Autorisé à l'exploitation",
+      "en_maintenance": "En maintenance"
     }
   },
   "resources": {
@@ -1998,7 +2009,40 @@
       "interventions": "Interventions",
       "qualification": "Qualification"
     },
-    "qualificationHint": "Mises en service, contrôles de qualification et autorisations d'exploitation : résultat technique, validation qualité et décision clinique restent trois décisions distinctes."
+    "qualificationHint": "Mises en service, contrôles de qualification et autorisations d'exploitation : résultat technique, validation qualité et décision clinique restent trois décisions distinctes.",
+    "lifecycle": {
+      "title": "Cycle de vie",
+      "untracked": "Non suivi (parc existant ou non commandé)",
+      "next": "Étape suivante",
+      "date": "Date de l'étape",
+      "note": "Commentaire",
+      "record": "Enregistrer l'étape",
+      "authorize": "Autoriser l'exploitation",
+      "history": "Historique",
+      "noHistory": "Aucune étape enregistrée.",
+      "readOnly": "Lecture seule.",
+      "humanDecision": "Décision humaine : vous êtes habilité(e) à autoriser l'exploitation. Aucune réserve bloquante ne doit être ouverte.",
+      "notHabilitated": "Autorisation réservée à une personne habilitée (direction, administration ou chef du projet de rattachement).",
+      "needSite": "Renseignez d'abord le site d'affectation de l'équipement (Modifier).",
+      "evidence": {
+        "installation": "Intervention d'installation validée",
+        "mes": "Intervention de mise en service validée",
+        "formation": "Intervention de formation validée"
+      },
+      "noEvidence": {
+        "installation": "Aucune intervention d'installation validée sur cet équipement.",
+        "mes": "Aucune intervention de mise en service validée sur cet équipement.",
+        "formation": "Aucune intervention de formation validée sur cet équipement."
+      },
+      "err": {
+        "sequence": "Étape impossible depuis l'état courant.",
+        "site": "Site d'affectation requis.",
+        "note": "Commentaire requis pour cette étape.",
+        "evidence": "Une intervention validée et conforme du bon type, portant sur cet équipement, est requise.",
+        "future": "La date ne peut pas être future.",
+        "archived": "Équipement archivé."
+      }
+    }
   },
   "field": {
     "title": "Terrain",

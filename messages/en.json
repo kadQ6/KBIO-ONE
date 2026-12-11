@@ -883,6 +883,17 @@
       "conforme": "Compliant",
       "partiel": "Partially compliant",
       "non_conforme": "Non-compliant"
+    },
+    "lifecycleStage": {
+      "commande": "Ordered",
+      "receptionne": "Received",
+      "affecte": "Assigned",
+      "prerequis_valides": "Prerequisites validated",
+      "installe": "Installed",
+      "mis_en_service": "Commissioned",
+      "forme": "Training done",
+      "autorise": "Authorised for operation",
+      "en_maintenance": "Under maintenance"
     }
   },
   "resources": {
@@ -1998,7 +2009,40 @@
       "interventions": "Interventions",
       "qualification": "Qualification"
     },
-    "qualificationHint": "Commissioning, qualification checks and clinical use authorisations: technical result, quality validation and clinical decision remain three separate decisions."
+    "qualificationHint": "Commissioning, qualification checks and clinical use authorisations: technical result, quality validation and clinical decision remain three separate decisions.",
+    "lifecycle": {
+      "title": "Lifecycle",
+      "untracked": "Not tracked (existing fleet or not ordered)",
+      "next": "Next step",
+      "date": "Step date",
+      "note": "Comment",
+      "record": "Record step",
+      "authorize": "Authorise operation",
+      "history": "History",
+      "noHistory": "No step recorded.",
+      "readOnly": "Read only.",
+      "humanDecision": "Human decision: you are authorised to approve clinical operation. No blocking reservation may be open.",
+      "notHabilitated": "Authorisation reserved to an authorised person (management, administration or the project manager).",
+      "needSite": "First set the equipment's assigned site (Edit).",
+      "evidence": {
+        "installation": "Validated installation intervention",
+        "mes": "Validated commissioning intervention",
+        "formation": "Validated training intervention"
+      },
+      "noEvidence": {
+        "installation": "No validated installation intervention on this equipment.",
+        "mes": "No validated commissioning intervention on this equipment.",
+        "formation": "No validated training intervention on this equipment."
+      },
+      "err": {
+        "sequence": "Step not allowed from the current state.",
+        "site": "Assigned site required.",
+        "note": "Comment required for this step.",
+        "evidence": "A validated, compliant intervention of the right type on this equipment is required.",
+        "future": "Date cannot be in the future.",
+        "archived": "Archived equipment."
+      }
+    }
   },
   "field": {
     "title": "Field",

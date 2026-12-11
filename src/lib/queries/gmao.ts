@@ -57,7 +57,7 @@ export async function loadKpis(tx: Tx, projectId: string, year: number, targets:
 
 /** Parc (global ou d'une base) filtré et paginé. base = id projet, « none » = sans base. */
 export async function loadParc(tx: Tx, f: { base?: string | null; q?: string | null; status?: string | null; crit?: string | null; site?: string | null; limit: number; offset: number }) {
-  return tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end,
+  return tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end, e.lifecycle_stage,
       s.name AS site_name, l.name AS location_name, p.code AS project_code, e.project_id,
       (SELECT min(next_due_on) FROM maintenance_plans mp WHERE mp.equipment_id = e.id AND mp.active) AS next_due,
       EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked

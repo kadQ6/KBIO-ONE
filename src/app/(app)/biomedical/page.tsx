@@ -157,7 +157,8 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
                 ? <Link href={`/biomedical/bases/${r.project_id}`} className="font-mono text-xs text-accent hover:underline">{String(r.project_code)}</Link> : <span className="text-xs text-muted">{t("gmao.equipment.noBase")}</span> },
               { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => [r.site_name, r.location_name].filter(Boolean).join(" — ") || "—" },
               { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
-                {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}</span> },
+                {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}
+                {r.lifecycle_stage ? <Badge tone={r.lifecycle_stage === "autorise" ? "ok" : "neutral"}>{t(`enums.lifecycleStage.${r.lifecycle_stage}`)}</Badge> : null}</span> },
               { key: "crit", header: t("fields.criticality"), hideOnMobile: true, render: (r) => <StatusBadge kind="criticality" value={String(r.criticality)} /> },
               { key: "due", header: t("fields.next_due_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.next_due
                 ? <span className={String(r.next_due) < today ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },

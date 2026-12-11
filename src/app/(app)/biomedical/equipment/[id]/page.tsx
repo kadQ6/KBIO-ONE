@@ -16,6 +16,8 @@ import { Alert, Badge, Card, EmptyState, PageHeader } from "@/components/ui/feed
 import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
+import { LifecycleCard, loadLifecycle } from "./lifecycle-card";
+import type { LifecycleStage } from "@/lib/domain/lifecycle";
 import { planState } from "@/lib/domain/biomedical";
 import { loadEquipmentModelDocs } from "@/lib/queries/gmao";
 import { loadOptions } from "@/lib/queries/options";
@@ -51,9 +53,10 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       tx`SELECT * FROM equipment_accessories WHERE equipment_id = ${id} ORDER BY status = 'retire', designation`,
       tx`SELECT id, code, status, outcome, received_on, released_on, diagnosis, project_id FROM workshop_jobs WHERE equipment_id = ${id} ORDER BY received_on DESC LIMIT 50`,
     ]);
+    const lifecycle = await loadLifecycle(tx, id);
     const modelDocs = await loadEquipmentModelDocs(tx, (eq.manufacturer as string | null) ?? null, (eq.model as string | null) ?? null);
     const [base] = eq.project_id ? await tx`SELECT id, code, title FROM projects WHERE id = ${eq.project_id as string}` : [];
-    return { eq, history, plans, transfers, base, reservations, options, accessories, workshop, modelDocs };
+    return { eq, history, plans, transfers, base, reservations, options, accessories, workshop, modelDocs, lifecycle };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "equipment", id));
@@ -77,6 +80,8 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       {blocking.length > 0 && <Alert tone="danger" className="mb-4">{t("bio.equipment.blockingOpen", { n: blocking.length })}</Alert>}
       <EquipmentDashboard eq={eq} history={data.history} plans={data.plans} reservations={data.reservations} accessories={data.accessories}
         workshop={data.workshop} today={today} canValidate={canPlan} />
+      <LifecycleCard id={id} stage={(eq.lifecycle_stage as LifecycleStage | null) ?? null} hasSite={!!eq.site_id} data={data.lifecycle} canEdit={canEdit && !eq.archived_at} today={today} />
+      <div className="mb-4" />
 
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
