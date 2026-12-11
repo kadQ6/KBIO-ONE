@@ -13,7 +13,7 @@
 | IA | Anthropic Claude (`ANTHROPIC_API_KEY`) | ✅ prêt, désactivé par défaut, non testé contre l'API réelle |
 
 ## 2. Variables (Vercel → Settings → Environment Variables)
-Obligatoires : `DATABASE_URL` (rôle propriétaire ; l'application bascule en `app_authenticated` sous RLS), `APP_URL`,
+Obligatoires : `DATABASE_URL` (de préférence le rôle applicatif `kbio_app`, voir ci-dessous ; l'application bascule en `app_authenticated` sous RLS, ou `kbio_system` pour les tâches système), `APP_URL`,
 `CONNECTOR_SECRET_KEY` (`openssl rand -base64 32`), `CRON_SECRET` (`openssl rand -hex 32`).
 Stockage : `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` ; pour un fournisseur compatible `S3_ENDPOINT` (+ `S3_FORCE_PATH_STYLE=1` si requis) ; optionnels `S3_PREFIX`, `S3_SSE=AES256`.
 Optionnelles : `SESSION_TTL_HOURS`, `ANTHROPIC_API_KEY`, `AI_MODEL_SIMPLE`, `AI_MODEL_COMPLEX`, `AI_RATE_LIMIT`, `RETENTION_*_DAYS`.
@@ -22,6 +22,13 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 
 ## 3. Mise en ligne (staging puis production)
 1. Créer la base, le rôle propriétaire (`CREATEROLE`) ; `DATABASE_URL=… npm run db:migrate`.
+   Rôles de la migration 0034 (lot D, 2026-12-11) : si le propriétaire n'est pas superutilisateur (base managée), un administrateur les crée avant :
+   ```sql
+   CREATE ROLE kbio_system NOLOGIN BYPASSRLS;  CREATE ROLE kbio_app NOLOGIN NOBYPASSRLS NOINHERIT;
+   GRANT kbio_system TO <propriétaire> WITH ADMIN OPTION;  GRANT kbio_app TO <propriétaire> WITH ADMIN OPTION;
+   ```
+   Puis `DATABASE_URL=<propriétaire> APP_DB_PASSWORD=$(openssl rand -hex 24) npx tsx scripts/app-login.ts` et l'application utilise
+   `postgres://kbio_app:<APP_DB_PASSWORD>@…` : ni superutilisateur ni propriétaire, elle ne peut ni contourner la RLS hors des deux rôles prévus, ni modifier le schéma.
 2. Staging seulement : `npm run db:seed` (comptes fictifs `*@exemple.test`). **Jamais en production.**
 3. Production : amorcer l'espace et son premier administrateur (base vierge, **sans seed**) :
    ```bash
@@ -49,7 +56,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 ## 4. Sauvegarde et restauration
 - Sauvegarde : `scripts/backup.sh [dossier]` → `db.dump` (pg_dump custom), `storage.tar.gz` (dossier local, ou bucket rapatrié si `STORAGE_DRIVER=s3`), `SHA256SUMS`. En complément des sauvegardes PITR du fournisseur et du versionnage du bucket.
 - Restauration : `scripts/restore.sh <sauvegarde> <url_base_cible_vide> <dossier_pièces_vide | s3>` — empreintes vérifiées, refus si la base cible n'est pas vide ; `s3` renvoie les pièces dans le bucket configuré.
-  Le rôle `app_authenticated` doit exister sur le serveur cible (créé par la migration 0001 ; sinon `CREATE ROLE app_authenticated NOLOGIN`).
+  Les rôles `app_authenticated`, `kbio_system` et `kbio_app` doivent exister sur le serveur cible (migrations 0001 et 0034 ; sinon les créer comme au § 3).
 - Vérifié le 2026-12-05 en local : 74 tables (comptages identiques), 231 politiques RLS, droits, triggers et fonctions identiques, pièces identiques, application démarrée sur la base restaurée (santé + connexion E2E).
 - Exercice recommandé : restauration trimestrielle sur une base jetable.
 
@@ -81,7 +88,26 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   curl -fsSL https://raw.githubusercontent.com/kadQ6/KBIO-ONE/main/deploy/install-vps.sh -o /root/kbio-install.sh && bash /root/kbio-install.sh
   ```
   Le script clone le dépôt dans `/opt/kbio-one`, génère les secrets sur le serveur (`deploy/.env`, jamais affichés), demande l'administrateur et la première entité, construit et démarre, ajoute le site nginx (`nginx -t` avant rechargement, retrait automatique en cas d'erreur), obtient le certificat Let's Encrypt et affiche le lien d'invitation administrateur.
-- Mise à jour : relancer la même commande (migrations appliquées au démarrage).
+- Mise à jour : relancer la même commande. Quand l'application est déjà installée, elle passe par `deploy/update-vps.sh` (lot D, 2026-12-11) :
+  sauvegarde complète d'abord (mise à jour annulée si elle échoue), image en service gardée sous `kbio-one:prev-<commit>` (3 dernières),
+  construction pendant que l'ancienne version tourne, démarrage, contrôle `/api/health` pendant 3 min. En cas d'échec : migrations ajoutées
+  annulées (`.down.sql`), code et image précédents remis, redémarrage ; si ce retour échoue, le script affiche la sauvegarde à restaurer
+  (jamais de restauration automatique). Dernière version réussie : `deploy/.deployed-commit`.
+- Comptes de base (lot D) : le service ponctuel `migrate` (`deploy/migrate.sh`) est le seul à recevoir le mot de passe propriétaire ; il applique
+  les migrations, l'amorçage, puis active `kbio_app` avec `APP_DB_PASSWORD` (généré dans `deploy/.env`). L'application se connecte en `kbio_app`
+  (non superutilisateur, RLS appliquée). Le lien d'invitation du premier démarrage est dans `docker compose logs migrate`.
 - Pièces : volume Docker `kbio-one_files` (pilote local) ; base : volume `kbio-one_db_data`. Sauvegarde automatique (2026-12-07) : `deploy/backup-vps.sh` chaque nuit à 03:20 UTC (`/etc/cron.d/kbio-one-sauvegarde`, journal `/var/log/kbio-one-sauvegarde.log`) → `/var/backups/kbio-one/kbio-one-<date>/` : `db.dump` (pg_dump custom, vérifié par `pg_restore --list`), `storage.tar.gz`, `SHA256SUMS` ; 14 jours gardés (`KBIO_BACKUP_DAYS`). Sauvegarde immédiate : `bash /opt/kbio-one/deploy/backup-vps.sh`. Ces copies restent sur le même disque : prévoir une copie hors serveur.
 - Restauration (après accord, application arrêtée) : `cd /opt/kbio-one/deploy && sha256sum -c <dossier>/SHA256SUMS`, `docker compose stop app cron`, `docker compose exec -T db pg_restore -U kbio_owner -d kbio --clean --if-exists --no-owner < <dossier>/db.dump`, `docker compose run --rm --no-deps -T --entrypoint tar app -C /data/storage -xzf - < <dossier>/storage.tar.gz`, puis `docker compose up -d`.
 - Le script d'installation exécute toujours la version du dépôt qu'il vient de récupérer (une ancienne copie dans `/root` ne reste plus figée).
+- Alerte de sauvegarde (lot D) : `backup-vps.sh` écrit son résultat dans `/var/lib/kbio-one/backup-status.json`, monté en lecture seule dans
+  l'application ; les administrateurs voient une alerte dans Aujourd'hui si la dernière sauvegarde a échoué, si la copie hors serveur a échoué,
+  si aucune n'a réussi depuis 36 h ou si l'état est introuvable.
+- Exercice de restauration (lot D) : `bash /opt/kbio-one/deploy/restore-drill.sh [dossier]` restaure la sauvegarde (la plus récente par défaut)
+  dans un conteneur PostgreSQL jetable, sans réseau ni volume, puis compare tables, politiques RLS et migrations à la base en service.
+  Ne touche ni à la base en service ni aux pièces. À faire chaque trimestre.
+- Copie hors serveur (lot D) — **désactivée** tant que la destination n'est pas choisie (coût selon le fournisseur) :
+  1. `apt-get install -y rclone` puis `rclone config` sur le serveur (destination nommée, ex. `kbio-offsite`, identifiants saisis sur le serveur uniquement) ;
+  2. phrase de passe de chiffrement : `openssl rand -base64 48 > /root/.kbio-offsite.pass && chmod 600 /root/.kbio-offsite.pass`, **à copier aussi dans un coffre** (sans elle, les copies sont illisibles) ;
+  3. `echo 'KBIO_OFFSITE_REMOTE=kbio-offsite:kbio-one' >> /opt/kbio-one/deploy/.env`.
+  Chaque nuit, la sauvegarde est archivée, chiffrée (gpg AES-256), envoyée, sa taille distante vérifiée ; 30 jours gardés (`KBIO_OFFSITE_DAYS`).
+  Relire une copie : `rclone copy kbio-offsite:kbio-one/<nom>.tar.gpg . && gpg --batch --passphrase-file /root/.kbio-offsite.pass -d <nom>.tar.gpg | tar -xf -`.

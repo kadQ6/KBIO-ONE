@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, "claude/lot-d-prep"]
   pull_request:
 
 # Une seule exécution par branche : un nouveau push annule la précédente
@@ -71,8 +71,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run db:migrate
       - run: npm run db:seed
+      - name: Rôle applicatif kbio_app (non superutilisateur), comme en production
+        run: npx tsx scripts/app-login.ts
+        env:
+          APP_DB_PASSWORD: ciapppw0123456789abcdef0123456789
       - run: npm run build
       - run: npm run test:e2e
+        env:
+          E2E_APP_DATABASE_URL: postgres://kbio_app:ciapppw0123456789abcdef0123456789@localhost:5432/kbio_e2e
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@v4

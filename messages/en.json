@@ -1066,7 +1066,8 @@
       "vat": "Late VAT",
       "business": "Sales",
       "maintenance": "Maintenance",
-      "inbox": "Inbox"
+      "inbox": "Inbox",
+      "backup": "Backup"
     },
     "briefingLateMs": "{count, plural, one {# missed milestone.} other {# missed milestones.}}",
     "dash": {
@@ -1129,6 +1130,12 @@
       "periodEmpty": "Nothing due in this period.",
       "reached": "reached",
       "clickDay": "Click a day to see all its items."
+    },
+    "backup": {
+      "failed": "Server backup: the last one failed",
+      "offsite_failed": "Server backup: the off-site copy failed",
+      "stale": "Server backup: no success for over 36 h",
+      "missing": "Server backup: status not found"
     }
   },
   "search": {

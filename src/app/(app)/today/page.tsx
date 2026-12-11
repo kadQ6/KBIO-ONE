@@ -20,6 +20,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { CompleteActionButton, TodayActionControls } from "./today-client";
 import { NextDays, calendarWindow, loadDayItems } from "./next-days";
 import { titled } from "@/i18n/metadata";
+import { loadBackupAlert } from "@/lib/backup-status";
 
 export const generateMetadata = titled("today");
 export const dynamic = "force-dynamic";
@@ -182,7 +183,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   // Alertes : une seule liste, triée par gravité (réserves bloquantes, risques critiques, jalons dépassés, créances, TVA, commercial, maintenance, messagerie)
   type AlertRow = { key: string; kind: string; href: string; code?: string; label: string; detail?: string; tone: "danger" | "warn" | "neutral"; risk?: number };
+  // Sauvegarde serveur (lot D) : échec, copie hors serveur en échec, trop ancienne ou état absent — administrateurs seulement
+  const backup = user.role === "admin" ? await loadBackupAlert(now) : null;
   const alerts: AlertRow[] = [
+    ...(backup ? [{ key: "backup", kind: "backup", href: "/settings", label: t(`today.backup.${backup.alert}`),
+      tone: "danger" as const, detail: backup.status ? d(backup.status.at) : undefined }] : []),
     ...data.reservations.map((r) => ({ key: `r-${r.id}`, kind: "reservation", href: `/projects/${r.project_id}?tab=risques`, code: String(r.code), label: String(r.title), tone: "danger" as const,
       detail: t("common.since", { days: Math.max(0, daysBetween(new Date(String(r.created_at)).toISOString().slice(0, 10), today)) }) })),
     ...data.risks.map((r) => ({ key: `k-${r.id}`, kind: "risk", href: `/projects/${r.project_id}?tab=risques`, code: String(r.code), label: String(r.title), tone: "danger" as const, risk: Number(r.criticity) })),

@@ -78,8 +78,12 @@ describe("audit append-only", () => {
   });
 
   it("refuse la modification ou suppression d'événements d'audit, même par le propriétaire", async () => {
-    await expect(asSystem((tx) => tx`DELETE FROM audit_events`)).rejects.toThrow(/ajout seul/);
-    await expect(asSystem((tx) => tx`UPDATE audit_events SET operation = 'INSERT'`)).rejects.toThrow(/ajout seul/);
+    // Chemin système (kbio_system, 0034) : aucun droit UPDATE / DELETE
+    await expect(asSystem((tx) => tx`DELETE FROM audit_events`)).rejects.toThrow(/permission denied/);
+    await expect(asSystem((tx) => tx`UPDATE audit_events SET operation = 'INSERT'`)).rejects.toThrow(/permission denied/);
+    // Propriétaire connecté directement (migrations) : le déclencheur refuse
+    await expect(sql.begin((tx) => tx`DELETE FROM audit_events`)).rejects.toThrow(/ajout seul/);
+    await expect(sql.begin((tx) => tx`UPDATE audit_events SET operation = 'INSERT'`)).rejects.toThrow(/ajout seul/);
   });
 
   it("le technicien ne lit pas le journal d'audit", async () => {

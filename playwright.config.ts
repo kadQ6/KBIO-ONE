@@ -22,6 +22,7 @@ export default defineConfig({
   // IA : clé factice + faux serveur local (tests/fake-anthropic.ts) — aucun appel réel au fournisseur.
   webServer: process.env.E2E_BASE_URL ? undefined : {
     command: "npx next start -p 3100", url: "http://localhost:3100/login", reuseExistingServer: true, timeout: 60_000,
-    env: { ...(process.env as Record<string, string>), ANTHROPIC_API_KEY: "e2e-cle-factice", ANTHROPIC_BASE_URL: `http://127.0.0.1:${process.env.E2E_FAKE_ANTHROPIC_PORT ?? 4599}` },
+    // E2E_APP_DATABASE_URL (CI) : le serveur tourne avec le rôle kbio_app, comme en production ; les tests gardent DATABASE_URL
+    env: { ...(process.env as Record<string, string>), DATABASE_URL: process.env.E2E_APP_DATABASE_URL ?? process.env.DATABASE_URL ?? "", ANTHROPIC_API_KEY: "e2e-cle-factice", ANTHROPIC_BASE_URL: `http://127.0.0.1:${process.env.E2E_FAKE_ANTHROPIC_PORT ?? 4599}` },
   },
 });

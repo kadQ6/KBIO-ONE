@@ -23,8 +23,14 @@ if [ ! -f .env ]; then
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
     echo "CONNECTOR_SECRET_KEY=$(openssl rand -base64 32)"
     echo "CRON_SECRET=$(openssl rand -hex 32)"
+    echo "APP_DB_PASSWORD=$(openssl rand -hex 24)"
   } > .env
   echo "Secrets créés dans $DIR/deploy/.env (à sauvegarder dans un coffre ; ne pas partager)."
+fi
+# Compte applicatif de base non superutilisateur (lot D) : ajouté aux installations existantes, une seule fois
+if ! grep -q '^APP_DB_PASSWORD=' .env; then
+  (umask 077; echo "APP_DB_PASSWORD=$(openssl rand -hex 24)" >> .env)
+  echo "Mot de passe du compte applicatif kbio_app ajouté à $DIR/deploy/.env."
 fi
 
 # 2. Premier espace et administrateur (une seule fois ; ignoré ensuite)
@@ -48,10 +54,17 @@ if ! grep -q '^BOOTSTRAP_ADMIN_EMAIL=' .env; then
 fi
 
 # 3. Application (construite depuis GitHub) + base + tâches planifiées
-docker compose up -d --build
+mkdir -p /var/lib/kbio-one && chmod 755 /var/lib/kbio-one  # état des sauvegardes, lu par l'application
+if [ -n "$(docker compose ps -a -q app 2>/dev/null)" ]; then
+  # Déjà installée : sauvegarde, construction, démarrage et retour arrière automatique en cas d'échec
+  bash "$DIR/deploy/update-vps.sh"
+else
+  docker compose up -d --build
+  git -C "$DIR" rev-parse HEAD > .deployed-commit
+fi
 echo -n "Démarrage"
 for _ in $(seq 90); do curl -fsS http://127.0.0.1:41380/api/health >/dev/null 2>&1 && break; echo -n "."; sleep 2; done; echo
-curl -fsS http://127.0.0.1:41380/api/health || { echo "L'application ne répond pas : docker compose logs app"; exit 1; }
+curl -fsS http://127.0.0.1:41380/api/health || { echo "L'application ne répond pas : docker compose logs migrate app"; exit 1; }
 echo
 
 # 3 bis. Sauvegarde nocturne (03:20 UTC, 14 jours gardés dans /var/backups/kbio-one) ; fichier propre à K'BIO ONE
@@ -78,5 +91,5 @@ fi
 
 # 6. Lien d'invitation administrateur (premier démarrage uniquement)
 echo
-docker compose logs app 2>/dev/null | grep -A1 "Lien d'invitation" | tail -2 || true
+docker compose logs migrate 2>/dev/null | grep -A1 "Lien d'invitation" | tail -2 || true
 echo "Terminé : https://$DOMAIN"

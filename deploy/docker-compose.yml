@@ -1,6 +1,8 @@
 # K'BIO ONE sur un VPS (Docker). L'application n'écoute que sur 127.0.0.1:41380 : le nginx du serveur
 # assure le HTTPS pour one.kbio-conseil.com (voir deploy/nginx-one.kbio-conseil.com.conf).
-# Variables à fournir hors dépôt : POSTGRES_PASSWORD, CONNECTOR_SECRET_KEY, CRON_SECRET, BOOTSTRAP_* (premier démarrage).
+# Variables à fournir hors dépôt : POSTGRES_PASSWORD, APP_DB_PASSWORD, CONNECTOR_SECRET_KEY, CRON_SECRET, BOOTSTRAP_* (premier démarrage).
+# Deux comptes de base (lot D) : le propriétaire kbio_owner, réservé au service ponctuel « migrate », et kbio_app
+# (non superutilisateur, soumis à la RLS) pour l'application. Le mot de passe propriétaire n'entre pas dans le conteneur app.
 name: kbio-one
 services:
   db:
@@ -15,19 +17,16 @@ services:
       test: ["CMD-SHELL", "pg_isready -U kbio_owner -d kbio"]
       interval: 10s
       retries: 10
-  app:
+  # Ponctuel, à chaque démarrage : migrations, amorçage facultatif, activation de kbio_app (deploy/migrate.sh)
+  migrate:
     build: { context: .., dockerfile: Dockerfile }
-    image: kbio-one:latest
-    restart: unless-stopped
+    image: kbio-one:${KBIO_IMAGE_TAG:-latest}
+    restart: "no"
     depends_on: { db: { condition: service_healthy } }
-    ports: ["127.0.0.1:41380:3000"]
+    entrypoint: ["/app/deploy/migrate.sh"]
     environment:
       DATABASE_URL: postgres://kbio_owner:${POSTGRES_PASSWORD}@db:5432/kbio
-      APP_URL: https://one.kbio-conseil.com
-      SESSION_TTL_HOURS: "168"
-      STORAGE_DRIVER: local
-      CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:?}
-      CRON_SECRET: ${CRON_SECRET:?}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
       BOOTSTRAP_TENANT_NAME: ${BOOTSTRAP_TENANT_NAME:-}
       BOOTSTRAP_SLUG: ${BOOTSTRAP_SLUG:-}
       BOOTSTRAP_ENTITY_CODE: ${BOOTSTRAP_ENTITY_CODE:-}
@@ -35,7 +34,26 @@ services:
       BOOTSTRAP_COUNTRY: ${BOOTSTRAP_COUNTRY:-}
       BOOTSTRAP_CURRENCY: ${BOOTSTRAP_CURRENCY:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
-    volumes: [files:/data/storage]
+      APP_URL: https://one.kbio-conseil.com
+    healthcheck: { disable: true }
+  app:
+    build: { context: .., dockerfile: Dockerfile }
+    image: kbio-one:${KBIO_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:41380:3000"]
+    environment:
+      DATABASE_URL: postgres://kbio_app:${APP_DB_PASSWORD:?}@db:5432/kbio
+      APP_URL: https://one.kbio-conseil.com
+      SESSION_TTL_HOURS: "168"
+      STORAGE_DRIVER: local
+      CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:?}
+      CRON_SECRET: ${CRON_SECRET:?}
+      BACKUP_STATUS_FILE: /data/host-status/backup-status.json
+    # État de la dernière sauvegarde écrit par deploy/backup-vps.sh sur l'hôte (lecture seule)
+    volumes: [files:/data/storage, /var/lib/kbio-one:/data/host-status:ro]
   cron:
     image: curlimages/curl:8.11.1
     restart: unless-stopped

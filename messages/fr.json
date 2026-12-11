@@ -1066,7 +1066,8 @@
       "vat": "TVA en retard",
       "business": "Commercial",
       "maintenance": "Maintenance",
-      "inbox": "Inbox"
+      "inbox": "Inbox",
+      "backup": "Sauvegarde"
     },
     "briefingLateMs": "{count, plural, one {# jalon dépassé.} other {# jalons dépassés.}}",
     "dash": {
@@ -1129,6 +1130,12 @@
       "periodEmpty": "Aucune échéance sur cette période.",
       "reached": "atteint",
       "clickDay": "Cliquez sur un jour pour voir tous ses éléments."
+    },
+    "backup": {
+      "failed": "Sauvegarde serveur : la dernière a échoué",
+      "offsite_failed": "Sauvegarde serveur : la copie hors serveur a échoué",
+      "stale": "Sauvegarde serveur : aucune réussite depuis plus de 36 h",
+      "missing": "Sauvegarde serveur : état introuvable"
     }
   },
   "search": {

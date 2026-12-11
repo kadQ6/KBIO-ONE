@@ -50,6 +50,14 @@ module ne voit donc que les lignes de son périmètre.
 - **TVA récupérable** (`vat_recoveries`, vue `vat_items` : factures fournisseur et notes de frais) : lecture selon les droits finances du projet de la pièce (`app.fin_read`), mise à jour `finance.edit` (admin, finance). Aucun accès technicien ni lecture.
 - **Paie** (`payroll_runs`, `payroll_payments`, `payroll_lines`, rattachement consultant `invoice_people`) : lecture admin, direction, finance (`hr.costs`) ; saisie, paiement et requalification d'une facture en paie : admin et finance. Aucun accès pour chef de projet, technicien, lecture.
 
+## Comptes de base de données — 2026-12-11 (lot D)
+| Rôle PostgreSQL | Connexion | Contourne la RLS | Usage |
+|---|---|---|---|
+| `kbio_owner` | oui (migrations seulement) | propriétaire | service `migrate` : schéma, amorçage, activation de `kbio_app` |
+| `kbio_app` | oui (application) | non | ne lit rien sans `SET ROLE` ; peut devenir seulement `app_authenticated` ou `kbio_system` |
+| `app_authenticated` | non | non | toute requête métier (`withUser`) |
+| `kbio_system` | non | oui | tâches système (`withSystem` : session, connexion, santé, synchro, maintenance) ; aucun DDL, journal d'audit en ajout seul |
+
 ## Fichiers (import / export / dépôt) — 2026-12-08
 - **Exporter** un type : capacité de lecture du module (`IO_KINDS[kind].view`, ex. `finance.view` pour factures et paiements, `projects.view` pour actions/risques) ; lignes limitées par la RLS. Route inconnue ou droit absent → 404.
 - **Importer** : type marqué importable **et** capacité d'écriture du type (`RECORD_DEFS[kind].capability`) ; dans une fiche projet, droit d'écriture sur le projet. Chaque ligne repasse par `saveRecordAction` (mêmes contrôles qu'une saisie).

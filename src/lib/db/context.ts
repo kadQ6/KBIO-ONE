@@ -27,12 +27,14 @@ export async function runAsUser<T>(sql: postgres.Sql, ctx: DbContext, fn: (tx: T
 }
 
 /**
- * Accès système (rôle propriétaire, RLS contournée). Réservé à l'authentification,
- * aux migrations/seed et aux jobs. Ne jamais l'utiliser pour une requête utilisateur.
+ * Accès système (RLS contournée) sous le rôle `kbio_system` (migration 0034) : lecture/écriture des données,
+ * aucun DDL, journal d'audit en ajout seul. Réservé à l'authentification, au seed et aux jobs.
+ * Ne jamais l'utiliser pour une requête utilisateur.
  */
 export async function runAsSystem<T>(sql: postgres.Sql, fn: (tx: Tx) => Promise<T>, source = "system"): Promise<T> {
   return sql.begin(async (tx) => {
     await tx`SELECT set_config('app.source', ${source}, true)`;
+    await tx`SET LOCAL ROLE kbio_system`;
     return fn(tx);
   }) as Promise<T>;
 }
