@@ -4118,6 +4118,13 @@
       "draft": "Facture brouillon : à valider pour entrer dans le suivi",
       "notax": "Facture validée sans TVA alors que la commande en porte : vérifier la facture (montant de TVA de la commande indiqué)",
       "expense": "Note de frais soumise : à approuver pour entrer dans le suivi"
+    },
+    "upstreamMore": "{kind} : {shown} plus gros montants affichés sur {n}.",
+    "upKind": {
+      "po": "Commandes non facturées",
+      "notax": "Factures validées sans TVA",
+      "draft": "Factures brouillon",
+      "expense": "Notes de frais à approuver"
     }
   },
   "expenseDash": {

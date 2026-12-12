@@ -41,7 +41,7 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
       GROUP BY 1, 2 ORDER BY 1 DESC, 2 LIMIT 24`;
     // En amont : TVA pas encore récupérable (commandes non entièrement facturées, factures brouillon) et anomalies (facture validée sans TVA
     // alors que sa commande en porte) — explique pourquoi la TVA d'une commande n'apparaît pas encore dans la liste.
-    const upstream = await tx`SELECT * FROM (
+    const upstream = await tx`WITH y AS (SELECT * FROM (
         SELECT 'po' AS kind, po.id, po.project_id AS pid, po.reference AS label, o.name AS org, pr.code AS project, po.currency,
           sum((l.quantity - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
             WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0)) * l.unit_price * l.tax_pct / 100)::numeric(18,2) AS tax
@@ -62,7 +62,10 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
         SELECT 'expense', e.id, e.project_id, e.label, coalesce(hp.full_name, u.full_name), p.code, e.currency, e.tax_amount
         FROM expenses e JOIN projects p ON p.id = e.project_id LEFT JOIN hr_people hp ON hp.id = e.person_id LEFT JOIN users u ON u.id = e.employee_id
         WHERE e.status = 'soumise' AND e.tax_amount > 0 AND ${scope}
-      ) x WHERE tax > 0 ORDER BY CASE kind WHEN 'po' THEN 1 WHEN 'notax' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, tax DESC LIMIT 30`;
+      ) x WHERE tax > 0)
+      -- 10 lignes au plus par catégorie (une catégorie nombreuse n'en masque plus une autre) ; total par catégorie affiché si tronqué
+      SELECT * FROM (SELECT y.*, row_number() OVER (PARTITION BY kind ORDER BY tax DESC, id) AS rn, count(*) OVER (PARTITION BY kind)::int AS n_kind FROM y) z
+      WHERE rn <= 10 ORDER BY CASE kind WHEN 'po' THEN 1 WHEN 'notax' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, tax DESC`;
     return { rows, monthly, periods, upstream };
   });
 
@@ -149,6 +152,8 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
       {data.upstream.length > 0 && (
         <Panel id="tva-amont" title={t("vatDash.upstream")} className="mb-6">
           <p className="mb-2 text-xs text-muted">{t("vatDash.upstreamHint")}</p>
+          {[...new Map(data.upstream.filter((u) => Number(u.n_kind) > 10).map((u) => [String(u.kind), Number(u.n_kind)])).entries()].map(([k, n]) => (
+            <p key={k} role="status" className="mb-2 text-xs text-warn">{t("vatDash.upstreamMore", { kind: t(`vatDash.upKind.${k}`), shown: 10, n })}</p>))}
           <ul className="divide-y divide-border text-sm">
             {data.upstream.map((u) => (
               <li key={`${u.kind}-${u.id}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
