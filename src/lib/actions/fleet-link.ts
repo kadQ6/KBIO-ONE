@@ -6,33 +6,39 @@ import { mapError, type ActionState } from "./result";
 
 /**
  * Interconnexion achats → parc (2026-12-12) : les unités reçues d'une ligne de commande entrent au parc sans ressaisie.
- * Désignation, référence, projet et valeur d'acquisition (PU × taux de la commande, devise du projet) repris de la ligne ;
- * équipement « en stock », cycle de vie Commandé → Réceptionné (date de la dernière réception). Une unité reçue = un équipement.
+ * Désignation, référence et projet repris de la ligne ; équipement « en stock », cycle de vie Commandé → Réceptionné.
+ * Audit 2026-12 : chaque unité est rattachée à SA réception (date réelle, plafond par réception, migration 0051) ;
+ * valeur d'acquisition = PU HT × taux figé de la commande, en devise du projet, base « commande HT » (hors frais d'approche).
  */
 export async function addReceivedToFleetAction(poLineId: string): Promise<ActionState> {
   try {
     await requireCapability("biomedical.edit");
     const id = z.uuid().parse(poLineId);
     const n = await dbAsCurrentUser(async (tx, u) => {
-      const [l] = await tx`SELECT l.id, l.designation, l.reference, l.received_qty, round(l.unit_price * po.fx_rate, 2)::text AS value,
-          po.project_id, po.ordered_on::text AS ordered_on, po.reference AS po_ref,
-          (SELECT max(r.received_on)::text FROM receipts r WHERE r.po_line_id = l.id) AS received_on,
-          (SELECT count(*)::int FROM equipment e WHERE e.po_line_id = l.id AND e.archived_at IS NULL) AS in_fleet
-        FROM po_lines l JOIN purchase_orders po ON po.id = l.po_id WHERE l.id = ${id}`;
+      const [l] = await tx`SELECT l.id, l.designation, l.reference, round(l.unit_price * po.fx_rate, 2)::text AS value,
+          po.project_id, p.currency AS project_currency, po.ordered_on::text AS ordered_on, po.reference AS po_ref
+        FROM po_lines l JOIN purchase_orders po ON po.id = l.po_id JOIN projects p ON p.id = po.project_id WHERE l.id = ${id}`;
       if (!l) throw Object.assign(new Error("line"), { code: "FLEET_LINE" });
-      const todo = Math.min(50, Math.floor(Number(l.received_qty)) - Number(l.in_fleet));
-      if (todo <= 0) throw Object.assign(new Error("none"), { code: "FLEET_NONE" });
-      const day = (l.received_on as string | null) ?? new Date().toISOString().slice(0, 10);
-      for (let i = 0; i < todo; i++) {
-        const [e] = await tx`INSERT INTO equipment (tenant_id, designation, model, project_id, acquisition_value, status, po_line_id, notes)
-          VALUES (${u.tenantId}, ${String(l.designation).slice(0, 300)}, ${(l.reference as string | null)?.slice(0, 200) ?? null}, ${l.project_id}, ${l.value},
-            'en_stock', ${id}, ${`Commande ${String(l.po_ref)}`}) RETURNING id`;
-        if (l.ordered_on) await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
-          VALUES (${u.tenantId}, ${e!.id}, 'commande', ${l.ordered_on}, ${u.userId})`;
-        await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
-          VALUES (${u.tenantId}, ${e!.id}, 'receptionne', ${day}, ${u.userId})`;
+      // Places libres par réception, dans l'ordre chronologique
+      const receipts = await tx`SELECT r.id, r.received_on::text AS received_on,
+          floor(r.quantity)::int - (SELECT count(*)::int FROM equipment e WHERE e.receipt_id = r.id AND e.archived_at IS NULL) AS free
+        FROM receipts r WHERE r.po_line_id = ${id} ORDER BY r.received_on, r.created_at, r.id`;
+      let budget = 50, created = 0;
+      for (const r of receipts) {
+        for (let i = 0; i < Number(r.free) && budget > 0; i++, budget--) {
+          const [e] = await tx`INSERT INTO equipment (tenant_id, designation, model, project_id, acquisition_value, acquisition_currency, acquisition_basis,
+              status, po_line_id, receipt_id, notes)
+            VALUES (${u.tenantId}, ${String(l.designation).slice(0, 300)}, ${(l.reference as string | null)?.slice(0, 200) ?? null}, ${l.project_id}, ${l.value},
+              ${l.project_currency}, 'commande_ht', 'en_stock', ${id}, ${r.id}, ${`Commande ${String(l.po_ref)} — réception du ${String(r.received_on)}`}) RETURNING id`;
+          if (l.ordered_on) await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
+            VALUES (${u.tenantId}, ${e!.id}, 'commande', ${l.ordered_on}, ${u.userId})`;
+          await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
+            VALUES (${u.tenantId}, ${e!.id}, 'receptionne', ${r.received_on}, ${u.userId})`;
+          created++;
+        }
       }
-      return todo;
+      if (created === 0) throw Object.assign(new Error("none"), { code: "FLEET_NONE" });
+      return created;
     });
     revalidatePath("/purchases", "layout");
     revalidatePath("/biomedical", "layout");

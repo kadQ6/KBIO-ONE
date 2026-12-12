@@ -143,7 +143,7 @@ export default async function GmaoBasePage({ params, searchParams }: { params: P
           [t("gmao.kpi.preventiveShare"), pctf(e.preventiveShare), t("gmao.kpi.preventiveShareDetail", { p: e.preventiveCount, c: e.correctiveCount, ph: fmt.number(e.preventiveHours, { maximumFractionDigits: 1 }), ch: fmt.number(e.correctiveHours, { maximumFractionDigits: 1 }) })],
           [t("gmao.kpi.backlog"), String(e.backlog), t("gmao.kpi.backlogDetail"), e.backlog > 0 ? "warn" : undefined],
           [t("gmao.kpi.costPerEquipment"), e.costPerEquipment === null ? "—" : money(e.costPerEquipment)],
-          [t("gmao.kpi.costToValue"), pctf(e.costToValue), t("gmao.kpi.valued", { n: x.valuedEquipment, total: k.inServiceBase })],
+          [t("gmao.kpi.costToValue"), pctf(e.costToValue), x.otherCurrency > 0 ? `${t("gmao.kpi.valued", { n: x.valuedEquipment, total: k.inServiceBase })} · ${t("gmao.kpi.parcOtherCurrency", { n: x.otherCurrency })}` : t("gmao.kpi.valued", { n: x.valuedEquipment, total: k.inServiceBase })],
         ];
         return (
           <div className="space-y-4">

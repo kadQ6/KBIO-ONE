@@ -19,7 +19,7 @@ services:
       retries: 10
   # Ponctuel, à chaque démarrage : migrations, amorçage facultatif, activation de kbio_app (deploy/migrate.sh)
   migrate:
-    build: { context: .., dockerfile: Dockerfile }
+    build: { context: .., dockerfile: Dockerfile, args: { GIT_SHA: "${GIT_SHA:-unknown}" } }
     image: kbio-one:${KBIO_IMAGE_TAG:-latest}
     restart: "no"
     depends_on: { db: { condition: service_healthy } }
@@ -37,7 +37,7 @@ services:
       APP_URL: https://one.kbio-conseil.com
     healthcheck: { disable: true }
   app:
-    build: { context: .., dockerfile: Dockerfile }
+    build: { context: .., dockerfile: Dockerfile, args: { GIT_SHA: "${GIT_SHA:-unknown}" } }
     image: kbio-one:${KBIO_IMAGE_TAG:-latest}
     restart: unless-stopped
     depends_on:

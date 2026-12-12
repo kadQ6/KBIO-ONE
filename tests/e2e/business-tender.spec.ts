@@ -184,8 +184,16 @@ test("matrice : reprise depuis le comparatif et incohérence signalée", async (
     await page.goto(`/business/opportunities/${opp}?tab=conformite`);
     await page.getByRole("button", { name: "Reprendre les besoins (1)" }).click();
     const row = page.locator("#matrice-technique tbody tr").first();
-    await expect(row.locator("[data-comparison=oui]")).toContainText(`MarqueAlpha E1 — [FICTIF] Alpha ${id}`);
+    // Audit 2026-12 : sans décision, le moins-disant n'est qu'indicatif et n'est pas repris
+    await expect(row.locator("[data-comparison=moins_disant]")).toContainText(`[FICTIF] Alpha ${id}`);
     await expect(row).toContainText("2 offres validées");
+    await expect(page.getByRole("button", { name: "Reprendre du comparatif (0)" })).toBeDisabled();
+    // Décision explicite au comparatif : on retient Alpha
+    await page.goto(`/business/opportunities/${opp}?tab=comparatif`);
+    await page.getByRole("button", { name: `Retenir [FICTIF] Alpha ${id} pour le besoin 1.1` }).click();
+    await expect(page.getByRole("button", { name: `Retenir [FICTIF] Alpha ${id} pour le besoin 1.1` })).toHaveAttribute("aria-pressed", "true");
+    await page.goto(`/business/opportunities/${opp}?tab=conformite`);
+    await expect(row.locator("[data-comparison=retenu]")).toContainText(`MarqueAlpha E1 — [FICTIF] Alpha ${id}`);
     await page.getByRole("button", { name: "Reprendre du comparatif (1)" }).click();
     await expect(row.getByLabel("Statut de l'exigence 1")).toHaveValue("partiel");
     await expect(row).toContainText(`MarqueAlpha E1 — [FICTIF] Alpha ${id}`);

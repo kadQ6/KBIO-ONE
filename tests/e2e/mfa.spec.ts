@@ -40,6 +40,15 @@ test("MFA : enrôlement, connexion avec code, code de secours, réinitialisation
     expect(String(row!.secret_enc)).not.toContain(secret); // chiffré en base
     expect(row!.n).toBe(10);
 
+    // Audit 2026-12 : session ancienne (> 10 min) → mot de passe exigé avant toute modification de la double authentification
+    await sql`UPDATE sessions SET authenticated_at = now() - interval '1 hour' WHERE user_id = (SELECT id FROM users WHERE email = ${email})`;
+    await page.goto("/account/security");
+    await expect(page.locator("form[data-reauth]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Générer de nouveaux codes de secours" })).toHaveCount(0);
+    await page.fill("#reauth-password", PASSWORD);
+    await page.getByRole("button", { name: "Confirmer mon identité" }).click();
+    await expect(page.locator("form[data-reauth]")).toHaveCount(0);
+
     // Connexion : mot de passe puis code ; le code déjà utilisé est refusé (rejeu)
     await signIn(page);
     await page.waitForURL("**/login/mfa");

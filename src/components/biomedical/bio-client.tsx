@@ -318,7 +318,7 @@ export function EquipmentImport({ organizations, sites, projects, projectId }: {
                           <td className="px-2 py-1 text-muted">{l.row}</td>
                           <td className="px-2 py-1">{l.code ? <span className="font-mono text-muted">{l.code} </span> : null}{l.designation}
                             <span className="block text-muted">{[l.manufacturer, l.model, l.location].filter(Boolean).join(" · ")}</span>
-                            {l.existing && <Badge tone="warn">{t("bio.import.existing", { code: l.existing })}</Badge>}
+                            {l.existing && <Badge tone="warn">{t(l.existing.endsWith("(archivé)") ? "bio.import.existingArchived" : "bio.import.existing", { code: l.existing.replace(/ \(archivé\)$/, "") })}</Badge>}
                             {l.warnings.map((w) => <span key={w} className="ml-1"><Badge tone={w === "duplicateInFile" ? "warn" : "info"}>{t(`bio.import.warn.${w}`)}</Badge></span>)}
                           </td>
                           <td className="px-2 py-1 font-mono">{l.serial_number ?? "—"}</td>

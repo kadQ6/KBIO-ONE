@@ -75,7 +75,8 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
     filenames: atts.map((a) => String(a.filename)), mimeTypes: atts.map((a) => String(a.mime_type)), senderKinds: data.senderKinds });
   const today = await serverToday();
   const done = new Set(data.outcomes.map((o) => String(o.outcome)));
-  const allowed = INBOX_OUTCOMES.filter((o) => !done.has(o) && can(user.role, o === "prospect" || o === "devis_fournisseur" ? "business.edit" : o === "facture" || o === "depense" ? "finance.edit" : "inbox.attach")) as InboxOutcome[];
+  // Audit 2026-12 : le même type peut être traité plusieurs fois (deux factures dans un message) ; dédoublonnage par envoi
+  const allowed = INBOX_OUTCOMES.filter((o) => can(user.role, o === "prospect" || o === "devis_fournisseur" ? "business.edit" : o === "facture" || o === "depense" ? "finance.edit" : "inbox.attach")) as InboxOutcome[];
   const ccy = cls.extracted.currency ?? "EUR";
   const subj = String(it.subject ?? "").slice(0, 300);
   const outcomeDefaults: Record<string, string | null> = {
@@ -133,7 +134,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
                 {done.size > 0 && <p className="pt-1 text-xs text-muted">{t("inbox.outcome.another")}</p>}
                 <p className="text-xs text-muted">{t("inbox.outcome.extracted", {
                   amount: cls.extracted.amount ? `${cls.extracted.amount} ${cls.extracted.currency ?? ""}`.trim() : "—", date: cls.extracted.date ?? "—", number: cls.extracted.number ?? "—" })}</p>
-                <OutcomeForm key={done.size} itemId={id} proposed={done.has(cls.outcome) ? allowed[0]! : cls.outcome} allowed={allowed} defaults={outcomeDefaults}
+                <OutcomeForm key={data.outcomes.length} itemId={id} proposed={done.has(cls.outcome) || !allowed.includes(cls.outcome) ? allowed[0]! : cls.outcome} allowed={allowed} defaults={outcomeDefaults}
                   options={{ projects: data.outcomeOptions.projects, organizations: data.outcomeOptions.organizations ?? [], suppliers: data.outcomeOptions.suppliers ?? [],
                     entities: data.outcomeOptions.entities ?? [], opportunities: data.outcomeOptions.opportunities ?? [], equipment: options?.equipment ?? [] }} />
               </>}

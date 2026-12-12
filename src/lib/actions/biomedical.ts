@@ -43,17 +43,23 @@ export type EquipmentPreview = {
 };
 type PreviewResult = { ok: true; preview: EquipmentPreview } | { ok: false; error: string };
 
+/** Marque ajoutée au code d'un équipement archivé correspondant (aperçu d'import). */
+const ARCHIVED_MARK = "(archivé)";
+
 async function existingKeys(tx: Tx, lines: ParsedEquipment[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const codes = lines.map((l) => l.code).filter((c): c is string => !!c);
   const serials = lines.map((l) => l.serial_number).filter((c): c is string => !!c);
   if (!codes.length && !serials.length) return out;
-  const rows = await tx`SELECT code, manufacturer, model, serial_number FROM equipment WHERE archived_at IS NULL
-    AND (code = ANY(${codes}) OR app.norm(serial_number) = ANY(SELECT app.norm(x) FROM unnest(${serials}::text[]) x))`;
+  // Audit 2026-12 : les équipements ARCHIVÉS comptent aussi (jamais recréés à l'identique ; à réactiver). Actifs prioritaires.
+  const rows = await tx`SELECT code, manufacturer, model, serial_number, archived_at IS NOT NULL AS archived FROM equipment
+    WHERE (code = ANY(${codes}) OR app.norm(serial_number) = ANY(SELECT app.norm(x) FROM unnest(${serials}::text[]) x))
+    ORDER BY (archived_at IS NOT NULL) DESC`;
   for (const r of rows) {
-    out.set(`code:${String(r.code).toUpperCase()}`, String(r.code));
+    const v = r.archived ? `${String(r.code)} ${ARCHIVED_MARK}` : String(r.code);
+    out.set(`code:${String(r.code).toUpperCase()}`, v);
     const k = dedupeKey({ manufacturer: r.manufacturer as string, model: r.model as string, serial_number: r.serial_number as string });
-    if (k) out.set(k, String(r.code));
+    if (k) out.set(k, v);
   }
   return out;
 }

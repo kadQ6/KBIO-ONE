@@ -37,7 +37,9 @@ test.describe("Finances : prévisionnel", () => {
 
       await login(page, "finance@exemple.test");
       await page.goto(`/finance?view=previsionnel&entity=${entity}`);
-      await expect(page.getByRole("link", { name: "Prévisionnel", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByRole("link", { name: "Projection contractuelle", exact: true })).toHaveAttribute("aria-current", "page");
+      // Audit 2026-12 : qualifiée de projection contractuelle, hors opportunités et scénarios
+      await expect(page.getByText(/Hors opportunités commerciales, hors scénarios/)).toBeVisible();
       const cash = page.locator("#tresorerie-previsionnelle");
       await expect(cash.getByText(/^10\s000\s€$/).first()).toBeVisible();
       // J+30 : 10 000 − 20 000 = −10 000 ; J+60 et J+90 : + 6 000 = −4 000 (échues : couvert par les tests unitaires)

@@ -32,6 +32,24 @@ describe("matrice de conformité", () => {
     expect(s.technique.ready).toBe(true);
     expect(s.global.ready).toBe(false);
   });
+
+  it("audit 2026-12 : éliminatoire « sans objet » non justifiée et matrice incomplète empêchent « prêt à déposer »", () => {
+    const base = [
+      { category: "administratif", status: "conforme", eliminatory: true },
+      { category: "technique", status: "sans_objet", eliminatory: true, response: "  " },
+    ] as const;
+    const s = complianceSummary([...base]);
+    expect(s.technique.eliminatoryUnjustified).toBe(1);
+    expect(s.global.ready).toBe(false);
+    const justified = complianceSummary([base[0], { ...base[1], response: "Lot hors périmètre [FICTIF]" }]);
+    expect(justified.global.eliminatoryUnjustified).toBe(0);
+    expect(justified.global.ready).toBe(true);
+    // Besoin non repris : la matrice n'est pas prête
+    const incomplete = complianceSummary([base[0], { ...base[1], response: "Lot hors périmètre [FICTIF]" }], 2);
+    expect(incomplete.global.missing).toBe(2);
+    expect(incomplete.global.ready).toBe(false);
+    expect(incomplete.administratif.ready).toBe(true);
+  });
 });
 
 describe("échéancier des réponses attendues", () => {
@@ -54,13 +72,26 @@ describe("coût rendu destination", () => {
 });
 
 describe("comparatif ↔ matrice", () => {
-  const pick = { supplier: "Alpha", designation: "Moniteur", brand: "Marque", model: "M1", conformity: "partiel" as const, offers: 2 };
-  it("suggestion depuis l'offre retenue ; incohérences signalées", () => {
-    expect(complianceLink("a_verifier", pick)).toEqual({ suggested: "partiel", response: "Marque M1 — Alpha", inconsistent: false });
+  const pick = { supplier: "Alpha", designation: "Moniteur", brand: "Marque", model: "M1", conformity: "partiel" as const, offers: 2, basis: "retenu" as const, cheapestSupplier: "Alpha" };
+  it("suggestion depuis le fournisseur retenu ; incohérences signalées", () => {
+    expect(complianceLink("a_verifier", pick)).toEqual({ suggested: "partiel", response: "Marque M1 — Alpha", inconsistent: false, notAssessed: false });
     expect(complianceLink("conforme", pick).inconsistent).toBe(true);
-    expect(complianceLink("conforme", { ...pick, conformity: null }).inconsistent).toBe(false);
-    expect(complianceLink("conforme", null)).toEqual({ suggested: null, response: null, inconsistent: true });
+    expect(complianceLink("conforme", null)).toEqual({ suggested: null, response: null, inconsistent: true, notAssessed: false });
     expect(complianceLink("a_verifier", { ...pick, brand: null, model: null }).response).toBe("Moniteur — Alpha");
   });
-});
 
+  it("audit 2026-12 : le moins-disant n'est qu'indicatif, jamais appliqué ni considéré comme retenu", () => {
+    const cheapest = { ...pick, basis: "moins_disant" as const, conformity: "conforme" as const };
+    expect(complianceLink("a_verifier", cheapest)).toEqual({ suggested: null, response: null, inconsistent: false, notAssessed: false });
+    // « conforme » dans la matrice sans fournisseur retenu : incohérent
+    expect(complianceLink("conforme", cheapest).inconsistent).toBe(true);
+    expect(complianceLink("conforme", { ...pick, basis: "retenu_caduc" }).suggested).toBeNull();
+  });
+
+  it("audit 2026-12 : conformité fournisseur non renseignée signalée sur l'offre retenue", () => {
+    const l = complianceLink("conforme", { ...pick, conformity: null });
+    expect(l.notAssessed).toBe(true);
+    expect(l.suggested).toBeNull();
+    expect(l.inconsistent).toBe(false);
+  });
+});

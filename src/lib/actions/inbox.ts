@@ -250,12 +250,14 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
     const raw = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string"));
     const parsed = OUTCOME_SCHEMAS[kind].safeParse(raw);
     if (!parsed.success) return { error: "errors.validation", fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
+    const token = uuid.parse(raw.client_token);
     const v = parsed.data as unknown as Record<"amount_ht" | "amount_ttc" | "category" | "client_org_id" | "currency" | "deadline" | "due_date" | "equipment_id" | "estimated_amount" | "issue_date" | "label" | "legal_entity_id" | "number" | "opportunity_id" | "org_id" | "priority" | "project_id" | "quote_date" | "quote_ref" | "spent_on" | "supplier_org_id" | "tax_amount" | "title", string | number | null>;
     const out = await dbAsCurrentUser(async (tx, u) => {
       const [it] = await tx`SELECT * FROM inbox_items WHERE id = ${itemId} AND owner_id = ${u.userId} FOR UPDATE`;
       if (!it) throw new Error("introuvable");
-      // Plusieurs traitements par élément (0044) ; un seul par type
-      const [dup] = await tx`SELECT 1 FROM inbox_outcomes WHERE inbox_item_id = ${itemId} AND outcome = ${kind}`;
+      // Plusieurs traitements par élément, y compris du même type (audit 2026-12, 0052) : dédoublonnage par envoi (jeton du formulaire).
+      // L'élément est verrouillé (FOR UPDATE) : un double clic voit le premier envoi et ne crée rien de plus ; la contrainte unique couvre le reste.
+      const [dup] = await tx`SELECT 1 FROM inbox_outcomes WHERE inbox_item_id = ${itemId} AND client_token = ${token}`;
       if (dup) throw new Error("deja");
       const atts = await tx`SELECT a.document_id, a.filename, a.is_original, d.mime_type FROM inbox_attachments a JOIN documents d ON d.id = a.document_id
         WHERE a.inbox_item_id = ${itemId} ORDER BY a.is_original, a.filename`;
@@ -301,8 +303,8 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
       // Rattaché si un traitement rattache l'élément à un projet (action, rapport) ; le rattachement existant n'est pas déplacé par une facture ou une dépense
       const status = attaches || it.status === "rattache" ? "rattache" : "traite";
       const projectId = attaches ? project : it.status === "rattache" ? (it.project_id as string | null) : project ?? (it.project_id as string | null);
-      await tx`INSERT INTO inbox_outcomes (tenant_id, inbox_item_id, outcome, created_kind, created_id, project_id)
-        VALUES (${u.tenantId}, ${itemId}, ${kind}, ${createdKind}, ${newId}, ${project})`;
+      await tx`INSERT INTO inbox_outcomes (tenant_id, inbox_item_id, outcome, created_kind, created_id, project_id, client_token)
+        VALUES (${u.tenantId}, ${itemId}, ${kind}, ${createdKind}, ${newId}, ${project}, ${token})`;
       await tx`UPDATE inbox_items SET outcome = coalesce(outcome, ${kind}), created_kind = coalesce(created_kind, ${createdKind}), created_id = coalesce(created_id, ${newId}::uuid),
         status = ${status}, project_id = ${projectId},
         activity_id = ${kind === "rapport_technique" ? newId : it.activity_id ?? null},

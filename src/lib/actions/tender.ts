@@ -25,6 +25,23 @@ export async function setComplianceStatusAction(id: string, status: string): Pro
   }
 }
 
+/**
+ * Audit 2026-12 : fournisseur explicitement retenu pour un besoin (distinct du moins-disant). quoteId vide = retirer la décision.
+ * Contrôles en base (0050) : devis validé de la même opportunité, ligne rapprochée validée hors option ; auteur et date tracés.
+ */
+export async function selectQuoteForRequirementAction(requirementId: string, quoteId: string | null): Promise<ActionState> {
+  try {
+    await requireCapability("business.edit");
+    const q = quoteId ? uuid.parse(quoteId) : null;
+    const res = await dbAsCurrentUser((tx) => tx`UPDATE requirements SET selected_quote_id = ${q} WHERE id = ${uuid.parse(requirementId)}`);
+    if (res.count === 0) return { error: "errors.forbidden" };
+    revalidateBiz();
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
 /** Matrice technique générée depuis les lignes de besoin, sans ressaisie (lignes déjà reprises ignorées). */
 export async function generateTechnicalComplianceAction(oppId: string): Promise<ActionState> {
   try {
@@ -127,7 +144,8 @@ export async function orderFromQuoteAction(quoteId: string): Promise<ActionState
 
 /**
  * Comparatif → matrice (2026-12-12) : pour les exigences techniques encore « à vérifier » reprises d'un besoin,
- * réponse = matériel de l'offre retenue (si vide) et statut = conformité déclarée par le fournisseur (si renseignée).
+ * réponse = matériel du fournisseur RETENU (si vide) et statut = conformité déclarée par le fournisseur (si renseignée).
+ * Audit 2026-12 : le moins-disant non retenu n'est jamais appliqué (complianceLink ne renvoie rien pour lui).
  * Ne touche jamais une exigence déjà qualifiée.
  */
 export async function applyComparisonToComplianceAction(oppId: string): Promise<ActionState> {

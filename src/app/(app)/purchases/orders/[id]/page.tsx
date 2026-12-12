@@ -51,8 +51,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       ORDER BY i.issue_date, i.number, il.position` : [];
     const options = await loadOptions(tx, ["suppliers"]);
     // Interconnexion parc : équipements créés depuis les lignes de cette commande (RLS : visibles selon les droits biomédicaux)
-    const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage FROM equipment e
-      WHERE e.archived_at IS NULL AND e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
+    const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage, r.received_on::text AS received_on FROM equipment e
+      LEFT JOIN receipts r ON r.id = e.receipt_id WHERE e.archived_at IS NULL AND e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
     return { po, lines, receipts, invoices, billed, options, invLines, fleet };
   });
   if (!data) notFound();
@@ -77,7 +77,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       </div>
 
       <FleetCard lines={data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), designation: String(l.designation), received: Math.floor(Number(l.received_qty)) }))}
-        fleet={data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id) }))} canAdd={can(user.role, "biomedical.edit")} />
+        fleet={data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id), receivedOn: (e.received_on as string | null) ?? null }))} canAdd={can(user.role, "biomedical.edit")} />
 
       {seeFinance && <ThreeWayCard currency={String(po.currency)}
         match={threeWayMatch(data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), reference: (l.reference as string | null) ?? null, designation: String(l.designation),

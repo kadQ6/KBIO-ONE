@@ -270,13 +270,19 @@ export async function loadExtraIndicators(tx: Tx, projectId: string, year: numbe
   const [itv, [ws], [parc], direct, orders, equipment] = await Promise.all([
     yearInterventions(tx, projectId, year, rate),
     tx`SELECT count(*)::int AS n FROM workshop_jobs WHERE project_id = ${projectId} AND status <> 'sorti'`,
-    tx`SELECT coalesce(sum(acquisition_value), 0)::float AS v, count(acquisition_value)::int AS n FROM equipment
-       WHERE project_id = ${projectId} AND archived_at IS NULL AND status NOT IN ('reforme','hors_service','en_stock')`,
+    // Audit 2026-12 : seules les valeurs exprimées dans la devise du projet (celle des coûts) entrent dans le ratio ; les autres sont comptées à part
+    tx`SELECT coalesce(sum(e.acquisition_value) FILTER (WHERE e.acquisition_currency = p.currency), 0)::float AS v,
+         count(e.acquisition_value) FILTER (WHERE e.acquisition_currency = p.currency)::int AS n,
+         count(e.acquisition_value) FILTER (WHERE e.acquisition_currency IS DISTINCT FROM p.currency)::int AS other
+       FROM equipment e JOIN projects p ON p.id = e.project_id
+       WHERE e.project_id = ${projectId} AND e.archived_at IS NULL AND e.status NOT IN ('reforme','hors_service','en_stock')`,
     tx`SELECT equipment_id::text AS e, amount::float AS amount FROM maintenance_costs WHERE project_id = ${projectId}
        AND incurred_on >= ${yStart}::date AND incurred_on < ${yEnd}::date`,
     tx`SELECT priority, status, equipment_down, equipment_id::text AS equipment_id, reported_at, acknowledged_at, resolved_at FROM work_orders
        WHERE project_id = ${projectId} AND equipment_id IS NOT NULL AND reported_at < ${yEnd}::date AND (resolved_at IS NULL OR resolved_at >= ${yStart}::date)`,
-    tx`SELECT id::text AS id, code, designation, manufacturer, model, acquisition_value::float AS acquisition_value FROM equipment WHERE project_id = ${projectId}`,
+    tx`SELECT e.id::text AS id, e.code, e.designation, e.manufacturer, e.model,
+         CASE WHEN e.acquisition_currency = p.currency THEN e.acquisition_value::float END AS acquisition_value
+       FROM equipment e JOIN projects p ON p.id = e.project_id WHERE e.project_id = ${projectId}`,
   ]);
   const extra = computeExtraKpis({
     failures: k.failures, tracked: k.inServiceBase, periodHours: hours, interventions: itv,
@@ -300,7 +306,7 @@ export async function loadExtraIndicators(tx: Tx, projectId: string, year: numbe
     cost: alloc.byEquipment.get(String(e.id)) ?? 0, failures: stats.get(String(e.id))?.failures ?? 0, downtime: stats.get(String(e.id))?.downtime ?? 0,
   })).filter((r) => r.cost > 0 || r.failures > 0 || r.downtime > 0)
     .sort((a, b) => b.cost - a.cost || b.failures - a.failures || b.downtime - a.downtime).slice(0, 10);
-  return { extra, ranking, unallocated: alloc.unallocated, valuedEquipment: Number(parc?.n ?? 0) };
+  return { extra, ranking, unallocated: alloc.unallocated, valuedEquipment: Number(parc?.n ?? 0), otherCurrency: Number(parc?.other ?? 0) };
 }
 
 /**

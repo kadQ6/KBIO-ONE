@@ -4,7 +4,7 @@ import { getFormatter, getTranslations } from "next-intl/server";
 import { Alert, Card } from "@/components/ui/feedback";
 import { mfaAvailable, mfaStatus } from "@/lib/auth/mfa";
 import { getCurrentUser } from "@/lib/auth/session";
-import { SecurityClient } from "./security-client";
+import { ReauthForm, SecurityClient } from "./security-client";
 import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("security");
@@ -26,7 +26,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <p className="text-sm" data-mfa={st.enabled ? "on" : "off"}>
         {st.enabled ? t("statusOn", { date: fmt.dateTime(new Date(st.enabledAt!), { dateStyle: "medium" }), n: st.recoveryLeft }) : t("statusOff")}
       </p>
-      <SecurityClient enabled={st.enabled} pending={st.pending ? { secret: st.pending.secret, qr: qr! } : null} canDisable={!u.mfaRequired} />
+      {/* Audit 2026-12 : modifications de la double authentification réservées à une preuve d'identité récente (< 10 min) */}
+      {u.recentAuth ? <SecurityClient enabled={st.enabled} pending={st.pending ? { secret: st.pending.secret, qr: qr! } : null} canDisable={!u.mfaRequired} />
+        : <ReauthForm />}
     </Card>
   );
 }

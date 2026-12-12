@@ -20,14 +20,14 @@ export async function loadLifecycle(tx: Tx, id: string) {
   return { events, habilitated: !!h?.ok, evidence: { installation: ev("installation"), mes: ev("mes"), formation: ev("formation") } };
 }
 
-export async function LifecycleCard({ id, stage, status, hasSite, data, canEdit, today }: {
-  id: string; stage: LifecycleStage | null; status: string; hasSite: boolean; data: Awaited<ReturnType<typeof loadLifecycle>>; canEdit: boolean; today: string;
+export async function LifecycleCard({ id, stage, status, blocked, hasSite, data, canEdit, today }: {
+  id: string; stage: LifecycleStage | null; status: string; blocked: boolean; hasSite: boolean; data: Awaited<ReturnType<typeof loadLifecycle>>; canEdit: boolean; today: string;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const cur = stageIndex(stage);
   const next = nextStages(stage);
-  const ax = equipmentAxes(stage, status);
+  const ax = equipmentAxes(stage, status, blocked);
   return (
     <Card id="cycle-de-vie" className="mt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -36,14 +36,14 @@ export async function LifecycleCard({ id, stage, status, hasSite, data, canEdit,
           : <span className="text-muted">{t("bio.lifecycle.untracked")}</span>}</span>
       </div>
       {/* Trois axes distincts (0045) : déploiement, état technique (GMAO), autorisation clinique */}
-      <dl id="axes" className="mb-3 grid gap-2 text-sm sm:grid-cols-4" data-usable={ax.usable ? "oui" : "non"}>
+      <dl id="axes" className="mb-3 grid gap-2 text-sm sm:grid-cols-4" data-usable={ax.usable}>
         <div><dt className="text-xs text-muted">{t("bio.axes.deployment")}</dt>
           <dd data-axis="deployment">{t(ax.deployment === "termine" || ax.deployment === "non_suivi" ? `bio.axes.dep.${ax.deployment}` : `enums.lifecycleStage.${ax.deployment}`)}</dd></div>
         <div><dt className="text-xs text-muted">{t("bio.axes.technical")}</dt><dd data-axis="technical">{t(`enums.equipmentStatus.${status}`)}</dd></div>
         <div><dt className="text-xs text-muted">{t("bio.axes.clinical")}</dt>
           <dd data-axis="clinical"><Badge tone={ax.clinical === "autorise" ? "ok" : ax.clinical === "suspendu" ? "warn" : "neutral"}>{t(`bio.axes.cl.${ax.clinical}`)}</Badge></dd></div>
         <div><dt className="text-xs text-muted">{t("bio.axes.usable")}</dt>
-          <dd><Badge tone={ax.usable ? "ok" : "danger"}>{t(ax.usable ? "bio.axes.yes" : "bio.axes.no")}</Badge></dd></div>
+          <dd><Badge tone={ax.usable === "oui" ? "ok" : ax.usable === "non_verifie" ? "warn" : "danger"}>{t(ax.usable === "oui" ? "bio.axes.yes" : ax.usable === "non_verifie" ? "bio.axes.notVerified" : "bio.axes.no")}</Badge></dd></div>
       </dl>
       {ax.issues.map((k) => <p key={k} data-axis-issue={k} className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">{t(`bio.axes.issue.${k}`)}</p>)}
       <ol className="mb-4 grid grid-cols-3 gap-1.5 sm:grid-cols-9" aria-label={t("bio.lifecycle.title")}>

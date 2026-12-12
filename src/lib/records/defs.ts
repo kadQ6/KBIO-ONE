@@ -24,6 +24,7 @@ const id = z.uuid().nullish().transform((v) => v || null);
 const reqId = z.uuid();
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish().transform((v) => v || null);
 const country = z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullish().or(z.literal("")).transform((v) => v || null);
+export const ACQUISITION_BASES = ["commande_ht", "cout_complet", "manuel"] as const;
 const currency = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
 const tags = z.array(z.string().trim().min(1).max(60)).max(30).default([]);
 const intRange = (min: number, max: number) => z.coerce.number().int().min(min).max(max);
@@ -677,6 +678,9 @@ export const RECORD_DEFS = {
       designation: req(300), family: txt(100), manufacturer: txt(200), model: txt(200), serial_number: txt(100),
       organization_id: id, site_id: id, location_id: id, status: z.enum(EQUIPMENT_STATUSES), criticality: z.enum(CRITICALITIES),
       commissioned_on: date, warranty_end: date, notes: txt(5000), project_id: id, acquisition_value: optDec(),
+      // Audit 2026-12 : devise et base de coût de la valeur d'acquisition (devise du projet par défaut, base « manuel »)
+      acquisition_currency: currency.nullish().or(z.literal("")).transform((v) => v || null),
+      acquisition_basis: z.enum(ACQUISITION_BASES).nullish().or(z.literal("")).transform((v) => v || null),
     }),
     fields: [
       { name: "project_id", type: "select", source: "projects", full: true },
@@ -688,7 +692,8 @@ export const RECORD_DEFS = {
       { name: "organization_id", type: "select", source: "organizations", full: true },
       { name: "site_id", type: "select", source: "sites" }, { name: "location_id", type: "select", source: "locations" },
       { name: "commissioned_on", type: "date" }, { name: "warranty_end", type: "date" },
-      { name: "acquisition_value", type: "text" },
+      { name: "acquisition_value", type: "text" }, { name: "acquisition_currency", type: "text", max: 3 },
+      { name: "acquisition_basis", type: "select", options: ACQUISITION_BASES, enumKey: "acquisitionBasis" },
       { name: "notes", type: "textarea", full: true },
     ],
     revalidate: ["layout:/biomedical"],

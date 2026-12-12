@@ -79,7 +79,7 @@ test.describe("recette 1 — business (lot 2)", () => {
       await page.getByRole("button", { name: "Valider", exact: true }).first().click();
       await page.waitForLoadState("networkidle");
     }
-    await expect(page.getByText("Meilleur").first()).toBeVisible();
+    await expect(page.getByText("Moins-disant").first()).toBeVisible();
     const exp = page.waitForEvent("download");
     await page.getByRole("link", { name: "Exporter Excel" }).click();
     expect((await exp).suggestedFilename()).toBe("comparatif.xlsx");
