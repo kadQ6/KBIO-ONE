@@ -13,7 +13,9 @@ describe("chiffrement des secrets", () => {
   });
   it("refuse un secret altéré ou une autre clé", () => {
     const a = encryptSecret("x", key);
-    const parts = a.split("."); parts[3] = Buffer.from("y").toString("base64");
+    // Altération certaine : bit inversé dans le chiffré (le remplacer par une valeur fixe l'égalait 1 fois sur 256)
+    const parts = a.split(".");
+    const data = Buffer.from(parts[3]!, "base64"); data[0]! ^= 0x01; parts[3] = data.toString("base64");
     expect(() => decryptSecret(parts.join("."), key)).toThrow();
     expect(() => decryptSecret(a, randomBytes(32))).toThrow();
   });
