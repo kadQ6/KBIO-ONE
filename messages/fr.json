@@ -40,7 +40,8 @@
     "themeSystem": "Système",
     "offline": "Hors ligne — les modifications ne sont pas enregistrées",
     "account": "Mon compte",
-    "skipToContent": "Aller au contenu"
+    "skipToContent": "Aller au contenu",
+    "security": "Sécurité du compte"
   },
   "roles": {
     "admin": "Administrateur",
@@ -63,7 +64,42 @@
     "fullName": "Nom complet",
     "choosePassword": "Choisissez un mot de passe (12 caractères min., lettres et chiffres)",
     "accept": "Accepter l'invitation",
-    "inviteInvalid": "Cette invitation est invalide, expirée ou déjà utilisée."
+    "inviteInvalid": "Cette invitation est invalide, expirée ou déjà utilisée.",
+    "mfa": {
+      "title": "Double authentification",
+      "prompt": "Saisissez le code à 6 chiffres affiché par votre application d'authentification.",
+      "code": "Code",
+      "verify": "Valider",
+      "restart": "Recommencer la connexion",
+      "recoveryHint": "Appareil indisponible ? Saisissez un de vos codes de secours (usage unique).",
+      "invalid": "Code incorrect.",
+      "expired": "Délai dépassé ou trop d'essais : reconnectez-vous.",
+      "pageTitle": "Sécurité du compte — double authentification",
+      "statusOff": "Double authentification désactivée : seul le mot de passe protège ce compte.",
+      "statusOn": "Double authentification active depuis le {date} · {n} code(s) de secours restant(s).",
+      "enable": "Activer la double authentification",
+      "scan": "Scannez ce QR code avec votre application d'authentification (Microsoft Authenticator, Google Authenticator, FreeOTP…), puis saisissez le code affiché.",
+      "qr": "QR code d'enrôlement",
+      "manual": "Saisie manuelle de la clé :",
+      "confirm": "Confirmer et activer",
+      "codesOnce": "Codes de secours : notez-les maintenant et conservez-les hors ligne. Ils ne seront plus affichés ; chacun ne sert qu'une fois.",
+      "continue": "Continuer vers K'BIO ONE",
+      "regenerate": "Générer de nouveaux codes de secours",
+      "disable": "Désactiver la double authentification",
+      "done": "Fait.",
+      "already": "La double authentification est déjà active.",
+      "unavailable": "Activation impossible : la clé de chiffrement du serveur (CONNECTOR_SECRET_KEY) n'est pas configurée.",
+      "required": "Votre rôle exige la double authentification. Activez-la pour accéder à K'BIO ONE.",
+      "requiredNow": "Votre rôle exige la double authentification : activez-la pour continuer.",
+      "requiredNoDisable": "Votre rôle exige la double authentification : elle ne peut pas être désactivée.",
+      "selfReset": "Utilisez la page Sécurité du compte pour votre propre compte.",
+      "menu": "Sécurité du compte",
+      "column": "Double auth.",
+      "on": "Active",
+      "off": "Inactive",
+      "reset": "Réinitialiser",
+      "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver."
+    }
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
@@ -4359,7 +4395,8 @@
     "resources": "Ressources",
     "inbox": "Inbox",
     "mailConnection": "Connexion messagerie",
-    "organization": "Organisation"
+    "organization": "Organisation",
+    "security": "Sécurité du compte"
   },
   "baseDash": {
     "availability": "Disponibilité {year}",

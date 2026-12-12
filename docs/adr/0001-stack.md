@@ -10,7 +10,7 @@ Statut : accepté (lot 0) — révisable.
 - Compatible Supabase : les migrations tournent sur une base Supabase (le rôle `postgres` peut créer `app_authenticated`). Connexion via le pooler en mode *session* ou *transaction* (les `set_config(..., true)` sont locaux à la transaction).
 
 ## Auth
-Supabase Auth n'a pas pu être exécuté localement (images Docker bloquées par le réseau du conteneur). Choix : authentification intégrée minimale et auditable — mots de passe scrypt, jetons de session opaques (hash SHA-256 en base, cookie httpOnly/SameSite=Lax/Secure en prod), invitations à usage unique (7 jours), verrouillage après 5 échecs/15 min. MFA (TOTP) prévu au lot 7. Migration vers Supabase Auth possible : remplacer `src/lib/auth/session.ts` en conservant `CurrentUser`.
+Supabase Auth n'a pas pu être exécuté localement (images Docker bloquées par le réseau du conteneur). Choix : authentification intégrée minimale et auditable — mots de passe scrypt, jetons de session opaques (hash SHA-256 en base, cookie httpOnly/SameSite=Lax/Secure en prod), invitations à usage unique (7 jours), verrouillage après 5 échecs/15 min. MFA (TOTP) prévu au lot 7 — livré le 2026-12-12 (migration 0046). Migration vers Supabase Auth possible : remplacer `src/lib/auth/session.ts` en conservant `CurrentUser`.
 
 ## Conséquences
 - Les tests d'isolation (`tests/db`) tournent contre un vrai PostgreSQL.

@@ -40,7 +40,8 @@
     "themeSystem": "System",
     "offline": "Offline — changes are not saved",
     "account": "My account",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "security": "Account security"
   },
   "roles": {
     "admin": "Administrator",
@@ -63,7 +64,42 @@
     "fullName": "Full name",
     "choosePassword": "Choose a password (min. 12 characters, letters and digits)",
     "accept": "Accept invitation",
-    "inviteInvalid": "This invitation is invalid, expired or already used."
+    "inviteInvalid": "This invitation is invalid, expired or already used.",
+    "mfa": {
+      "title": "Two-factor authentication",
+      "prompt": "Enter the 6-digit code shown by your authenticator app.",
+      "code": "Code",
+      "verify": "Verify",
+      "restart": "Restart sign-in",
+      "recoveryHint": "Device unavailable? Enter one of your recovery codes (single use).",
+      "invalid": "Incorrect code.",
+      "expired": "Time expired or too many attempts: sign in again.",
+      "pageTitle": "Account security — two-factor authentication",
+      "statusOff": "Two-factor authentication is off: only the password protects this account.",
+      "statusOn": "Two-factor authentication on since {date} · {n} recovery code(s) left.",
+      "enable": "Turn on two-factor authentication",
+      "scan": "Scan this QR code with your authenticator app (Microsoft Authenticator, Google Authenticator, FreeOTP…), then enter the code shown.",
+      "qr": "Enrollment QR code",
+      "manual": "Manual key entry:",
+      "confirm": "Confirm and turn on",
+      "codesOnce": "Recovery codes: write them down now and keep them offline. They will not be shown again; each works once.",
+      "continue": "Continue to K'BIO ONE",
+      "regenerate": "Generate new recovery codes",
+      "disable": "Turn off two-factor authentication",
+      "done": "Done.",
+      "already": "Two-factor authentication is already on.",
+      "unavailable": "Cannot enable: the server encryption key (CONNECTOR_SECRET_KEY) is not configured.",
+      "required": "Your role requires two-factor authentication. Turn it on to access K'BIO ONE.",
+      "requiredNow": "Your role requires two-factor authentication: turn it on to continue.",
+      "requiredNoDisable": "Your role requires two-factor authentication: it cannot be turned off.",
+      "selfReset": "Use the Account security page for your own account.",
+      "menu": "Account security",
+      "column": "2FA",
+      "on": "On",
+      "off": "Off",
+      "reset": "Reset",
+      "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Please retry.",
@@ -4359,7 +4395,8 @@
     "resources": "Resources",
     "inbox": "Inbox",
     "mailConnection": "Mail connection",
-    "organization": "Organisation"
+    "organization": "Organisation",
+    "security": "Account security"
   },
   "baseDash": {
     "availability": "Availability {year}",

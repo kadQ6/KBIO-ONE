@@ -2,7 +2,7 @@ import "server-only";
 import { withSystem } from "@/lib/db";
 import { hashPassword, hashToken, isLockedOut, passwordPolicyError, verifyPassword } from "./crypto";
 
-export type LoginResult = { ok: true; userId: string; tenantId: string | null } | { ok: false; error: "invalid" | "locked" };
+export type LoginResult = { ok: true; userId: string; tenantId: string | null; mfa: boolean } | { ok: false; error: "invalid" | "locked" };
 
 export async function authenticate(email: string, password: string, ip: string | null): Promise<LoginResult> {
   const normalized = email.trim().toLowerCase();
@@ -18,7 +18,8 @@ export async function authenticate(email: string, password: string, ip: string |
     await tx`UPDATE users SET last_login_at = now() WHERE id = ${u.id}`;
     const [m] = await tx`SELECT tenant_id FROM memberships WHERE user_id = ${u.id} AND is_active ORDER BY created_at LIMIT 1`;
     if (!m) return { ok: false, error: "invalid" } as const;
-    return { ok: true, userId: u.id as string, tenantId: m.tenant_id as string };
+    const [f] = await tx`SELECT 1 FROM user_mfa WHERE user_id = ${u.id} AND enabled_at IS NOT NULL`;
+    return { ok: true, userId: u.id as string, tenantId: m.tenant_id as string, mfa: !!f };
   }, "auth");
 }
 

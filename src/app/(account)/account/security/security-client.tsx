@@ -1,0 +1,63 @@
+"use client";
+import Link from "next/link";
+import { useActionState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Alert } from "@/components/ui/feedback";
+import { Field, Input } from "@/components/ui/field";
+import { beginMfaAction, confirmMfaAction, disableMfaAction, regenerateRecoveryAction } from "@/lib/actions/mfa";
+import type { ActionState } from "@/lib/actions/result";
+
+function Codes({ codes }: { codes: string }) {
+  const t = useTranslations("auth.mfa");
+  return (
+    <div className="space-y-2" id="codes-secours">
+      <Alert tone="warn">{t("codesOnce")}</Alert>
+      <pre className="rounded-md border border-border bg-surface-2 p-3 font-mono text-sm">{codes}</pre>
+      <Link href="/today" className="text-sm text-accent hover:underline">{t("continue")}</Link>
+    </div>
+  );
+}
+
+function CodeForm({ action, label, submit, variant = "accent" }: {
+  action: (s: ActionState, f: FormData) => Promise<ActionState>; label: string; submit: string; variant?: "accent" | "outline";
+}) {
+  const t = useTranslations();
+  const [state, run, pending] = useActionState(action, undefined);
+  if (state?.ok && state.data?.codes) return <Codes codes={state.data.codes} />;
+  return (
+    <form action={run} className="space-y-2" aria-label={submit}>
+      {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
+      {state?.ok && <Alert tone="ok">{t("auth.mfa.done")}</Alert>}
+      <Field label={label} htmlFor={`code-${submit}`}><Input id={`code-${submit}`} name="code" autoComplete="one-time-code" required maxLength={20} /></Field>
+      <Button type="submit" variant={variant} disabled={pending}>{submit}</Button>
+    </form>
+  );
+}
+
+export function SecurityClient({ enabled, pending, canDisable }: { enabled: boolean; pending: { secret: string; qr: string } | null; canDisable: boolean }) {
+  const t = useTranslations();
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  if (!enabled && !pending) {
+    return <Button variant="accent" disabled={busy} onClick={() => start(async () => { await beginMfaAction(); router.refresh(); })}>{t("auth.mfa.enable")}</Button>;
+  }
+  if (!enabled && pending) {
+    return (
+      <div className="space-y-3">
+        <p className="text-sm">{t("auth.mfa.scan")}</p>
+        <div className="h-44 w-44 rounded bg-white p-1" aria-label={t("auth.mfa.qr")} dangerouslySetInnerHTML={{ __html: pending.qr }} />
+        <p className="text-xs text-muted">{t("auth.mfa.manual")} <code className="break-all font-mono text-sm" id="mfa-secret">{pending.secret}</code></p>
+        <CodeForm action={confirmMfaAction} label={t("auth.mfa.code")} submit={t("auth.mfa.confirm")} />
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-6 sm:grid-cols-2">
+      <CodeForm action={regenerateRecoveryAction} label={t("auth.mfa.code")} submit={t("auth.mfa.regenerate")} variant="outline" />
+      {canDisable ? <CodeForm action={disableMfaAction} label={t("auth.mfa.code")} submit={t("auth.mfa.disable")} variant="outline" />
+        : <p className="text-sm text-muted">{t("auth.mfa.requiredNoDisable")}</p>}
+    </div>
+  );
+}

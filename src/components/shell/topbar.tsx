@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, LogOut, Plus, Search } from "lucide-react";
+import { ChevronDown, LogOut, Plus, Search, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logoutAction, setLocaleAction, setThemeAction, switchTenantAction } from "@/lib/actions/preferences";
 import type { NewItem } from "@/lib/nav";
@@ -128,6 +128,8 @@ export function Topbar({ user, memberships, newItems, newLabels }: Props) {
                 ))}
               </div>
             </div>
+            <Link href="/account/security" className="flex items-center gap-2 rounded px-1 py-1 text-sm hover:bg-surface-2" onClick={() => setUserOpen(false)}>
+              <ShieldCheck className="h-4 w-4" aria-hidden />{t("security")}</Link>
             <form action={logoutAction}>
               <Button type="submit" variant="outline" size="sm" className="w-full"><LogOut className="h-4 w-4" aria-hidden />{t("logout")}</Button>
             </form>

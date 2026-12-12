@@ -16,9 +16,9 @@
 Obligatoires : `DATABASE_URL` (de préférence le rôle applicatif `kbio_app`, voir ci-dessous ; l'application bascule en `app_authenticated` sous RLS, ou `kbio_system` pour les tâches système), `APP_URL`,
 `CONNECTOR_SECRET_KEY` (`openssl rand -base64 32`), `CRON_SECRET` (`openssl rand -hex 32`).
 Stockage : `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` ; pour un fournisseur compatible `S3_ENDPOINT` (+ `S3_FORCE_PATH_STYLE=1` si requis) ; optionnels `S3_PREFIX`, `S3_SSE=AES256`.
-Optionnelles : `SESSION_TTL_HOURS`, `ANTHROPIC_API_KEY`, `AI_MODEL_SIMPLE`, `AI_MODEL_COMPLEX`, `AI_RATE_LIMIT`, `RETENTION_*_DAYS`.
+Optionnelles : `SESSION_TTL_HOURS`, `MFA_REQUIRED_ROLES` (recommandé en production : `admin,direction,finance` — à poser **après** que ces personnes ont activé la double authentification depuis « Sécurité du compte », sinon elles seront dirigées vers l'activation à la connexion), `ANTHROPIC_API_KEY`, `AI_MODEL_SIMPLE`, `AI_MODEL_COMPLEX`, `AI_RATE_LIMIT`, `RETENTION_*_DAYS`.
 **Interdites en production** : `MAIL_ALLOW_INSECURE_LOCALHOST`, `ANTHROPIC_BASE_URL`, `TEST_DATABASE_URL`.
-Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque utilisateur se reconnecte) ; la conserver dans un coffre.
+Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque utilisateur se reconnecte) et secrets de double authentification illisibles (un administrateur réinitialise la double authentification de chacun, qui la réactive) ; la conserver dans un coffre.
 
 ## 3. Mise en ligne (staging puis production)
 1. Créer la base, le rôle propriétaire (`CREATEROLE`) ; `DATABASE_URL=… npm run db:migrate`.

@@ -94,3 +94,15 @@ module ne voit donc que les lignes de son périmètre.
 - **Ajouter au parc** depuis une commande : `biomedical.edit` (admin, direction, chef de projet, technicien) et droit d'écriture biomédical sur le projet (RLS) ; la fiche commande elle-même reste réservée à `purchases.view`.
 - **Origine sur la fiche équipement** : affichée seulement si la commande est visible pour l'utilisateur (RLS des achats) ; lien seulement avec `purchases.view`.
 
+## Double authentification (MFA) — 2026-12-12
+- **Constat de vérification** : la MFA prévue par l'ADR 0001 n'avait jamais été livrée ; seule l'authentification par mot de passe existait. Livrée par la migration 0046.
+- TOTP (RFC 6238, 30 s, 6 chiffres, ±1 pas, rejeu refusé) ; secrets chiffrés AES-256-GCM (clé serveur) ; 10 codes de secours à usage unique (seuls leurs hachés sont conservés).
+- Tables `user_mfa` et `mfa_challenges` : RLS sans policy et aucun droit pour `app_authenticated` (même un administrateur ne lit ni ne modifie un secret par l'application) ; accès par le chemin système « auth » uniquement.
+- Connexion : mot de passe valide → défi à usage unique (5 min, 5 essais) → session créée seulement après le code. Les échecs de code comptent dans le verrouillage du compte (5 échecs / 15 min).
+- Activation par chacun (menu utilisateur › Sécurité du compte) ; à l'activation, les autres sessions du compte sont fermées. Désactivation et nouveaux codes : code valide exigé.
+- Obligation par rôle : `MFA_REQUIRED_ROLES` ; un rôle concerné sans MFA est dirigé vers l'activation, aucune page ni action métier accessible avant (garde dans `requireUser`) ; désactivation alors refusée.
+- Administrateur (`members.manage`) : statut MFA des membres visible (actif/inactif, jamais le secret) ; réinitialisation d'un membre (appareil perdu) qui ferme ses sessions ; pas sur son propre compte.
+
+## Droits des modules récents — vérification 2026-12-12
+Revue des capacités et de la RLS des ajouts du cycle : comparatif ↔ matrice (`business.edit` + RLS opportunité), parc depuis commande (`biomedical.edit`, origine visible seulement avec `purchases.view` et commande visible en RLS), Inbox multi-traitements (`inbox_outcomes` : lecture si élément visible, insertion par son propriétaire ; `inbox.attach` pour action/rapport), axes équipement (autorisation : habilitation inchangée + disponibilité technique), MFA (ci-dessus). Écart corrigé : action/rapport Inbox proposés au rôle finance alors que refusés par la base.
+

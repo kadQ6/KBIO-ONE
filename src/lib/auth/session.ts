@@ -6,6 +6,7 @@ import { withSystem, withUser, type Tx } from "@/lib/db";
 import { requestTimeZone } from "@/lib/time/server";
 import { generateToken, hashToken } from "./crypto";
 import { can, isRole, type Capability, type Role } from "./permissions";
+import { mfaRequiredFor } from "./mfa-policy";
 
 export const SESSION_COOKIE = "kbio_session";
 
@@ -25,6 +26,9 @@ export interface CurrentUser {
   tenantName: string;
   role: Role;
   memberships: MembershipSummary[];
+  /** Double authentification activée ; obligation selon le rôle (MFA_REQUIRED_ROLES) */
+  mfaEnabled: boolean;
+  mfaRequired: boolean;
 }
 
 function ttlHours(): number {
@@ -61,7 +65,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!token) return null;
   return withSystem(async (tx) => {
     const [s] = await tx`
-      SELECT s.id, s.user_id, s.tenant_id, u.email, u.full_name, u.locale
+      SELECT s.id, s.user_id, s.tenant_id, u.email, u.full_name, u.locale, EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now() AND u.is_active`;
     if (!s) return null;
@@ -77,14 +81,16 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     return {
       sessionId: s.id, userId: s.user_id, email: s.email, fullName: s.full_name, locale: s.locale,
       tenantId: active.tenantId, tenantName: active.tenantName, role: active.role, memberships,
+      mfaEnabled: !!s.mfa, mfaRequired: mfaRequiredFor(active.role),
     };
   }, "auth");
 });
 
-/** Exige une session valide ; redirige vers /login sinon. */
+/** Exige une session valide ; redirige vers /login sinon, et vers l'activation de la double authentification si le rôle l'exige. */
 export async function requireUser(): Promise<CurrentUser> {
   const u = await getCurrentUser();
   if (!u) redirect("/login");
+  if (u.mfaRequired && !u.mfaEnabled) redirect("/account/security?required=1");
   return u;
 }
 

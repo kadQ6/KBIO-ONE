@@ -10,8 +10,9 @@ import { SidePanel } from "@/components/ui/side-panel";
 import { ROLES, type Role } from "@/lib/auth/permissions";
 import { inviteMemberAction, revokeInvitationAction, updateMemberAction } from "@/lib/actions/settings";
 import type { ActionState } from "@/lib/actions/result";
+import { adminResetMfaAction } from "@/lib/actions/mfa";
 
-export interface MemberRow { id: string; role: string; is_active: boolean; full_name: string; email: string; user_id: string }
+export interface MemberRow { id: string; role: string; is_active: boolean; full_name: string; email: string; user_id: string; mfa?: boolean }
 export interface InvitationRow { id: string; email: string; role: string; expires_at: string }
 
 function InviteForm() {
@@ -62,6 +63,7 @@ export function MembersClient({ members, invitations, meId, openInvite }: { memb
               <th className="px-3 py-2">{t("settings.member.email")}</th>
               <th className="px-3 py-2">{t("settings.member.role")}</th>
               <th className="px-3 py-2">{t("settings.member.status")}</th>
+              <th className="px-3 py-2">{t("auth.mfa.column")}</th>
               <th className="px-3 py-2 text-right">{t("common.actions")}</th>
             </tr>
           </thead>
@@ -80,6 +82,11 @@ export function MembersClient({ members, invitations, meId, openInvite }: { memb
                   </td>
                   <td className="px-3 py-2">
                     <Badge tone={m.is_active ? "ok" : "neutral"}>{m.is_active ? t("settings.member.active") : t("settings.member.inactive")}</Badge>
+                  </td>
+                  <td className="px-3 py-2" data-mfa={m.mfa ? "on" : "off"}>
+                    <Badge tone={m.mfa ? "ok" : "warn"}>{m.mfa ? t("auth.mfa.on") : t("auth.mfa.off")}</Badge>
+                    {m.mfa && !self && <Button size="sm" variant="ghost" disabled={pending}
+                      onClick={() => { if (window.confirm(t("auth.mfa.resetConfirm"))) run(() => adminResetMfaAction(m.user_id)); }}>{t("auth.mfa.reset")}</Button>}
                   </td>
                   <td className="px-3 py-2 text-right">
                     {!self && (
