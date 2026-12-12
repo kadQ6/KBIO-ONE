@@ -24,6 +24,7 @@ import { isoDay } from "@/lib/utils";
 import { BioDashboard } from "./dashboard-view";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
+import { equipmentAxes, type LifecycleStage } from "@/lib/domain/lifecycle";
 
 export const generateMetadata = titled("biomedical");
 type SP = { view?: string; q?: string; status?: string; site?: string; crit?: string; type?: string; page?: string; new?: string; base?: string };
@@ -172,7 +173,15 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
               { key: "site", header: t("fields.site_id"), hideOnMobile: true, render: (r) => [r.site_name, r.location_name].filter(Boolean).join(" — ") || "—" },
               { key: "st", header: t("fields.status"), render: (r) => <span className="inline-flex flex-wrap gap-1"><StatusBadge kind="equipmentStatus" value={String(r.status)} />
                 {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}
-                {r.lifecycle_stage ? <Badge tone={r.lifecycle_stage === "autorise" ? "ok" : "neutral"}>{t(`enums.lifecycleStage.${r.lifecycle_stage}`)}</Badge> : null}</span> },
+                {r.lifecycle_stage ? (() => {
+                  // Autorisation clinique et déploiement affichés séparément de l'état technique (0045)
+                  const ax = equipmentAxes(r.lifecycle_stage as LifecycleStage, String(r.status));
+                  return <>
+                    <Badge tone={ax.clinical === "autorise" ? "ok" : ax.clinical === "suspendu" ? "warn" : "neutral"}>{t(`bio.axes.cl.${ax.clinical}`)}</Badge>
+                    {ax.deployment !== "termine" && <Badge>{t("bio.axes.depShort", { stage: t(`enums.lifecycleStage.${ax.deployment}`) })}</Badge>}
+                    {ax.issues.length > 0 && <span title={ax.issues.map((k) => t(`bio.axes.issue.${k}`)).join(" ")}><Badge tone="warn">{t("bio.axes.inconsistent")}</Badge></span>}
+                  </>;
+                })() : null}</span> },
               { key: "crit", header: t("fields.criticality"), hideOnMobile: true, render: (r) => <StatusBadge kind="criticality" value={String(r.criticality)} /> },
               { key: "due", header: t("fields.next_due_on"), hideOnMobile: true, className: "whitespace-nowrap", render: (r) => r.next_due
                 ? <span className={String(r.next_due) < today ? "text-danger" : undefined}>{d(r.next_due)}</span> : "—" },

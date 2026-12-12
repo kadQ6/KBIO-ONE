@@ -2135,7 +2135,32 @@
         "note": "Comment required for this step.",
         "evidence": "A validated, compliant intervention of the right type on this equipment is required.",
         "future": "Date cannot be in the future.",
-        "archived": "Archived equipment."
+        "archived": "Archived equipment.",
+        "unavailable": "Authorization refused: the equipment is broken down, out of service, retired, or has an open blocking request or workshop job."
+      }
+    },
+    "axes": {
+      "deployment": "Deployment",
+      "technical": "Technical state (CMMS)",
+      "clinical": "Clinical authorization",
+      "usable": "Clinically usable",
+      "yes": "Yes",
+      "no": "No",
+      "dep": {
+        "termine": "Completed",
+        "non_suivi": "Not tracked"
+      },
+      "cl": {
+        "non_suivi": "Not tracked",
+        "non_autorise": "Not authorized",
+        "autorise": "Authorized",
+        "suspendu": "Suspended (maintenance)"
+      },
+      "depShort": "Deployment: {stage}",
+      "inconsistent": "Inconsistency",
+      "issue": {
+        "autorise_indisponible": "Authorized for use but technically unavailable: do not use clinically until the technical state is back to “In service”.",
+        "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state."
       }
     }
   },

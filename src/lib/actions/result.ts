@@ -55,6 +55,7 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Cycle de vie : (droits insuffisants|décision humaine)/, "errors.forbidden"],
   [/Cycle de vie : équipement archivé/, "bio.lifecycle.err.archived"],
   [/Autorisation réservée/, "bio.err.authorizeRole"],
+  [/Autorisation impossible : équipement techniquement indisponible/, "bio.lifecycle.err.unavailable"],
   [/réserve bloquante/, "bio.err.blocking"],
   [/résultat non conforme/, "bio.err.nonConforme"],
   [/intervention non validée/, "bio.err.notValidated"],

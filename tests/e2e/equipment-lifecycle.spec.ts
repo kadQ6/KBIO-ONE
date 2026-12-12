@@ -70,13 +70,30 @@ test("cycle de vie : de Commandé à Autorisé à l'exploitation puis maintenanc
     await card.getByRole("button", { name: "Autoriser l'exploitation" }).click();
     await expect(card.getByRole("alert")).toContainText(/réserve bloquante/i);
     await sql`UPDATE reservations SET is_blocking = false WHERE equipment_id = ${eq}`;
+    // Autorisation clinique séparée de l'état technique (0045) : refusée tant que l'équipement est en panne
+    await sql`UPDATE equipment SET status = 'en_panne' WHERE id = ${eq}`;
+    await card.getByRole("button", { name: "Autoriser l'exploitation" }).click();
+    await expect(card.getByRole("alert")).toContainText(/techniquement|en panne/i);
+    await sql`UPDATE equipment SET status = 'en_stock' WHERE id = ${eq}`;
+    await page.reload();
+    await expect(card.locator("[data-axis=deployment]")).toHaveText("Formation réalisée");
+    await expect(card.locator("[data-axis=clinical]")).toHaveText("Non autorisé");
+    await expect(card.locator("#axes")).toHaveAttribute("data-usable", "non");
     await card.getByRole("button", { name: "Autoriser l'exploitation" }).click();
     await expect(card.locator("li[data-state=current]")).toContainText("Autorisé à l'exploitation");
     await expect(page.locator("#cycle-historique li").first()).toContainText("Autorisé à l'exploitation");
     await expect(page.locator("#cycle-historique")).toContainText(code);
+    await expect(card.locator("[data-axis=deployment]")).toHaveText("Terminé");
+    await expect(card.locator("[data-axis=technical]")).toHaveText("En service");
+    await expect(card.locator("#axes")).toHaveAttribute("data-usable", "oui");
 
     await record("En maintenance", "Préventif annuel [FICTIF]");
     await expect(card.locator("#lifecycle-stage")).toHaveValue("autorise");
+    await expect(card.locator("[data-axis=clinical]")).toHaveText("Suspendu (maintenance)");
+    // Panne déclarée par la GMAO pendant la suspension : l'état technique n'est plus écrasé à la réautorisation, qui est refusée
+    await sql`UPDATE equipment SET status = 'en_panne' WHERE id = ${eq}`;
+    await card.getByRole("button", { name: "Autoriser l'exploitation" }).click();
+    await expect(card.getByRole("alert")).toContainText(/techniquement|en panne/i);
   } finally {
     if (eq) await sql`UPDATE equipment SET archived_at = now() WHERE id = ${eq}`;
     if (project) await sql`UPDATE projects SET archived_at = now() WHERE id = ${project}`;

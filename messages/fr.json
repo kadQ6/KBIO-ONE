@@ -2135,7 +2135,32 @@
         "note": "Commentaire requis pour cette étape.",
         "evidence": "Une intervention validée et conforme du bon type, portant sur cet équipement, est requise.",
         "future": "La date ne peut pas être future.",
-        "archived": "Équipement archivé."
+        "archived": "Équipement archivé.",
+        "unavailable": "Autorisation impossible : l'équipement est en panne, hors service, réformé, ou a une demande bloquante ou un passage en atelier en cours."
+      }
+    },
+    "axes": {
+      "deployment": "Déploiement",
+      "technical": "État technique (GMAO)",
+      "clinical": "Autorisation clinique",
+      "usable": "Utilisable en clinique",
+      "yes": "Oui",
+      "no": "Non",
+      "dep": {
+        "termine": "Terminé",
+        "non_suivi": "Non suivi"
+      },
+      "cl": {
+        "non_suivi": "Non suivie",
+        "non_autorise": "Non autorisé",
+        "autorise": "Autorisé",
+        "suspendu": "Suspendu (maintenance)"
+      },
+      "depShort": "Déploiement : {stage}",
+      "inconsistent": "Incohérence",
+      "issue": {
+        "autorise_indisponible": "Autorisé à l'exploitation mais techniquement indisponible : ne pas utiliser en clinique tant que l'état technique n'est pas revenu « En service ».",
+        "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger."
       }
     }
   },
