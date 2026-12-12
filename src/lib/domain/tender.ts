@@ -76,3 +76,25 @@ export function landedGaps(incoterm: string | null, amounts: Partial<Record<Land
   const expected = incoterm ? BUYER_PAYS[incoterm] ?? LANDED_COMPONENTS.slice() : LANDED_COMPONENTS.slice();
   return expected.filter((k) => !(Number(amounts[k] ?? 0) > 0));
 }
+
+/**
+ * Lien comparatif technique ↔ matrice de conformité (2026-12-12). Pour une exigence technique reprise d'un besoin :
+ * offre retenue (moins-disant validé du comparatif), conformité déclarée par le fournisseur, statut suggéré et
+ * incohérence (matrice « conforme » alors que l'offre retenue est partielle / non conforme ou absente).
+ */
+export interface ComparisonPick {
+  supplier: string; designation: string; brand: string | null; model: string | null;
+  /** Conformité déclarée du devis (null = non renseignée). */
+  conformity: "conforme" | "partiel" | "non_conforme" | null;
+  /** Nombre de fournisseurs ayant une ligne validée pour ce besoin. */
+  offers: number;
+}
+export function complianceLink(status: ComplianceStatus, pick: ComparisonPick | null): { suggested: ComplianceStatus | null; response: string | null; inconsistent: boolean } {
+  if (!pick) return { suggested: null, response: null, inconsistent: status === "conforme" };
+  const what = [pick.brand, pick.model].filter(Boolean).join(" ") || pick.designation;
+  return {
+    suggested: pick.conformity,
+    response: `${what} — ${pick.supplier}`.slice(0, 5000),
+    inconsistent: status === "conforme" && pick.conformity !== null && pick.conformity !== "conforme",
+  };
+}

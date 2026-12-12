@@ -17,7 +17,7 @@ import { dbAsCurrentUser } from "@/lib/auth/session";
 import type { OpportunityStage } from "@/lib/domain/business";
 import { negotiationDraft } from "@/lib/domain/comparison";
 import { lineCosting, lineSale, proposalTotals } from "@/lib/domain/costing";
-import { compare, loadComparisonData } from "@/lib/queries/business";
+import { compare, comparisonPicks, loadComparisonData } from "@/lib/queries/business";
 import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
 import {
@@ -25,8 +25,8 @@ import {
 } from "./opportunity-client";
 import { loadOpportunityDashboard, OpportunityDashboard } from "./opportunity-dashboard";
 import { serverToday } from "@/lib/time/server";
-import { ComplianceStatusSelect, ConsultationPanel, GenerateComplianceButton, OrderFromQuoteButton } from "@/components/business/tender-client";
-import { COMPLIANCE_CATEGORIES, complianceSummary, followUp, type ComplianceItem } from "@/lib/domain/tender";
+import { ApplyComparisonButton, ComplianceStatusSelect, ConsultationPanel, GenerateComplianceButton, OrderFromQuoteButton } from "@/components/business/tender-client";
+import { COMPLIANCE_CATEGORIES, complianceLink, complianceSummary, followUp, type ComparisonPick, type ComplianceItem, type ComplianceStatus } from "@/lib/domain/tender";
 
 const TABS = ["synthese", "besoins", "conformite", "consultation", "devis", "comparatif", "offre"] as const;
 type Tab = (typeof TABS)[number];
@@ -59,6 +59,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
     const q: Record<string, R[]> = {};
     let cmp: ReturnType<typeof compare> | null = null;
     let cmpData: Awaited<ReturnType<typeof loadComparisonData>> | null = null;
+    let picks: Map<string, ComparisonPick> = new Map();
     let dash: Awaited<ReturnType<typeof loadOpportunityDashboard>> | null = null;
     if (tab === "synthese") {
       q.history = await tx`SELECT h.*, h.from_stage::text AS from_s, h.to_stage::text AS to_s, u.full_name AS author FROM opportunity_stage_history h
@@ -70,6 +71,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
     } else if (tab === "conformite") {
       q.compliance = await tx`SELECT c.*, u.full_name AS owner_name FROM tender_compliance c LEFT JOIN users u ON u.id = c.owner_id
         WHERE c.opportunity_id = ${id} ORDER BY c.category, c.line_no`;
+      // Lien comparatif ↔ matrice : offre retenue par besoin (moins-disant validé)
+      picks = comparisonPicks(await loadComparisonData(tx, id), String(opp.currency), today);
       q.meta = await tx`SELECT count(*)::int AS todo FROM requirements r WHERE r.opportunity_id = ${id}
         AND NOT EXISTS (SELECT 1 FROM tender_compliance c WHERE c.requirement_id = r.id)`;
     } else if (tab === "consultation") {
@@ -91,11 +94,11 @@ export default async function OpportunityPage({ params, searchParams }: { params
         WHERE r.opportunity_id = ${id} AND m.validated) AS ok`;
       q.meta = [{ canBest: !!hasBest?.ok }];
     }
-    return { opp, options, q, cmp, cmpData, dash };
+    return { opp, options, q, cmp, cmpData, dash, picks };
   });
   if (!data) notFound();
   const fav = await dbAsCurrentUser((tx) => isFavorite(tx, "opportunity", id));
-  const { opp: o, options, q, cmp, cmpData, dash } = data;
+  const { opp: o, options, q, cmp, cmpData, dash, picks } = data;
   const oppCtx = { opportunity_id: id };
   const editable = canEdit && !o.project_id;
 
@@ -200,6 +203,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
             <div className="flex flex-wrap items-center justify-end gap-2">
               <a href={`/business/opportunities/${id}/export?type=compliance`} className={btn}>{t("business.compliance.export")}</a>
               {editable && <GenerateComplianceButton oppId={id} pending={todo} />}
+              {editable && <ApplyComparisonButton oppId={id} n={items.filter((c) => c.category === "technique" && c.status === "a_verifier" && c.requirement_id && picks.has(String(c.requirement_id))).length} />}
               {editable && <CreateRecordButton kind="complianceItem" title={t("business.compliance.new")} label={t("business.compliance.new")} context={oppCtx} options={options}
                 defaults={{ line_no: String(items.filter((c) => c.category === "technique").length + 1) }} />}
             </div>
@@ -230,6 +234,16 @@ export default async function OpportunityPage({ params, searchParams }: { params
                     {c.eliminatory ? <Badge tone="danger">{t("fields.eliminatory")}</Badge> : null}</> },
                   { key: "resp", header: t("fields.response"), hideOnMobile: true, render: (c) => <span className="whitespace-pre-line text-sm">{String(c.response ?? "—")}
                     {c.evidence ? <span className="block text-xs text-muted">{t("fields.evidence")} : {String(c.evidence)}</span> : null}</span> },
+                  ...(cat === "technique" ? [{ key: "cmp", header: t("business.compliance.comparison"), hideOnMobile: true, render: (c: R) => {
+                    if (!c.requirement_id) return <span className="text-muted">—</span>;
+                    const pick = picks.get(String(c.requirement_id)) ?? null;
+                    const link = complianceLink(c.status as ComplianceStatus, pick);
+                    return <span className="text-sm" data-comparison={pick ? "oui" : "non"}>
+                      {pick ? <>{link.response}{pick.conformity ? <> · <StatusBadge kind="complianceStatus" value={pick.conformity} /></> : null}
+                        <span className="block text-xs text-muted">{t("business.compliance.offers", { n: pick.offers })}</span></> : <span className="text-muted">{t("business.compliance.noPick")}</span>}
+                      {link.inconsistent && <span className="block text-xs font-medium text-danger" data-inconsistent>{t("business.compliance.inconsistent")}</span>}
+                    </span>;
+                  } }] : []),
                   { key: "own", header: t("fields.owner_id"), hideOnMobile: true, render: (c) => <>{String(c.owner_name ?? "—")}{c.due_date ? <span className="block text-xs text-muted">{d(c.due_date)}</span> : null}</> },
                   { key: "st", header: t("fields.status"), render: (c) => editable
                     ? <ComplianceStatusSelect id={String(c.id)} status={String(c.status)} label={t("business.compliance.statusOf", { n: Number(c.line_no) })} />

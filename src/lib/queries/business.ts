@@ -1,4 +1,5 @@
 import "server-only";
+import type { ComparisonPick } from "@/lib/domain/tender";
 import type { Tx } from "@/lib/db";
 import { buildComparison, type Match, type Quote, type QuoteLine, type Requirement } from "@/lib/domain/comparison";
 import type { FxRate } from "@/lib/domain/money";
@@ -26,4 +27,23 @@ export type ComparisonData = Awaited<ReturnType<typeof loadComparisonData>>;
 /** `today` : date du jour dans le fuseau de l'utilisateur (serverToday). */
 export function compare(data: ComparisonData, target: string, today: string) {
   return buildComparison(data.reqs, data.quotes, data.lines, data.matches, target, data.rates, today);
+}
+
+/** Offre retenue par besoin (moins-disant validé du comparatif) pour la matrice de conformité. */
+export function comparisonPicks(data: ComparisonData, target: string, today: string): Map<string, ComparisonPick> {
+  const { rows } = compare(data, target, today);
+  const out = new Map<string, ComparisonPick>();
+  for (const row of rows) {
+    const offers = Object.values(row.cells).filter((cells) => cells.some((c) => c.validated && !c.line.is_option)).length;
+    if (!row.bestQuoteId) continue;
+    const cell = row.cells[row.bestQuoteId]!.find((c) => c.validated && !c.line.is_option)!;
+    const q = data.quotes.find((x) => x.id === row.bestQuoteId)!;
+    const conf = (q as unknown as Record<string, unknown>).conformity as string | null;
+    out.set(row.requirement.id, {
+      supplier: q.supplier_name, designation: cell.line.designation,
+      brand: ((cell.line as unknown as Record<string, unknown>).brand as string | null) ?? null, model: ((cell.line as unknown as Record<string, unknown>).model as string | null) ?? null,
+      conformity: conf === "conforme" || conf === "partiel" || conf === "non_conforme" ? conf : null, offers,
+    });
+  }
+  return out;
 }

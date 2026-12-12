@@ -1509,7 +1509,12 @@
       "empty": "Empty compliance matrix",
       "emptyHint": "Add administrative (documents, certificates, deadlines) and technical requirements, or import the need lines.",
       "statusOf": "Status of requirement {n}",
-      "blockedSend": "Offer cannot be sent: every eliminatory requirement must be compliant or not applicable (compliance matrix)."
+      "blockedSend": "Offer cannot be sent: every eliminatory requirement must be compliant or not applicable (compliance matrix).",
+      "fromComparison": "Take from comparison ({n})",
+      "comparison": "Comparison (selected offer)",
+      "offers": "{n, plural, =0 {no validated offer} one {# validated offer} other {# validated offers}}",
+      "noPick": "No offer selected in the comparison",
+      "inconsistent": "Inconsistent: \"compliant\" here, but the selected offer is not (or there is none)."
     },
     "consult": {
       "button": "Multi-supplier request",

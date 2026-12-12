@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { complianceSummary, followUp, landedGaps } from "./tender";
+import { complianceLink, complianceSummary, followUp, landedGaps } from "./tender";
 
 describe("matrice de conformité", () => {
   it("taux, éliminatoires et prêt à déposer", () => {
@@ -52,3 +52,15 @@ describe("coût rendu destination", () => {
     expect(landedGaps(null, { transport: 1, insurance: 1, customs: 1 })).toEqual(["destination"]);
   });
 });
+
+describe("comparatif ↔ matrice", () => {
+  const pick = { supplier: "Alpha", designation: "Moniteur", brand: "Marque", model: "M1", conformity: "partiel" as const, offers: 2 };
+  it("suggestion depuis l'offre retenue ; incohérences signalées", () => {
+    expect(complianceLink("a_verifier", pick)).toEqual({ suggested: "partiel", response: "Marque M1 — Alpha", inconsistent: false });
+    expect(complianceLink("conforme", pick).inconsistent).toBe(true);
+    expect(complianceLink("conforme", { ...pick, conformity: null }).inconsistent).toBe(false);
+    expect(complianceLink("conforme", null)).toEqual({ suggested: null, response: null, inconsistent: true });
+    expect(complianceLink("a_verifier", { ...pick, brand: null, model: null }).response).toBe("Moniteur — Alpha");
+  });
+});
+

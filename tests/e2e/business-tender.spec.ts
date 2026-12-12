@@ -153,3 +153,48 @@ test("devis validé → bon de commande, une seule fois, lignes reprises nettes 
     await sql.end();
   }
 });
+
+/** Comparatif technique ↔ matrice de conformité : offre retenue affichée, reprise en un clic, incohérence signalée. */
+test("matrice : reprise depuis le comparatif et incohérence signalée", async ({ page }) => {
+  const { default: postgres } = await import("postgres");
+  await import("dotenv/config");
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const id = uniq();
+  let opp = "";
+  try {
+    await sql.begin(async (tx) => {
+      const [a] = await tx`SELECT u.id, m.tenant_id FROM users u JOIN memberships m ON m.user_id = u.id WHERE u.email = 'admin@exemple.test'`;
+      const tenant = a!.tenant_id as string;
+      const [e] = await tx`SELECT id FROM legal_entities WHERE tenant_id = ${tenant} AND code = 'DEMO-FR'`;
+      const [o] = await tx`INSERT INTO opportunities (tenant_id, title, legal_entity_id, currency, owner_id)
+        VALUES (${tenant}, ${`[FICTIF] AO comparatif ${id}`}, ${e!.id}, 'EUR', ${a!.id}) RETURNING id`;
+      opp = o!.id as string;
+      const [r] = await tx`INSERT INTO requirements (tenant_id, opportunity_id, lot, line_no, designation, quantity) VALUES (${tenant}, ${opp}, '1', 1, '[FICTIF] Échographe', 1) RETURNING id`;
+      for (const [n, price, conf] of [["Alpha", 1000, "partiel"], ["Beta", 1500, "conforme"]] as const) {
+        const [s] = await tx`INSERT INTO organizations (tenant_id, name, kinds) VALUES (${tenant}, ${`[FICTIF] ${n} ${id}`}, '{fournisseur}') RETURNING id`;
+        const [q] = await tx`INSERT INTO supplier_quotes (tenant_id, opportunity_id, supplier_org_id, currency, status, conformity)
+          VALUES (${tenant}, ${opp}, ${s!.id}, 'EUR', 'valide', ${conf}) RETURNING id`;
+        const [l] = await tx`INSERT INTO quote_lines (tenant_id, quote_id, line_no, designation, quantity, unit_price, brand, model)
+          VALUES (${tenant}, ${q!.id}, 1, 'Échographe portable', 1, ${price}, ${`Marque${n}`}, 'E1') RETURNING id`;
+        await tx`INSERT INTO comparison_matches (tenant_id, requirement_id, quote_line_id, method, validated) VALUES (${tenant}, ${r!.id}, ${l!.id}, 'manuel', true)`;
+      }
+    });
+
+    await login(page, "admin@exemple.test");
+    await page.goto(`/business/opportunities/${opp}?tab=conformite`);
+    await page.getByRole("button", { name: "Reprendre les besoins (1)" }).click();
+    const row = page.locator("#matrice-technique tbody tr").first();
+    await expect(row.locator("[data-comparison=oui]")).toContainText(`MarqueAlpha E1 — [FICTIF] Alpha ${id}`);
+    await expect(row).toContainText("2 offres validées");
+    await page.getByRole("button", { name: "Reprendre du comparatif (1)" }).click();
+    await expect(row.getByLabel("Statut de l'exigence 1")).toHaveValue("partiel");
+    await expect(row).toContainText(`MarqueAlpha E1 — [FICTIF] Alpha ${id}`);
+    await expect(page.getByRole("button", { name: "Reprendre du comparatif (0)" })).toBeDisabled();
+    // Déclarée « conforme » malgré une offre retenue partielle : incohérence signalée
+    await row.getByLabel("Statut de l'exigence 1").selectOption("conforme");
+    await expect(row.locator("[data-inconsistent]")).toBeVisible();
+  } finally {
+    if (opp) await sql`UPDATE opportunities SET archived_at = now() WHERE id = ${opp}`;
+    await sql.end();
+  }
+});

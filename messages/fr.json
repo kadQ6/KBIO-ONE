@@ -1509,7 +1509,12 @@
       "empty": "Matrice de conformité vide",
       "emptyHint": "Ajoutez les exigences administratives (pièces, attestations, délais) et techniques, ou reprenez les lignes de besoin.",
       "statusOf": "Statut de l'exigence {n}",
-      "blockedSend": "Envoi de l'offre bloqué : toutes les exigences éliminatoires doivent être conformes ou sans objet (matrice de conformité)."
+      "blockedSend": "Envoi de l'offre bloqué : toutes les exigences éliminatoires doivent être conformes ou sans objet (matrice de conformité).",
+      "fromComparison": "Reprendre du comparatif ({n})",
+      "comparison": "Comparatif (offre retenue)",
+      "offers": "{n, plural, =0 {aucune offre validée} one {# offre validée} other {# offres validées}}",
+      "noPick": "Aucune offre retenue au comparatif",
+      "inconsistent": "Incohérent : « conforme » ici, mais l'offre retenue ne l'est pas (ou il n'y en a pas)."
     },
     "consult": {
       "button": "Consultation multi-fournisseurs",

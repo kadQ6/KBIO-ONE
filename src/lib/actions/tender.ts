@@ -2,7 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
-import { COMPLIANCE_STATUSES } from "@/lib/domain/tender";
+import { COMPLIANCE_STATUSES, complianceLink } from "@/lib/domain/tender";
+import { comparisonPicks, loadComparisonData } from "@/lib/queries/business";
+import { serverToday } from "@/lib/time/server";
 import { resolveFx } from "@/lib/queries/fx";
 import { mapError, type ActionState } from "./result";
 
@@ -118,6 +120,38 @@ export async function orderFromQuoteAction(quoteId: string): Promise<ActionState
     revalidateBiz();
     revalidatePath("/purchases", "layout");
     return { ok: true, data: { href: `/purchases/orders/${poId}` } };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/**
+ * Comparatif → matrice (2026-12-12) : pour les exigences techniques encore « à vérifier » reprises d'un besoin,
+ * réponse = matériel de l'offre retenue (si vide) et statut = conformité déclarée par le fournisseur (si renseignée).
+ * Ne touche jamais une exigence déjà qualifiée.
+ */
+export async function applyComparisonToComplianceAction(oppId: string): Promise<ActionState> {
+  try {
+    await requireCapability("business.edit");
+    const id = uuid.parse(oppId);
+    const n = await dbAsCurrentUser(async (tx) => {
+      const [opp] = await tx`SELECT currency FROM opportunities WHERE id = ${id}`;
+      if (!opp) return 0;
+      const picks = comparisonPicks(await loadComparisonData(tx, id), String(opp.currency), await serverToday());
+      const items = await tx`SELECT id, status, response, requirement_id FROM tender_compliance
+        WHERE opportunity_id = ${id} AND category = 'technique' AND status = 'a_verifier' AND requirement_id IS NOT NULL`;
+      let count = 0;
+      for (const it of items) {
+        const link = complianceLink("a_verifier", picks.get(String(it.requirement_id)) ?? null);
+        if (!link.response) continue;
+        await tx`UPDATE tender_compliance SET response = coalesce(nullif(response, ''), ${link.response}),
+          status = ${link.suggested ?? "a_verifier"} WHERE id = ${it.id}`;
+        count++;
+      }
+      return count;
+    });
+    revalidateBiz();
+    return { ok: true, data: { count: String(n) } };
   } catch (e) {
     return mapError(e);
   }

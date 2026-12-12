@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { SidePanel } from "@/components/ui/side-panel";
-import { createConsultationAction, generateTechnicalComplianceAction, orderFromQuoteAction, setComplianceStatusAction } from "@/lib/actions/tender";
+import { applyComparisonToComplianceAction, createConsultationAction, generateTechnicalComplianceAction, orderFromQuoteAction, setComplianceStatusAction } from "@/lib/actions/tender";
 import { COMPLIANCE_STATUSES } from "@/lib/domain/tender";
 import { submitKeepingValues } from "@/lib/form";
 
@@ -91,6 +91,19 @@ export function OrderFromQuoteButton({ quoteId, supplier }: { quoteId: string; s
       {href ? <a href={href} className="text-sm text-accent hover:underline">{t("business.toOrder.open")}</a>
         : <Button size="sm" variant="outline" disabled={pending} aria-label={t("business.toOrder.aria", { supplier })}
           onClick={() => run(() => orderFromQuoteAction(quoteId))}>{t("business.toOrder.button")}</Button>}
+      <ActionError state={state} />
+    </span>
+  );
+}
+
+/** Reprend dans la matrice la réponse et la conformité déclarée de l'offre retenue au comparatif (exigences « à vérifier »). */
+export function ApplyComparisonButton({ oppId, n }: { oppId: string; n: number }) {
+  const t = useTranslations();
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Button size="sm" variant="outline" disabled={pending || n === 0} onClick={() => run(() => applyComparisonToComplianceAction(oppId))}>
+        {t("business.compliance.fromComparison", { n })}</Button>
       <ActionError state={state} />
     </span>
   );
