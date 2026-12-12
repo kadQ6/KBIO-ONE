@@ -45,7 +45,9 @@ export const IO_KINDS = {
 export type IoKind = keyof typeof IO_KINDS;
 export const isIoKind = (k: string): k is IoKind => k in IO_KINDS;
 
-const MAX_ROWS = 5000;
+/** PDF : 5 000 lignes (document lisible) ; tableurs : 50 000 lignes. Au-delà, l'export est marqué partiel (jamais en silence). */
+export const MAX_ROWS = 5000;
+export const MAX_SHEET_EXPORT_ROWS = 50_000;
 
 /** Champs échangés : ceux du formulaire, plus le projet (masqué dans le formulaire car fourni par le contexte). */
 export function ioFields(kind: IoKind, opts: { projectFixed?: boolean } = {}): FieldSpec[] {
@@ -82,8 +84,9 @@ async function tableColumns(tx: Tx, table: string): Promise<Set<string>> {
   return set;
 }
 
-/** Lignes visibles par l'utilisateur (RLS), non archivées, éventuellement limitées à un projet. Max 5 000. */
-export async function exportData(tx: Tx, kind: IoKind, t: T, filter: { projectId?: string; archived?: boolean } = {}) {
+/** Lignes visibles par l'utilisateur (RLS), non archivées, éventuellement limitées à un projet. `limit` lignes au plus (défaut 5 000), `truncated` sinon. */
+export async function exportData(tx: Tx, kind: IoKind, t: T, filter: { projectId?: string; archived?: boolean; limit?: number } = {}) {
+  const limit = filter.limit ?? MAX_ROWS;
   const def = RECORD_DEFS[kind];
   const fields = ioFields(kind);
   const cols = await tableColumns(tx, def.table);
@@ -91,7 +94,9 @@ export async function exportData(tx: Tx, kind: IoKind, t: T, filter: { projectId
   const rows = await tx`SELECT * FROM ${tx(def.table)}
     WHERE true ${byProject ? tx`AND project_id = ${filter.projectId!}` : tx``}
       ${cols.has("archived_at") && !filter.archived ? tx`AND archived_at IS NULL` : tx``}
-    ORDER BY ${cols.has("created_at") ? tx`created_at DESC` : tx`id`} LIMIT ${MAX_ROWS}`;
+    ORDER BY ${cols.has("created_at") ? tx`created_at DESC` : tx`id`} LIMIT ${limit + 1}`;
+  const truncated = rows.length > limit;
+  if (truncated) rows.pop();
   const options = await ioOptions(tx, fields, { projectId: filter.projectId });
   const labelOf = (f: FieldSpec, v: unknown): string | number | null => {
     if (v === null || v === undefined || v === "") return null;
@@ -107,7 +112,7 @@ export async function exportData(tx: Tx, kind: IoKind, t: T, filter: { projectId
     fields,
     header: fields.map((f) => fieldLabel(f, t)),
     rows: rows.map((r) => fields.map((f) => labelOf(f, (r as Record<string, unknown>)[f.name]))),
-    truncated: rows.length >= MAX_ROWS,
+    truncated,
   };
 }
 

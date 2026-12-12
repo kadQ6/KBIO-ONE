@@ -16,19 +16,27 @@ function cellValue(v: ExcelJS.CellValue): unknown {
   return v;
 }
 
-/** Lit un classeur XLSX (valeurs calculées des formules) ou un CSV (séparateur détecté). Limité à 5 000 lignes par feuille. */
+/** Lignes lues par feuille au plus ; au-delà, le fichier est refusé (jamais tronqué en silence). */
+export const MAX_SHEET_ROWS = 20_000;
+export class SpreadsheetTooLargeError extends Error {
+  code = "SPREADSHEET_TOO_LARGE";
+  constructor(public rows: number) { super(`Fichier trop long (${rows} lignes, maximum ${MAX_SHEET_ROWS})`); }
+}
+
+/** Lit un classeur XLSX (valeurs calculées des formules) ou un CSV (séparateur détecté). Refuse une feuille de plus de MAX_SHEET_ROWS lignes. */
 export async function readSpreadsheet(kind: "xlsx" | "csv", buf: Buffer): Promise<Sheet[]> {
   if (kind === "csv") {
     const text = buf.toString("utf8").replace(/^﻿/, "");
     const res = Papa.parse<string[]>(text, { skipEmptyLines: true });
-    return [{ name: "CSV", rows: res.data.slice(0, 5000) }];
+    if (res.data.length > MAX_SHEET_ROWS) throw new SpreadsheetTooLargeError(res.data.length);
+    return [{ name: "CSV", rows: res.data }];
   }
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
   return wb.worksheets.map((ws) => {
     const rows: unknown[][] = [];
     ws.eachRow({ includeEmpty: true }, (row, n) => {
-      if (n > 5000) return;
+      if (n > MAX_SHEET_ROWS) throw new SpreadsheetTooLargeError(ws.actualRowCount);
       const vals = (row.values as ExcelJS.CellValue[]).slice(1).map(cellValue);
       rows[n - 1] = vals;
     });

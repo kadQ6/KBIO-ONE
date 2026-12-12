@@ -118,7 +118,8 @@
       "wrongPassword": "Wrong password for this existing account."
     },
     "retry": "Retry",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "spreadsheetTooLarge": "File too long: at most 20,000 rows per sheet. Split it into several files (no row was imported)."
   },
   "common": {
     "save": "Save",
@@ -3509,7 +3510,8 @@
       "reference": "not found or ambiguous",
       "invalid": "required or invalid",
       "inProgress": "This file is already being imported. Wait, then refresh the page.",
-      "alreadyImported": "This file has already been imported here: its rows already exist. Import again only if you want to create them a second time."
+      "alreadyImported": "This file has already been imported here: its rows already exist. Import again only if you want to create them a second time.",
+      "tooMany": "File too long: at most 2,000 rows per import. Split it into several files (no row was imported)."
     },
     "kind": {
       "organization": "Organizations",
@@ -3539,7 +3541,9 @@
       "intervention": "Interventions",
       "tool": "Tools"
     },
-    "importAgain": "Import again anyway ({n} rows)"
+    "importAgain": "Import again anyway ({n} rows)",
+    "warningSheet": "Warning",
+    "truncatedSheet": "Partial export: only the first {n} rows (most recent) are in this file. Filter by project to get the rest."
   },
   "inboxDash": {
     "pending": "To process",

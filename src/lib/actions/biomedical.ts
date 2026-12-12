@@ -140,22 +140,32 @@ export async function confirmEquipmentImportAction(documentId: string, input: z.
       const locs = d.site_id ? await tx`SELECT id, app.norm(name) AS n FROM locations WHERE site_id = ${d.site_id} AND archived_at IS NULL` : [];
       let inserted = 0, duplicates = 0;
       const errors: string[] = [];
+      const rows: { row: number; values: Record<string, unknown> }[] = [];
       for (const l of lines) {
         if (l.warnings.includes("duplicateInFile") || existingOf(ex, l)) { duplicates++; continue; }
-        const loc = l.location ? locs.find((x) => x.n === l.location!.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()) : undefined;
-        const id = randomUUID();
+        const loc = l.location ? locs.find((x) => x.n === l.location!.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()) : undefined;
+        rows.push({ row: l.row, values: {
+          id: randomUUID(), tenant_id: u.tenantId, code: l.code ?? "", designation: l.designation, family: l.family, manufacturer: l.manufacturer, model: l.model,
+          serial_number: l.serial_number, organization_id: d.organization_id, site_id: d.site_id, location_id: loc?.id ?? null, status: l.status,
+          criticality: l.criticality, commissioned_on: l.commissioned_on, warranty_end: l.warranty_end, project_id: d.project_id ?? null,
+          notes: [l.notes, l.location && !loc ? `Localisation : ${l.location}` : null].filter(Boolean).join("\n") || null,
+          source: JSON.stringify({ document_id: docId, file: doc.filename, sheet: kind === "xlsx" ? sheet.name : null, row: l.row }),
+        } });
+      }
+      // Lots de 500 (un point de sauvegarde par lot, pas par ligne : un point par ligne épuisait la table de verrous vers 12 000 lignes).
+      // Doublons concurrents ignorés par ON CONFLICT ; lot en erreur → repli ligne à ligne pour isoler les lignes fautives.
+      for (let i = 0; i < rows.length; i += 500) {
+        const chunk = rows.slice(i, i + 500);
         try {
-          await tx.savepoint((sp) => sp`INSERT INTO equipment ${sp({
-            id, tenant_id: u.tenantId, code: l.code ?? "", designation: l.designation, family: l.family, manufacturer: l.manufacturer, model: l.model,
-            serial_number: l.serial_number, organization_id: d.organization_id, site_id: d.site_id, location_id: loc?.id ?? null, status: l.status,
-            criticality: l.criticality, commissioned_on: l.commissioned_on, warranty_end: l.warranty_end, project_id: d.project_id ?? null,
-            notes: [l.notes, l.location && !loc ? `Localisation : ${l.location}` : null].filter(Boolean).join("\n") || null,
-            source: JSON.stringify({ document_id: docId, file: doc.filename, sheet: kind === "xlsx" ? sheet.name : null, row: l.row }),
-          })}`);
-          inserted++;
-        } catch (e) {
-          if ((e as { code?: string }).code === "23505") duplicates++;
-          else errors.push(String(l.row));
+          const r = await tx.savepoint((sp) => sp`INSERT INTO equipment ${sp(chunk.map((c) => c.values) as Record<string, unknown>[])} ON CONFLICT DO NOTHING RETURNING id`);
+          inserted += r.length; duplicates += chunk.length - r.length;
+        } catch {
+          for (const c of chunk) {
+            try {
+              const r = await tx.savepoint((sp) => sp`INSERT INTO equipment ${sp(c.values)} ON CONFLICT DO NOTHING RETURNING id`);
+              if (r.length) inserted++; else duplicates++;
+            } catch { errors.push(String(c.row)); }
+          }
         }
       }
       return { inserted: String(inserted), duplicates: String(duplicates), errors: String(errors.length), errorRows: errors.slice(0, 20).join(", ") };

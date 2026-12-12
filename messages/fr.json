@@ -118,7 +118,8 @@
       "wrongPassword": "Mot de passe incorrect pour ce compte existant."
     },
     "retry": "Réessayer",
-    "backHome": "Retour à l'accueil"
+    "backHome": "Retour à l'accueil",
+    "spreadsheetTooLarge": "Fichier trop long : 20 000 lignes au plus par feuille. Découpez-le en plusieurs fichiers (aucune ligne n'a été importée)."
   },
   "common": {
     "save": "Enregistrer",
@@ -3509,7 +3510,8 @@
       "reference": "introuvable ou ambigu",
       "invalid": "obligatoire ou invalide",
       "inProgress": "Ce fichier est déjà en cours d'import. Patientez puis actualisez la page.",
-      "alreadyImported": "Ce fichier a déjà été importé ici : ses lignes existent déjà. Réimportez seulement si vous voulez les créer une seconde fois."
+      "alreadyImported": "Ce fichier a déjà été importé ici : ses lignes existent déjà. Réimportez seulement si vous voulez les créer une seconde fois.",
+      "tooMany": "Fichier trop long : 2 000 lignes au plus par import. Découpez-le en plusieurs fichiers (aucune ligne n'a été importée)."
     },
     "kind": {
       "organization": "Organisations",
@@ -3539,7 +3541,9 @@
       "intervention": "Interventions",
       "tool": "Outillage"
     },
-    "importAgain": "Réimporter quand même ({n} lignes)"
+    "importAgain": "Réimporter quand même ({n} lignes)",
+    "warningSheet": "Avertissement",
+    "truncatedSheet": "Export partiel : seules les {n} premières lignes (les plus récentes) figurent dans ce fichier. Filtrez par projet pour obtenir le reste."
   },
   "inboxDash": {
     "pending": "À traiter",

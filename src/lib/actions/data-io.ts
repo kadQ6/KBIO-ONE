@@ -37,6 +37,9 @@ async function guard(kind: string) {
   return requireCapability(RECORD_DEFS[kind].capability);
 }
 
+/** Lignes par import générique (une transaction par ligne, mêmes contrôles que le formulaire). */
+const MAX_IMPORT_ROWS = 2000;
+
 async function analyse(tx: Tx, kind: IoKind, documentId: string, opts: z.infer<typeof optsSchema>, ctx: z.infer<typeof ctxSchema>): Promise<PreviewResult & { all?: (RowCheck & { messages: string[] })[]; fields?: FieldSpec[] }> {
   const t = await getTranslations();
   const [doc] = await tx`SELECT filename, storage_key FROM documents WHERE id = ${documentId}`;
@@ -52,9 +55,11 @@ async function analyse(tx: Tx, kind: IoKind, documentId: string, opts: z.infer<t
   const mapping = opts.mapping ?? autoMap(header, match);
   const options = await ioOptions(tx, fields, { projectId: ctx.projectId });
   const def = RECORD_DEFS[kind];
-  const all = sheet.rows.slice(headerRow + 1).map((cells, i) => ({ cells, line: headerRow + i + 2 }))
-    .filter(({ cells }) => cells.some((c) => c !== null && c !== undefined && String(c).trim() !== ""))
-    .slice(0, 2000)
+  const filled = sheet.rows.slice(headerRow + 1).map((cells, i) => ({ cells, line: headerRow + i + 2 }))
+    .filter(({ cells }) => cells.some((c) => c !== null && c !== undefined && String(c).trim() !== ""));
+  // Au-delà de la limite, le fichier est refusé (auparavant les lignes en trop étaient ignorées sans le dire)
+  if (filled.length > MAX_IMPORT_ROWS) return { ok: false, error: "dataIo.err.tooMany" };
+  const all = filled
     .map(({ cells, line }) => {
       const r = rowToValues(fields, cells, mapping, options, t, line);
       // Même validation que le formulaire (champs obligatoires, longueurs, formats)
