@@ -113,6 +113,7 @@ BEGIN
     NEW.acquisition_currency := NULL; NEW.acquisition_basis := NULL;
     RETURN NEW;
   END IF;
+  IF NEW.acquisition_value < 0 THEN RETURN NEW; END IF; -- refusée par la contrainte d'origine (message inchangé)
   IF NEW.acquisition_currency IS NULL AND NEW.project_id IS NOT NULL THEN
     SELECT currency INTO NEW.acquisition_currency FROM projects WHERE id = NEW.project_id AND tenant_id = NEW.tenant_id;
   END IF;
