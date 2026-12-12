@@ -24,6 +24,8 @@ export function OutcomeForm({ itemId, proposed, allowed, defaults, options }: {
   const t = useTranslations();
   const [kind, setKind] = useState<Outcome>(allowed.includes(proposed) ? proposed : allowed[0] ?? proposed);
   const [state, action, pending] = useActionState(convertInboxItemAction.bind(null, itemId, kind), undefined);
+  // Audit 2026-12 : un jeton par formulaire affiché ; un double envoi du même formulaire n'est enregistré qu'une fois
+  const [token] = useState(() => crypto.randomUUID());
   const err = (n: string) => state?.fieldErrors?.[n] ? <span className="text-xs text-danger">{t("errors.validation")}</span> : null;
   const text = (name: string, required = false, type = "text") => (
     <label className={lbl}><span className="font-medium">{t(`inbox.outcome.f.${name}`)}{required ? " *" : ""}</span>
@@ -52,6 +54,7 @@ export function OutcomeForm({ itemId, proposed, allowed, defaults, options }: {
         </div>
       </fieldset>
       <form key={kind} onSubmit={submitKeepingValues(action)} className="space-y-3" aria-label={t(`inbox.outcome.k.${kind}`)}>
+        <input type="hidden" name="client_token" value={token} />
         {kind === "prospect" && <>
           {text("title", true)}
           <div className="grid gap-3 sm:grid-cols-2">{sel("legal_entity_id", options.entities, true)}{sel("client_org_id", options.organizations)}</div>

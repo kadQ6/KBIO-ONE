@@ -29,7 +29,11 @@ export interface CurrentUser {
   /** Double authentification activée ; obligation selon le rôle (MFA_REQUIRED_ROLES) */
   mfaEnabled: boolean;
   mfaRequired: boolean;
+  /** Audit 2026-12 : preuve d'identité (connexion, second facteur, mot de passe) de moins de REAUTH_WINDOW_MIN minutes. */
+  recentAuth: boolean;
 }
+
+export const REAUTH_WINDOW_MIN = 10;
 
 function ttlHours(): number {
   const v = Number(process.env.SESSION_TTL_HOURS ?? 168);
@@ -65,7 +69,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!token) return null;
   return withSystem(async (tx) => {
     const [s] = await tx`
-      SELECT s.id, s.user_id, s.tenant_id, u.email, u.full_name, u.locale, EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa
+      SELECT s.id, s.user_id, s.tenant_id, u.email, u.full_name, u.locale, EXISTS (SELECT 1 FROM user_mfa m WHERE m.user_id = u.id AND m.enabled_at IS NOT NULL) AS mfa,
+        s.authenticated_at > now() - make_interval(mins => ${REAUTH_WINDOW_MIN}) AS recent
       FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.token_hash = ${hashToken(token)} AND s.expires_at > now() AND u.is_active`;
     if (!s) return null;
@@ -81,7 +86,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     return {
       sessionId: s.id, userId: s.user_id, email: s.email, fullName: s.full_name, locale: s.locale,
       tenantId: active.tenantId, tenantName: active.tenantName, role: active.role, memberships,
-      mfaEnabled: !!s.mfa, mfaRequired: mfaRequiredFor(active.role),
+      mfaEnabled: !!s.mfa, mfaRequired: mfaRequiredFor(active.role), recentAuth: !!s.recent,
     };
   }, "auth");
 });

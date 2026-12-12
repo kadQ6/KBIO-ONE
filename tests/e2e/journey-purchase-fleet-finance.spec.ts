@@ -52,6 +52,9 @@ test("achats → parc → finances : un seul flux, aucune ressaisie, valeurs coh
     await fleet.getByRole("button", { name: "Ajouter au parc (2) — ligne 1" }).click();
     await expect(fleet.locator("tr[data-line='1'] a")).toHaveCount(2);
     await expect(fleet.getByRole("button", { name: /Ajouter au parc/ })).toHaveCount(0);
+    // Audit 2026-12 : chaque unité rattachée à sa réception effective
+    await expect(fleet.locator("tr[data-line='1'] [data-receipt=aucune]")).toHaveCount(0);
+    await expect(fleet.locator("tr[data-line='1']")).toContainText("reçu le");
 
     // Fiche équipement : reprise de la commande, cycle de vie, origine
     await fleet.locator("tr[data-line='1'] a").first().click();
@@ -75,7 +78,8 @@ test("achats → parc → finances : un seul flux, aucune ressaisie, valeurs coh
     const [eq] = await sql`SELECT id FROM equipment WHERE po_line_id = ${line1} LIMIT 1`;
     await page.goto(`/biomedical/equipment/${eq!.id}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("[FICTIF] Électrocardiographe");
-    await expect(page.getByText(`Commande PO-PAR-${id}`, { exact: true })).toBeVisible();
+    // Audit 2026-12 : la note précise aussi la réception effective de l'unité
+    await expect(page.getByText(new RegExp(`^Commande PO-PAR-${id} — réception du \\d{4}-\\d{2}-\\d{2}$`))).toBeVisible();
     await expect(page.getByRole("link", { name: `Commande PO-PAR-${id}, ligne 1` })).toHaveCount(0);
   } finally {
     if (line1) await sql`UPDATE equipment SET archived_at = now() WHERE po_line_id = ${line1}`;

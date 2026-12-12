@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/field";
-import { beginMfaAction, confirmMfaAction, disableMfaAction, regenerateRecoveryAction } from "@/lib/actions/mfa";
+import { beginMfaAction, confirmMfaAction, disableMfaAction, reauthAction, regenerateRecoveryAction } from "@/lib/actions/mfa";
 import type { ActionState } from "@/lib/actions/result";
 
 function Codes({ codes }: { codes: string }) {
@@ -63,5 +63,24 @@ export function SecurityClient({ enabled, pending, canDisable }: { enabled: bool
       {canDisable ? <CodeForm action={disableMfaAction} label={t("auth.mfa.code")} submit={t("auth.mfa.disable")} variant="outline" />
         : <p className="text-sm text-muted">{t("auth.mfa.requiredNoDisable")}</p>}
     </div>
+  );
+}
+
+/** Audit 2026-12 : confirmation du mot de passe avant toute modification de la double authentification. */
+export function ReauthForm() {
+  const t = useTranslations();
+  const router = useRouter();
+  const [state, run, pending] = useActionState(async (s: ActionState, f: FormData) => {
+    const r = await reauthAction(s, f);
+    if (r?.ok) router.refresh();
+    return r;
+  }, undefined);
+  return (
+    <form action={run} className="space-y-2" aria-label={t("auth.reauth.submit")} data-reauth>
+      <Alert tone="info">{t("auth.reauth.help")}</Alert>
+      {state?.error && <Alert tone="danger">{t(state.error)}</Alert>}
+      <Field label={t("auth.reauth.password")} htmlFor="reauth-password"><Input id="reauth-password" name="password" type="password" autoComplete="current-password" required maxLength={200} /></Field>
+      <Button type="submit" variant="accent" disabled={pending}>{t("auth.reauth.submit")}</Button>
+    </form>
   );
 }

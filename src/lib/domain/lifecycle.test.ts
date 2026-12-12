@@ -26,10 +26,23 @@ describe("cycle de vie équipement", () => {
 describe("trois axes : déploiement, état technique, autorisation clinique", () => {
   it("sépare les axes et signale les incohérences", async () => {
     const { equipmentAxes } = await import("./lifecycle");
-    expect(equipmentAxes("autorise", "en_service")).toEqual({ deployment: "termine", clinical: "autorise", usable: true, issues: [] });
-    expect(equipmentAxes("autorise", "en_panne")).toMatchObject({ clinical: "autorise", usable: false, issues: ["autorise_indisponible"] });
-    expect(equipmentAxes("en_maintenance", "en_service")).toMatchObject({ deployment: "termine", clinical: "suspendu", usable: false, issues: [] });
-    expect(equipmentAxes("prerequis_valides", "en_service")).toMatchObject({ deployment: "prerequis_valides", clinical: "non_autorise", usable: false, issues: ["en_service_non_autorise"] });
-    expect(equipmentAxes(null, "en_service")).toMatchObject({ deployment: "non_suivi", clinical: "non_suivi", usable: true, issues: [] });
+    expect(equipmentAxes("autorise", "en_service")).toEqual({ deployment: "termine", clinical: "autorise", usable: "oui", issues: [] });
+    expect(equipmentAxes("autorise", "en_panne")).toMatchObject({ clinical: "autorise", usable: "non", issues: ["autorise_indisponible"] });
+    expect(equipmentAxes("en_maintenance", "en_service")).toMatchObject({ deployment: "termine", clinical: "suspendu", usable: "non", issues: [] });
+    expect(equipmentAxes("prerequis_valides", "en_service")).toMatchObject({ deployment: "prerequis_valides", clinical: "non_autorise", usable: "non", issues: ["en_service_non_autorise"] });
+  });
+
+  it("audit 2026-12 : parc historique en service = autorisation clinique non vérifiée, jamais « utilisable : oui »", async () => {
+    const { equipmentAxes } = await import("./lifecycle");
+    expect(equipmentAxes(null, "en_service")).toEqual({ deployment: "non_suivi", clinical: "non_suivi", usable: "non_verifie", issues: ["autorisation_non_verifiee"] });
+    expect(equipmentAxes(null, "en_panne")).toMatchObject({ usable: "non", issues: [] });
+  });
+
+  it("audit 2026-12 : une réserve bloquante apparue après l'autorisation suspend le verdict d'exploitation", async () => {
+    const { equipmentAxes } = await import("./lifecycle");
+    expect(equipmentAxes("autorise", "en_service", true)).toEqual({ deployment: "termine", clinical: "suspendu", usable: "non", issues: ["reserve_bloquante"] });
+    expect(equipmentAxes(null, "en_service", true)).toMatchObject({ usable: "non", issues: ["reserve_bloquante", "autorisation_non_verifiee"] });
+    // Réserve levée → verdict rétabli sans aucune écriture
+    expect(equipmentAxes("autorise", "en_service", false)).toMatchObject({ clinical: "autorise", usable: "oui" });
   });
 });

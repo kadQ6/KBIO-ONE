@@ -1,7 +1,7 @@
 import { D, Decimal, roundMoney, type Num } from "./money";
 
 /**
- * Prévisionnel de gestion (2026-12-11) — calculs purs, sans base.
+ * Projection contractuelle (2026-12-11 ; requalifiée audit 2026-12) — pièces engagées uniquement, hors opportunités et scénarios. Calculs purs, sans base.
  * Outil de pilotage interne : ne remplace ni la comptabilité réglementaire ni le plan de trésorerie de l'expert-comptable.
  * Règles : aucune addition entre devises ; tout flux sans échéance connue reste « non daté » (jamais placé arbitrairement).
  */

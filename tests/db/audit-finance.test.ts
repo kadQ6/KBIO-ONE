@@ -45,6 +45,46 @@ describe("audit calculs : intégrité garantie par la base", () => {
       VALUES (${f.tenantA}, ${project}, 'fournisseur', 'avoir', ${inv}, ${supplier}, ${"AV-" + randomUUID().slice(0, 6)}, '2026-06-21', 'EUR', 301, 0, 1, 'validee')`)).rejects.toThrow(/Avoir supérieur/);
   });
 
+  it("audit 2026-12 : rattrapage 0048 des avoirs validés réellement appliqué, échecs journalisés (0053)", async () => {
+    // Données antérieures à 0048 : avoirs validés sans commande (garde d'héritage désactivée le temps de les créer)
+    const legacy = async (date: string) => {
+      const id = randomUUID();
+      await sql.begin(async (tx) => {
+        await tx`ALTER TABLE invoices DISABLE TRIGGER trg_credit_note_guard`;
+        await tx`INSERT INTO invoices (id, tenant_id, project_id, direction, kind, credited_invoice_id, org_id, number, issue_date, currency, amount_ht, tax_amount, fx_rate, status)
+          VALUES (${id}, ${f.tenantA}, ${project}, 'fournisseur', 'avoir', ${inv}, ${supplier}, ${"AVL-" + randomUUID().slice(0, 6)}, ${date}, 'EUR', 10, 0, 1, 'validee')`;
+        await tx`ALTER TABLE invoices ENABLE TRIGGER trg_credit_note_guard`;
+      });
+      return id;
+    };
+    const ok = await legacy("2026-06-22"), closed = await legacy("2026-05-15");
+    await asSystem((tx) => tx`INSERT INTO period_closures (tenant_id, legal_entity_id, month) VALUES (${f.tenantA}, ${f.entityA}, '2026-05-01')`);
+    // Seule modification permise sur un avoir validé : la commande de la facture d'origine
+    await expect(asSystem((tx) => tx`UPDATE invoices SET po_id = ${po}, amount_ht = 9 WHERE id = ${ok}`)).rejects.toThrow(/immuable/);
+    const [res] = await sql`SELECT linked, failed FROM app.backfill_credit_note_po()`;
+    expect(res).toMatchObject({ linked: 1, failed: 1 });
+    const rows = await asSystem((tx) => tx`SELECT id, po_id FROM invoices WHERE id IN (${ok}, ${closed})`);
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.po_id]))).toEqual({ [ok]: po, [closed]: null });
+    // Échec tracé avec son motif, visible de l'administration et de la finance, pas d'un technicien
+    const [issue] = await asUser(f.users.financeA, f.tenantA, (tx) => tx`SELECT detail, resolved_at FROM migration_issues WHERE object_id = ${closed}`);
+    expect(issue!.detail).toMatch(/Période clôturée \(2026-05\)/);
+    expect(issue!.resolved_at).toBeNull();
+    expect(await asUser(f.users.techA, f.tenantA, (tx) => tx`SELECT 1 FROM migration_issues`)).toHaveLength(0);
+    // Après réouverture de la période, la reprise rejouée rattache l'avoir et clôt l'anomalie
+    await asSystem((tx) => tx`DELETE FROM period_closures WHERE legal_entity_id = ${f.entityA} AND month = '2026-05-01'`);
+    const [again] = await sql`SELECT linked, failed FROM app.backfill_credit_note_po()`;
+    expect(again).toMatchObject({ linked: 1, failed: 0 });
+    const [done] = await asSystem((tx) => tx`SELECT resolved_at FROM migration_issues WHERE object_id = ${closed}`);
+    expect(done!.resolved_at).not.toBeNull();
+    // Nettoyage : ces avoirs de test ne doivent pas fausser les contrôles TVA suivants
+    await sql.begin(async (tx) => {
+      await tx`ALTER TABLE invoices DISABLE TRIGGER USER`;
+      await tx`DELETE FROM migration_issues WHERE object_id IN (${ok}, ${closed})`;
+      await tx`DELETE FROM invoices WHERE id IN (${ok}, ${closed})`;
+      await tx`ALTER TABLE invoices ENABLE TRIGGER USER`;
+    });
+  });
+
   it("TVA récupérable : l'avoir fournisseur vient en déduction (montant négatif)", async () => {
     const rows = await asSystem((tx) => tx`SELECT doc_kind, tax_amount::text AS tax FROM vat_items WHERE project_id = ${project} ORDER BY tax_amount`);
     expect(rows.map((r) => [r.doc_kind, r.tax])).toEqual([["avoir", "-20.00"], ["facture", "10.00"], ["facture", "80.00"]]);
@@ -59,6 +99,31 @@ describe("audit calculs : intégrité garantie par la base", () => {
     await asSystem((tx) => tx`INSERT INTO projects (id, tenant_id, code, title, legal_entity_id, project_type, currency)
       VALUES (${empty}, ${f.tenantA}, ${"KFR-2026-" + Math.floor(Math.random() * 900 + 100)}, 'Projet vide', ${f.entityA}, 'vente', 'EUR')`);
     await asSystem((tx) => tx`UPDATE projects SET currency = 'DJF' WHERE id = ${empty}`);
+  });
+
+  it("audit 2026-12 : devise du projet verrouillée par toute dépendance monétaire (GMAO, stock, parc), dépendances nommées (0054)", async () => {
+    const mk = async () => {
+      const id = randomUUID();
+      await asSystem((tx) => tx`INSERT INTO projects (id, tenant_id, code, title, legal_entity_id, project_type, currency)
+        VALUES (${id}, ${f.tenantA}, ${"KFR-2026-" + Math.floor(Math.random() * 9000 + 1000)}, '[FICTIF] Devise', ${f.entityA}, 'vente', 'EUR')`);
+      return id;
+    };
+    const change = (id: string) => asUser(f.users.adminA, f.tenantA, (tx) => tx`UPDATE projects SET currency = 'DJF' WHERE id = ${id}`);
+    const cases: [string, (p: string) => Promise<unknown>][] = [
+      ["coûts de maintenance", (p) => asSystem((tx) => tx`INSERT INTO maintenance_costs (tenant_id, project_id, incurred_on, category, label, amount) VALUES (${f.tenantA}, ${p}, '2026-06-01', 'pieces', 'Pièce', 10)`)],
+      ["budget GMAO", (p) => asSystem((tx) => tx`INSERT INTO gmao_budget_lines (tenant_id, project_id, year, category, amount) VALUES (${f.tenantA}, ${p}, 2026, 'pieces', 100)`)],
+      ["taux horaires GMAO", (p) => asSystem((tx) => tx`INSERT INTO gmao_settings (tenant_id, project_id, hourly_rate) VALUES (${f.tenantA}, ${p}, 45)`)],
+      ["valeurs d'acquisition du parc", (p) => asSystem((tx) => tx`INSERT INTO equipment (tenant_id, designation, project_id, status, acquisition_value) VALUES (${f.tenantA}, '[FICTIF] Parc', ${p}, 'en_service', 500)`)],
+    ];
+    for (const [label, add] of cases) {
+      const p = await mk();
+      await add(p);
+      await expect(change(p), label).rejects.toThrow(new RegExp(`Devise du projet verrouillée.*${label}`));
+    }
+    // Valeur d'acquisition dans une autre devise : ne dépend pas de la devise du projet
+    const p = await mk();
+    await asSystem((tx) => tx`INSERT INTO equipment (tenant_id, designation, project_id, status, acquisition_value, acquisition_currency) VALUES (${f.tenantA}, '[FICTIF] USD', ${p}, 'en_service', 500, 'USD')`);
+    await change(p);
   });
 
   it("engagé : la ventilation mensuelle totalise exactement l'engagé de la synthèse (commande sans date incluse)", async () => {

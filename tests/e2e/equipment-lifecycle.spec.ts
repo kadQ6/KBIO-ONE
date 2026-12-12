@@ -86,10 +86,19 @@ test("cycle de vie : de Commandé à Autorisé à l'exploitation puis maintenanc
     await expect(card.locator("[data-axis=deployment]")).toHaveText("Terminé");
     await expect(card.locator("[data-axis=technical]")).toHaveText("En service");
     await expect(card.locator("#axes")).toHaveAttribute("data-usable", "oui");
+    // Audit 2026-12 : réserve redevenue bloquante APRÈS l'autorisation ⇒ verdict suspendu jusqu'à la levée
+    await sql`UPDATE reservations SET is_blocking = true WHERE equipment_id = ${eq}`;
+    await page.reload();
+    await expect(card.locator("[data-axis=clinical]")).toHaveText("Suspendu");
+    await expect(card.locator("#axes")).toHaveAttribute("data-usable", "non");
+    await expect(card.locator("[data-axis-issue=reserve_bloquante]")).toBeVisible();
+    await sql`UPDATE reservations SET is_blocking = false WHERE equipment_id = ${eq}`;
+    await page.reload();
+    await expect(card.locator("#axes")).toHaveAttribute("data-usable", "oui");
 
     await record("En maintenance", "Préventif annuel [FICTIF]");
     await expect(card.locator("#lifecycle-stage")).toHaveValue("autorise");
-    await expect(card.locator("[data-axis=clinical]")).toHaveText("Suspendu (maintenance)");
+    await expect(card.locator("[data-axis=clinical]")).toHaveText("Suspendu");
     // Panne déclarée par la GMAO pendant la suspension : l'état technique n'est plus écrasé à la réautorisation, qui est refusée
     await sql`UPDATE equipment SET status = 'en_panne' WHERE id = ${eq}`;
     await card.getByRole("button", { name: "Autoriser l'exploitation" }).click();

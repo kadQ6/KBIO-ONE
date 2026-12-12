@@ -46,7 +46,13 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     expect(h["x-content-type-options"]).toBe("nosniff");
     expect(h["referrer-policy"]).toBeTruthy();
     expect(h["cross-origin-opener-policy"]).toBe("same-origin");
-    expect((await request.get("/api/health")).status()).toBe(200);
+    const health = await request.get("/api/health");
+    expect(health.status()).toBe(200);
+    // Audit 2026-12 : version en service exposée (commit, dernière migration appliquée = dernière livrée)
+    const hv = await health.json();
+    expect(hv.commit).toBeTruthy();
+    expect(hv.migrations.applied).toMatch(/^\d{4}_.+\.sql$/);
+    expect(hv.migrations.up_to_date).toBe(true);
     expect((await request.get("/api/cron/maintenance")).status()).toBe(401);
     expect((await request.get("/api/cron/mail", { headers: { authorization: "Bearer nimporte-quoi-de-long" } })).status()).toBe(401);
 

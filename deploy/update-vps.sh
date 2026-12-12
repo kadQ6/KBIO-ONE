@@ -16,6 +16,8 @@ cd "$DIR/deploy"
 NEW=$(git -C "$DIR" rev-parse HEAD)
 PREV="${1:-$(cat .deployed-commit 2>/dev/null || git -C "$DIR" rev-parse -q --verify ORIG_HEAD || echo "$NEW")}"
 echo "Mise à jour ${PREV:0:12} → ${NEW:0:12}"
+# Commit inscrit dans l'image (affiché par /api/health et Paramètres › Version)
+export GIT_SHA="$NEW"
 
 wait_health() {
   for _ in $(seq 90); do curl -fsS "$HEALTH" >/dev/null 2>&1 && return 0; sleep 2; done

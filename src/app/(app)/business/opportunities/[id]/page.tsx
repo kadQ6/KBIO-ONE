@@ -25,7 +25,7 @@ import {
 } from "./opportunity-client";
 import { loadOpportunityDashboard, OpportunityDashboard } from "./opportunity-dashboard";
 import { serverToday } from "@/lib/time/server";
-import { ApplyComparisonButton, ComplianceStatusSelect, ConsultationPanel, GenerateComplianceButton, OrderFromQuoteButton } from "@/components/business/tender-client";
+import { ApplyComparisonButton, SelectQuoteButton, ComplianceStatusSelect, ConsultationPanel, GenerateComplianceButton, OrderFromQuoteButton } from "@/components/business/tender-client";
 import { COMPLIANCE_CATEGORIES, complianceLink, complianceSummary, followUp, type ComparisonPick, type ComplianceItem, type ComplianceStatus } from "@/lib/domain/tender";
 
 const TABS = ["synthese", "besoins", "conformite", "consultation", "devis", "comparatif", "offre"] as const;
@@ -196,14 +196,14 @@ export default async function OpportunityPage({ params, searchParams }: { params
 
       {tab === "conformite" && (() => {
         const items = q.compliance ?? [];
-        const sum = complianceSummary(items.map((c) => ({ category: c.category, status: c.status, eliminatory: !!c.eliminatory }) as ComplianceItem));
         const todo = Number(q.meta?.[0]?.todo ?? 0);
+        const sum = complianceSummary(items.map((c) => ({ category: c.category, status: c.status, eliminatory: !!c.eliminatory, response: c.response }) as ComplianceItem), todo);
         return (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-end gap-2">
               <a href={`/business/opportunities/${id}/export?type=compliance`} className={btn}>{t("business.compliance.export")}</a>
               {editable && <GenerateComplianceButton oppId={id} pending={todo} />}
-              {editable && <ApplyComparisonButton oppId={id} n={items.filter((c) => c.category === "technique" && c.status === "a_verifier" && c.requirement_id && picks.has(String(c.requirement_id))).length} />}
+              {editable && <ApplyComparisonButton oppId={id} n={items.filter((c) => c.category === "technique" && c.status === "a_verifier" && c.requirement_id && picks.get(String(c.requirement_id))?.basis === "retenu").length} />}
               {editable && <CreateRecordButton kind="complianceItem" title={t("business.compliance.new")} label={t("business.compliance.new")} context={oppCtx} options={options}
                 defaults={{ line_no: String(items.filter((c) => c.category === "technique").length + 1) }} />}
             </div>
@@ -216,6 +216,8 @@ export default async function OpportunityPage({ params, searchParams }: { params
                   <p className="text-xs text-muted">{t("business.compliance.counts", { ok: st.counts.conforme, partial: st.counts.partiel, ko: st.counts.non_conforme, todo: st.counts.a_verifier, na: st.counts.sans_objet })}</p>
                   {st.eliminatoryKo > 0 && <p className="mt-1 text-sm text-danger">{t("business.compliance.eliminatoryKo", { n: st.eliminatoryKo })}</p>}
                   {st.eliminatoryPending > 0 && <p className="mt-1 text-sm text-warn">{t("business.compliance.eliminatoryPending", { n: st.eliminatoryPending })}</p>}
+                  {st.eliminatoryUnjustified > 0 && <p className="mt-1 text-sm text-danger" data-compliance="na-unjustified">{t("business.compliance.eliminatoryUnjustified", { n: st.eliminatoryUnjustified })}</p>}
+                  {k === "global" && st.missing > 0 && <p className="mt-1 text-sm text-warn" data-compliance="missing">{t("business.compliance.missing", { n: st.missing })}</p>}
                   {k === "global" && st.total > 0 && <Badge tone={st.ready ? "ok" : "warn"}>{t(st.ready ? "business.compliance.ready" : "business.compliance.notReady")}</Badge>}
                 </Card>;
               })}
@@ -238,9 +240,15 @@ export default async function OpportunityPage({ params, searchParams }: { params
                     if (!c.requirement_id) return <span className="text-muted">—</span>;
                     const pick = picks.get(String(c.requirement_id)) ?? null;
                     const link = complianceLink(c.status as ComplianceStatus, pick);
-                    return <span className="text-sm" data-comparison={pick ? "oui" : "non"}>
-                      {pick ? <>{link.response}{pick.conformity ? <> · <StatusBadge kind="complianceStatus" value={pick.conformity} /></> : null}
-                        <span className="block text-xs text-muted">{t("business.compliance.offers", { n: pick.offers })}</span></> : <span className="text-muted">{t("business.compliance.noPick")}</span>}
+                    // Audit 2026-12 : retenu (décision) ≠ moins-disant (calcul indicatif)
+                    return <span className="text-sm" data-comparison={pick?.basis ?? "non"}>
+                      {pick?.basis === "retenu" ? <><Badge tone="ok">{t("business.compare.selected")}</Badge> {link.response}{pick.conformity ? <> · <StatusBadge kind="complianceStatus" value={pick.conformity} /></> : null}
+                        {pick.cheapestSupplier && pick.cheapestSupplier !== pick.supplier ? <span className="block text-xs text-muted">{t("business.compliance.cheapestOther", { supplier: pick.cheapestSupplier })}</span> : null}</>
+                        : pick?.basis === "retenu_caduc" ? <span className="block text-xs font-medium text-warn" data-selection-stale>{t("business.compliance.selectionStale", { supplier: pick.supplier })}</span>
+                        : pick ? <span className="text-muted">{t("business.compliance.cheapestOnly", { supplier: pick.supplier })}</span>
+                        : <span className="text-muted">{t("business.compliance.noPick")}</span>}
+                      {pick ? <span className="block text-xs text-muted">{t("business.compliance.offers", { n: pick.offers })}</span> : null}
+                      {link.notAssessed && <span className="block text-xs font-medium text-warn" data-not-assessed>{t("business.compliance.notAssessed")}</span>}
                       {link.inconsistent && <span className="block text-xs font-medium text-danger" data-inconsistent>{t("business.compliance.inconsistent")}</span>}
                     </span>;
                   } }] : []),
@@ -361,6 +369,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
         const reqOptions = cmpData.reqs.map((r) => ({ value: r.id, label: `${r.lot}.${r.line_no} ${r.designation}`.slice(0, 80) }));
         const matchByLine = new Map(cmpData.matches.map((m) => [m.quote_line_id, m]));
         const pending = cmpData.matches.filter((m) => !m.validated);
+        const selectedOf = (reqId: string) => cmpData.reqs.find((r) => r.id === reqId)?.selected_quote_id ?? null;
         if (cmpData.quotes.length === 0 || cmpData.reqs.length === 0) return <EmptyState title={t("business.compare.noQuotes")} />;
         return (
           <div className="space-y-4">
@@ -387,7 +396,10 @@ export default async function OpportunityPage({ params, searchParams }: { params
                 <thead className="bg-surface-2 text-left text-xs text-muted">
                   <tr>
                     <th scope="col" className="px-3 py-2 font-medium">{t("business.compare.requirement")}</th>
-                    {cmp.summaries.map((s) => <th key={s.quote.id} scope="col" className="px-3 py-2 text-right font-medium">{s.quote.supplier_name}<span className="block font-normal">{s.quote.currency}</span></th>)}
+                    {cmp.summaries.map((s) => { const qx = s.quote as unknown as R; return <th key={s.quote.id} scope="col" className="px-3 py-2 text-right font-medium">{s.quote.supplier_name}<span className="block font-normal">{s.quote.currency}</span>
+                      {qx.status !== "valide" && <span className="block"><Badge tone="info">{t("business.compare.draftQuote")}</Badge></span>}
+                      {/* Audit 2026-12 : conformité fournisseur non renseignée signalée */}
+                      {!qx.conformity && <span className="block" data-conformity-missing><Badge tone="warn">{t("business.compare.conformityMissing")}</Badge></span>}</th>; })}
                   </tr>
                 </thead>
                 <tbody>
@@ -406,6 +418,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
                                 {c.converted && s.quote.currency !== target ? <span className="block text-xs text-muted">≈ {money(c.converted.toString(), target)}</span> : null}
                                 <span className="flex flex-wrap justify-end gap-1">
                                   {row.bestQuoteId === s.quote.id && c.validated && <Badge tone="ok">{t("business.compare.best")}</Badge>}
+                                  {selectedOf(row.requirement.id) === s.quote.id && c.validated && !c.line.is_option && <Badge tone="accent">{t("business.compare.selected")}</Badge>}
                                   {c.qtyMismatch && <Badge tone="warn">{t("business.compare.qtyMismatch")} {num(c.line.quantity)}</Badge>}
                                   {!c.validated && <Badge tone="info">{t(`enums.matchMethod.${c.method}`)}</Badge>}
                                   {c.line.is_option && <Badge>{t("fields.is_option")}</Badge>}
@@ -413,6 +426,9 @@ export default async function OpportunityPage({ params, searchParams }: { params
                               </div>
                             ))}
                             {valid.length > 1 && <Badge tone="warn">{t("business.compare.duplicate")}</Badge>}
+                            {editable && (s.quote as unknown as R).status === "valide" && valid.filter((c) => !c.line.is_option).length === 1 && (
+                              <SelectQuoteButton requirementId={row.requirement.id} quoteId={s.quote.id} selected={selectedOf(row.requirement.id) === s.quote.id}
+                                label={t("business.compare.selectFor", { supplier: s.quote.supplier_name, req: `${row.requirement.lot}.${row.requirement.line_no}` })} />)}
                           </td>
                         );
                       })}

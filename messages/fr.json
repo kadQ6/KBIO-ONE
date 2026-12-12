@@ -97,10 +97,18 @@
       "on": "Active",
       "off": "Inactive",
       "reset": "Réinitialiser",
-      "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver."
+      "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver.",
+      "locked": "Trop de tentatives échouées : vérification bloquée pendant 15 minutes."
     },
     "inviteHint": "Vous avez déjà un compte K'BIO ONE avec cette adresse : saisissez votre mot de passe actuel (le nom est ignoré). Sinon : indiquez votre nom et choisissez un mot de passe (12 caractères min., lettres et chiffres).",
-    "invitePassword": "Mot de passe"
+    "invitePassword": "Mot de passe",
+    "reauth": {
+      "help": "Pour modifier la double authentification, confirmez votre mot de passe (valable 10 minutes).",
+      "password": "Mot de passe actuel",
+      "submit": "Confirmer mon identité",
+      "invalid": "Mot de passe incorrect.",
+      "required": "Action sensible : confirmez votre identité (mot de passe) dans Mon compte › Sécurité, puis recommencez dans les 10 minutes."
+    }
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
@@ -453,7 +461,7 @@
     "diagnosis": "Diagnostic",
     "repair_done": "Réparation effectuée",
     "returned_to": "Remis à",
-    "acquisition_value": "Valeur d'acquisition (devise de la base)",
+    "acquisition_value": "Valeur d'acquisition",
     "language": "Langue",
     "issued_on": "Date d'édition",
     "doc_type": "Type de document",
@@ -489,7 +497,9 @@
     "requirement": "Exigence",
     "response": "Réponse / justification",
     "eliminatory": "Éliminatoire",
-    "client_terms": "Conditions commerciales (imprimées sur l'offre client)"
+    "client_terms": "Conditions commerciales (imprimées sur l'offre client)",
+    "acquisition_currency": "Devise de la valeur d'acquisition (devise du projet par défaut)",
+    "acquisition_basis": "Base de la valeur d'acquisition"
   },
   "enums": {
     "orgKind": {
@@ -949,6 +959,11 @@
       "partiel": "Partiel",
       "non_conforme": "Non conforme",
       "sans_objet": "Sans objet"
+    },
+    "acquisitionBasis": {
+      "commande_ht": "Prix d'achat HT (commande)",
+      "cout_complet": "Coût complet (achat + frais d'approche)",
+      "manuel": "Saisie manuelle"
     }
   },
   "resources": {
@@ -1444,7 +1459,7 @@
       "matchTo": "Rapprocher de…",
       "toValidate": "{count} suggestion(s) à valider",
       "requirement": "Besoin",
-      "best": "Meilleur",
+      "best": "Moins-disant",
       "missing": "Absent",
       "qtyMismatch": "Qté ≠",
       "duplicate": "Doublon",
@@ -1463,7 +1478,17 @@
       "draftHint": "Texte à relire et envoyer vous-même ; aucun envoi automatique.",
       "noQuotes": "Ajoutez au moins un devis et des lignes de besoin pour comparer.",
       "unmatched": "Non rapprochée",
-      "addFx": "Ajouter un taux"
+      "addFx": "Ajouter un taux",
+      "selected": "Retenu",
+      "select": "Retenir",
+      "unselect": "Retirer",
+      "selectFor": "Retenir {supplier} pour le besoin {req}",
+      "draftQuote": "Devis non validé",
+      "conformityMissing": "Conformité non renseignée",
+      "err": {
+        "selectQuote": "Seul un devis validé de cette opportunité peut être retenu.",
+        "selectLine": "Ce devis n'a pas de ligne rapprochée et validée (hors option) pour ce besoin."
+      }
     },
     "offer": {
       "empty": "Aucune version d'offre.",
@@ -1555,10 +1580,21 @@
       "statusOf": "Statut de l'exigence {n}",
       "blockedSend": "Envoi de l'offre bloqué : toutes les exigences éliminatoires doivent être conformes ou sans objet (matrice de conformité).",
       "fromComparison": "Reprendre du comparatif ({n})",
-      "comparison": "Comparatif (offre retenue)",
+      "comparison": "Comparatif (fournisseur retenu)",
       "offers": "{n, plural, =0 {aucune offre validée} one {# offre validée} other {# offres validées}}",
-      "noPick": "Aucune offre retenue au comparatif",
-      "inconsistent": "Incohérent : « conforme » ici, mais l'offre retenue ne l'est pas (ou il n'y en a pas)."
+      "noPick": "Aucune offre validée au comparatif",
+      "inconsistent": "Incohérent : « conforme » ici, mais l'offre retenue ne l'est pas (ou il n'y en a pas).",
+      "eliminatoryUnjustified": "{n, plural, one {# exigence éliminatoire « sans objet » sans justification} other {# exigences éliminatoires « sans objet » sans justification}}",
+      "missing": "{n, plural, one {# besoin non repris dans la matrice} other {# besoins non repris dans la matrice}}",
+      "blockedUnjustified": "Envoi de l'offre bloqué : chaque exigence éliminatoire « sans objet » doit être justifiée (champ Réponse).",
+      "blockedIncomplete": "Envoi de l'offre bloqué : matrice de conformité incomplète, reprenez tous les besoins dans la matrice.",
+      "err": {
+        "naJustification": "Une exigence éliminatoire « sans objet » doit être justifiée : renseignez le champ Réponse."
+      },
+      "cheapestOnly": "Aucun fournisseur retenu — moins-disant : {supplier} (indicatif, non appliqué)",
+      "cheapestOther": "Moins-disant : {supplier}",
+      "selectionStale": "Décision caduque : {supplier} n'a plus de devis validé rapproché pour ce besoin",
+      "notAssessed": "Conformité fournisseur non renseignée"
     },
     "consult": {
       "button": "Consultation multi-fournisseurs",
@@ -1631,7 +1667,7 @@
       "tva": "TVA à récupérer",
       "tresorerie": "Vue d'ensemble",
       "paie": "Paie",
-      "previsionnel": "Prévisionnel"
+      "previsionnel": "Projection contractuelle"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1804,8 +1840,9 @@
       "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet).",
       "paymentReconciled": "Paiement rapproché en banque : annulez d'abord le rapprochement.",
       "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté.",
-      "currencyLocked": "La devise du projet ne peut plus changer : des pièces financières y sont rattachées (leurs taux de change sont calculés vers cette devise).",
-      "creditExceeds": "L'avoir dépasse le montant restant de la facture d'origine (HT ou TVA)."
+      "currencyLocked": "La devise du projet ne peut plus changer : des montants y sont rattachés (pièces financières, coûts et budget GMAO, taux horaires, coûts de stock ou valeurs d'acquisition du parc).",
+      "creditExceeds": "L'avoir dépasse le montant restant de la facture d'origine (HT ou TVA).",
+      "receiptFleet": "Réception rattachée à des équipements du parc : quantité ou suppression impossible tant qu'ils y sont rattachés."
     },
     "vat": {
       "title": "TVA récupérable",
@@ -1877,7 +1914,7 @@
       "rentabilite": "Rentabilité",
       "tresorerieHint": "Trésorerie = argent réellement encaissé et décaissé. La marge est suivie à part, dans Rentabilité.",
       "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement.",
-      "previsionnel": "Prévisionnel"
+      "previsionnel": "Projection contractuelle"
     },
     "payroll": {
       "title": "Paie",
@@ -2038,7 +2075,8 @@
         "date": "Date invalide ignorée",
         "code": "Code invalide (généré)",
         "duplicateInFile": "Doublon dans le fichier"
-      }
+      },
+      "existingArchived": "Archivé ({code}) : à réactiver, non recréé"
     },
     "itv": {
       "new": "Nouvelle intervention",
@@ -2143,7 +2181,9 @@
       "location": "La localisation n'appartient pas au site choisi.",
       "resultRequired": "Renseignez le résultat technique avant de terminer.",
       "unknownCode": "Code équipement inconnu.",
-      "badImage": "Image attendue (JPEG, PNG ou WebP, 10 Mo max)."
+      "badImage": "Image attendue (JPEG, PNG ou WebP, 10 Mo max).",
+      "archivedDuplicate": "Cet équipement existe déjà au parc archivé : réactivez-le au lieu de le recréer.",
+      "acquisitionCurrency": "Devise de la valeur d'acquisition requise pour un équipement sans projet."
     },
     "groups": {
       "inventaire": "Inventaire",
@@ -2200,14 +2240,18 @@
         "non_suivi": "Non suivie",
         "non_autorise": "Non autorisé",
         "autorise": "Autorisé",
-        "suspendu": "Suspendu (maintenance)"
+        "suspendu": "Suspendu"
       },
       "depShort": "Déploiement : {stage}",
       "inconsistent": "Incohérence",
       "issue": {
         "autorise_indisponible": "Autorisé à l'exploitation mais techniquement indisponible : ne pas utiliser en clinique tant que l'état technique n'est pas revenu « En service ».",
-        "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger."
-      }
+        "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger.",
+        "autorisation_non_verifiee": "Techniquement disponible, mais aucune autorisation d'exploitation clinique n'a été vérifiée (parc historique) : ne pas considérer comme autorisé tant qu'une autorisation n'est pas tracée.",
+        "reserve_bloquante": "Réserve bloquante ouverte : verdict d'exploitation suspendu jusqu'à sa levée."
+      },
+      "notVerified": "Non vérifiée",
+      "notVerifiedShort": "Autorisation non vérifiée"
     }
   },
   "field": {
@@ -2449,7 +2493,7 @@
       "choose": "Que faire de cet élément ?",
       "proposed": "proposée",
       "open": "Ouvrir la fiche",
-      "already": "Ce type de fiche a déjà été créé depuis cet élément.",
+      "already": "Ce formulaire a déjà été enregistré (double envoi ignoré).",
       "extracted": "Détecté (à vérifier) : montant {amount} · date {date} · n° {number}",
       "k": {
         "prospect": "Nouveau prospect",
@@ -2508,7 +2552,7 @@
         "spent_on": "Date de la dépense",
         "amount_ttc": "Montant TTC"
       },
-      "another": "Autre traitement possible pour le même élément (une fiche par type) :",
+      "another": "Autre traitement possible pour le même élément (y compris du même type, par exemple une seconde facture) :",
       "doneList": "Traitements effectués"
     }
   },
@@ -2756,7 +2800,8 @@
       "backlogDetail": "demandes ouvertes + atelier en cours + préventif en retard",
       "costPerEquipment": "Coût moyen par équipement",
       "costToValue": "Coût / valeur du parc",
-      "valued": "{n} sur {total} équipements valorisés"
+      "valued": "{n} sur {total} équipements valorisés",
+      "parcOtherCurrency": "{n} valeur(s) d'acquisition dans une autre devise exclue(s) du ratio coût / valeur"
     },
     "def": {
       "availability": "Disponibilité = 1 − heures d'arrêt / (équipements suivis × heures de la période). Les arrêts sont ceux des demandes cochées « équipement à l'arrêt », du signalement à la résolution.",
@@ -3718,7 +3763,15 @@
     "byRoleChart": "Nombre de membres actifs par rôle",
     "byTable": "Modifications par donnée (7 j)",
     "byTableChart": "Modifications journalisées par table sur 7 jours",
-    "noActivity": "Aucune modification sur 7 jours."
+    "noActivity": "Aucune modification sur 7 jours.",
+    "version": {
+      "title": "Version en service",
+      "commit": "Commit déployé",
+      "migration": "Dernière migration appliquée",
+      "unknown": "inconnu (image construite sans commit)",
+      "behind": "La base n'est pas alignée sur le code : migration attendue {expected}.",
+      "issues": "{n, plural, one {# anomalie de reprise de données ouverte} other {# anomalies de reprise de données ouvertes}} (table migration_issues)."
+    }
   },
   "searchDash": {
     "total": "Éléments consultables",
@@ -4591,13 +4644,13 @@
     }
   },
   "forecast": {
-    "title": "Prévisionnel",
-    "disclaimer": "Prévisionnel de gestion, calculé à partir des pièces enregistrées (factures validées, commandes, notes de frais, paie, banque). Il ne remplace ni la comptabilité réglementaire ni les états de l'expert-comptable.",
+    "title": "Projection contractuelle",
+    "disclaimer": "Projection contractuelle : uniquement les pièces déjà engagées et enregistrées (factures validées, commandes, notes de frais, paie, banque). Hors opportunités commerciales, hors scénarios et hypothèses. Ce n'est ni un budget prévisionnel ni la comptabilité réglementaire ou les états de l'expert-comptable.",
     "truncated": "Plus de {n} projets : les indicateurs par projet sont partiels.",
     "project": "Projet",
     "currency": "Devise",
     "cash": {
-      "title": "Trésorerie prévisionnelle 30 / 60 / 90 jours",
+      "title": "Trésorerie projetée (pièces engagées) à 30 / 60 / 90 jours",
       "none": "Aucun compte bancaire ni pièce ouverte : rien à projeter.",
       "today": "Banque aujourd'hui",
       "todaySub": "Soldes des comptes actifs (devise principale)",
@@ -4647,7 +4700,7 @@
       "sub": "{n, plural, one {# client} other {# clients}} · {total} ouverts"
     },
     "hr": {
-      "title": "Coûts RH prévisionnels",
+      "title": "Coûts RH projetés (engagements en cours)",
       "none": "Aucune affectation chiffrée sur les trois prochains mois.",
       "total": "Total",
       "method": "Affectations aux projets × coût employeur, en devise projet (mois en cours et deux suivants). Coûts refacturés par facture fournisseur exclus."
@@ -4734,6 +4787,8 @@
     "add": "Ajouter au parc ({n}) — ligne {line}",
     "none": "Aucune unité reçue à ajouter au parc (déjà toutes au parc).",
     "origin": "Origine",
-    "originValue": "Commande {ref}, ligne {line}"
+    "originValue": "Commande {ref}, ligne {line}",
+    "receivedOn": "reçu le {date}",
+    "noReceipt": "Réception non identifiée"
   }
 }

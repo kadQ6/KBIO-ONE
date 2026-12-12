@@ -97,10 +97,18 @@
       "on": "On",
       "off": "Off",
       "reset": "Reset",
-      "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again."
+      "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again.",
+      "locked": "Too many failed attempts: verification blocked for 15 minutes."
     },
     "inviteHint": "If you already have a K'BIO ONE account with this address, enter your current password (the name is ignored). Otherwise enter your name and choose a password (12+ characters, letters and digits).",
-    "invitePassword": "Password"
+    "invitePassword": "Password",
+    "reauth": {
+      "help": "To change two-factor authentication, confirm your password (valid for 10 minutes).",
+      "password": "Current password",
+      "submit": "Confirm my identity",
+      "invalid": "Incorrect password.",
+      "required": "Sensitive action: confirm your identity (password) in My account › Security, then retry within 10 minutes."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Please retry.",
@@ -453,7 +461,7 @@
     "diagnosis": "Diagnosis",
     "repair_done": "Repair done",
     "returned_to": "Returned to",
-    "acquisition_value": "Acquisition value (base currency)",
+    "acquisition_value": "Acquisition value",
     "language": "Language",
     "issued_on": "Issue date",
     "doc_type": "Document type",
@@ -489,7 +497,9 @@
     "requirement": "Requirement",
     "response": "Response / justification",
     "eliminatory": "Eliminatory",
-    "client_terms": "Commercial terms (printed on the client offer)"
+    "client_terms": "Commercial terms (printed on the client offer)",
+    "acquisition_currency": "Acquisition value currency (project currency by default)",
+    "acquisition_basis": "Acquisition value basis"
   },
   "enums": {
     "orgKind": {
@@ -949,6 +959,11 @@
       "partiel": "Partial",
       "non_conforme": "Non-compliant",
       "sans_objet": "N/A"
+    },
+    "acquisitionBasis": {
+      "commande_ht": "Purchase price excl. tax (PO)",
+      "cout_complet": "Landed cost (purchase + logistics)",
+      "manuel": "Manual entry"
     }
   },
   "resources": {
@@ -1444,7 +1459,7 @@
       "matchTo": "Match to…",
       "toValidate": "{count} suggestion(s) to validate",
       "requirement": "Requirement",
-      "best": "Best",
+      "best": "Lowest bid",
       "missing": "Missing",
       "qtyMismatch": "Qty ≠",
       "duplicate": "Duplicate",
@@ -1463,7 +1478,17 @@
       "draftHint": "Text to review and send yourself; nothing is sent automatically.",
       "noQuotes": "Add at least one quote and requirement lines to compare.",
       "unmatched": "Unmatched",
-      "addFx": "Add a rate"
+      "addFx": "Add a rate",
+      "selected": "Selected",
+      "select": "Select",
+      "unselect": "Unselect",
+      "selectFor": "Select {supplier} for requirement {req}",
+      "draftQuote": "Quote not validated",
+      "conformityMissing": "Compliance not filled in",
+      "err": {
+        "selectQuote": "Only a validated quote of this opportunity can be selected.",
+        "selectLine": "This quote has no validated matched line (excluding options) for this requirement."
+      }
     },
     "offer": {
       "empty": "No offer version.",
@@ -1555,10 +1580,21 @@
       "statusOf": "Status of requirement {n}",
       "blockedSend": "Offer cannot be sent: every eliminatory requirement must be compliant or not applicable (compliance matrix).",
       "fromComparison": "Take from comparison ({n})",
-      "comparison": "Comparison (selected offer)",
+      "comparison": "Comparison (selected supplier)",
       "offers": "{n, plural, =0 {no validated offer} one {# validated offer} other {# validated offers}}",
-      "noPick": "No offer selected in the comparison",
-      "inconsistent": "Inconsistent: \"compliant\" here, but the selected offer is not (or there is none)."
+      "noPick": "No validated offer in the comparison",
+      "inconsistent": "Inconsistent: \"compliant\" here, but the selected offer is not (or there is none).",
+      "eliminatoryUnjustified": "{n, plural, one {# eliminatory requirement “not applicable” without justification} other {# eliminatory requirements “not applicable” without justification}}",
+      "missing": "{n, plural, one {# requirement not yet in the matrix} other {# requirements not yet in the matrix}}",
+      "blockedUnjustified": "Offer sending blocked: every “not applicable” eliminatory requirement must be justified (Response field).",
+      "blockedIncomplete": "Offer sending blocked: compliance matrix incomplete, bring every requirement into the matrix.",
+      "err": {
+        "naJustification": "An eliminatory requirement marked “not applicable” must be justified: fill in the Response field."
+      },
+      "cheapestOnly": "No supplier selected — lowest bid: {supplier} (indicative, not applied)",
+      "cheapestOther": "Lowest bid: {supplier}",
+      "selectionStale": "Outdated decision: {supplier} no longer has a validated matched quote for this requirement",
+      "notAssessed": "Supplier compliance not filled in"
     },
     "consult": {
       "button": "Multi-supplier request",
@@ -1631,7 +1667,7 @@
       "tva": "VAT to recover",
       "tresorerie": "Overview",
       "paie": "Payroll",
-      "previsionnel": "Forecast"
+      "previsionnel": "Contractual projection"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1804,8 +1840,9 @@
       "inconsistent": "Inconsistent documents (counterparty, direction, currency or project).",
       "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
       "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations.",
-      "currencyLocked": "The project currency can no longer change: financial documents are attached to it (their exchange rates target this currency).",
-      "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT)."
+      "currencyLocked": "The project currency can no longer change: amounts are attached to it (financial documents, GMAO costs and budget, hourly rates, stock costs or fleet acquisition values).",
+      "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT).",
+      "receiptFleet": "Receipt linked to fleet equipment: quantity change or deletion impossible while they are linked."
     },
     "vat": {
       "title": "Recoverable VAT",
@@ -1877,7 +1914,7 @@
       "rentabilite": "Profitability",
       "tresorerieHint": "Cash = money actually received and paid out. Margin is tracked separately, under Profitability.",
       "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates.",
-      "previsionnel": "Forecast"
+      "previsionnel": "Contractual projection"
     },
     "payroll": {
       "title": "Payroll",
@@ -2038,7 +2075,8 @@
         "date": "Invalid date ignored",
         "code": "Invalid code (generated)",
         "duplicateInFile": "Duplicate in file"
-      }
+      },
+      "existingArchived": "Archived ({code}): reactivate it, not recreated"
     },
     "itv": {
       "new": "New intervention",
@@ -2143,7 +2181,9 @@
       "location": "The location does not belong to the selected site.",
       "resultRequired": "Enter the technical result before completing.",
       "unknownCode": "Unknown equipment code.",
-      "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max)."
+      "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max).",
+      "archivedDuplicate": "This equipment already exists in the archived fleet: reactivate it instead of recreating it.",
+      "acquisitionCurrency": "Acquisition value currency required for equipment without a project."
     },
     "groups": {
       "inventaire": "Inventory",
@@ -2200,14 +2240,18 @@
         "non_suivi": "Not tracked",
         "non_autorise": "Not authorized",
         "autorise": "Authorized",
-        "suspendu": "Suspended (maintenance)"
+        "suspendu": "Suspended"
       },
       "depShort": "Deployment: {stage}",
       "inconsistent": "Inconsistency",
       "issue": {
         "autorise_indisponible": "Authorized for use but technically unavailable: do not use clinically until the technical state is back to “In service”.",
-        "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state."
-      }
+        "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state.",
+        "autorisation_non_verifiee": "Technically available, but no clinical use authorization has been verified (legacy fleet): do not treat as authorized until an authorization is recorded.",
+        "reserve_bloquante": "Blocking reservation open: use verdict suspended until it is lifted."
+      },
+      "notVerified": "Not verified",
+      "notVerifiedShort": "Authorization not verified"
     }
   },
   "field": {
@@ -2449,7 +2493,7 @@
       "choose": "What should happen with this item?",
       "proposed": "suggested",
       "open": "Open the record",
-      "already": "This type of record has already been created from this item.",
+      "already": "This form was already saved (duplicate submission ignored).",
       "extracted": "Detected (to check): amount {amount} · date {date} · no. {number}",
       "k": {
         "prospect": "New prospect",
@@ -2508,7 +2552,7 @@
         "spent_on": "Expense date",
         "amount_ttc": "Amount incl. tax"
       },
-      "another": "Another treatment is possible for the same item (one record per type):",
+      "another": "Another processing is possible for the same item (including the same type, e.g. a second invoice):",
       "doneList": "Treatments done"
     }
   },
@@ -2756,7 +2800,8 @@
       "backlogDetail": "open requests + open workshop jobs + overdue preventive",
       "costPerEquipment": "Average cost per item",
       "costToValue": "Cost / fleet value",
-      "valued": "{n} of {total} items valued"
+      "valued": "{n} of {total} items valued",
+      "parcOtherCurrency": "{n} acquisition value(s) in another currency excluded from the cost / value ratio"
     },
     "def": {
       "availability": "Availability = 1 − downtime hours / (tracked equipment × period hours). Downtime comes from requests flagged “equipment down”, from report to resolution.",
@@ -3718,7 +3763,15 @@
     "byRoleChart": "Active members by role",
     "byTable": "Changes by data (7 d)",
     "byTableChart": "Logged changes by table over 7 days",
-    "noActivity": "No change in 7 days."
+    "noActivity": "No change in 7 days.",
+    "version": {
+      "title": "Running version",
+      "commit": "Deployed commit",
+      "migration": "Last applied migration",
+      "unknown": "unknown (image built without commit)",
+      "behind": "The database is not aligned with the code: expected migration {expected}.",
+      "issues": "{n, plural, one {# open data backfill issue} other {# open data backfill issues}} (migration_issues table)."
+    }
   },
   "searchDash": {
     "total": "Searchable items",
@@ -4591,13 +4644,13 @@
     }
   },
   "forecast": {
-    "title": "Forecast",
-    "disclaimer": "Management forecast computed from recorded documents (validated invoices, orders, expense notes, payroll, bank). It does not replace statutory accounting or the chartered accountant's statements.",
+    "title": "Contractual projection",
+    "disclaimer": "Contractual projection: only documents already committed and recorded (validated invoices, orders, expense notes, payroll, bank). Excludes sales opportunities, scenarios and assumptions. It is neither a forecast budget nor statutory accounting or the chartered accountant's statements.",
     "truncated": "More than {n} projects: per-project indicators are partial.",
     "project": "Project",
     "currency": "Currency",
     "cash": {
-      "title": "Cash forecast 30 / 60 / 90 days",
+      "title": "Projected cash (committed documents) at 30 / 60 / 90 days",
       "none": "No bank account or open document: nothing to project.",
       "today": "Bank today",
       "todaySub": "Active account balances (main currency)",
@@ -4647,7 +4700,7 @@
       "sub": "{n, plural, one {# customer} other {# customers}} · {total} open"
     },
     "hr": {
-      "title": "Forecast HR costs",
+      "title": "Projected HR costs (current commitments)",
       "none": "No costed assignment over the next three months.",
       "total": "Total",
       "method": "Project assignments × employer cost, in project currency (current month and next two). Costs re-invoiced through supplier invoices excluded."
@@ -4734,6 +4787,8 @@
     "add": "Add to fleet ({n}) — line {line}",
     "none": "No received unit left to add to the fleet.",
     "origin": "Origin",
-    "originValue": "Order {ref}, line {line}"
+    "originValue": "Order {ref}, line {line}",
+    "receivedOn": "received {date}",
+    "noReceipt": "Receipt not identified"
   }
 }

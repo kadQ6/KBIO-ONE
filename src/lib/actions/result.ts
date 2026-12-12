@@ -14,7 +14,15 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
 
 const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/plus d.équipements que d.unités reçues/, "fleet.none"],
+  [/Réception : .* équipement\(s\) au parc|equipment_receipt_fk/, "finance.err.receiptFleet"],
+  [/Équipement archivé existant/, "bio.err.archivedDuplicate"],
+  [/Valeur d.acquisition : devise requise/, "bio.err.acquisitionCurrency"],
+  [/Envoi bloqué : .* « sans objet » sans justification/, "business.compliance.blockedUnjustified"],
   [/Envoi bloqué : .* éliminatoire/, "business.compliance.blockedSend"],
+  [/Envoi bloqué : matrice de conformité incomplète/, "business.compliance.blockedIncomplete"],
+  [/tender_compliance_na_justified/, "business.compliance.err.naJustification"],
+  [/Fournisseur retenu : devis validé/, "business.compare.err.selectQuote"],
+  [/Fournisseur retenu : aucune ligne rapprochée validée/, "business.compare.err.selectLine"],
   [/reste à payer de la paie|Montant inférieur au total déjà payé/, "finance.payroll.err.overPaid"],
   [/Paie déjà payée/, "finance.payroll.err.paid"],
   [/partagé avec d.autres factures/, "finance.payroll.err.sharedPayment"],
@@ -95,6 +103,8 @@ export function mapError(e: unknown): ActionState {
   const code = (e as { code?: string })?.code;
   const msg = (e as { message?: string })?.message ?? "";
   if (code === "FXMISS") return { error: "finance.missingRate" };
+  if (code === "REAUTH") return { error: "auth.reauth.required" };
+  if (code === "MFA_LOCKED") return { error: "auth.mfa.locked" };
   if (code === "SPREADSHEET_TOO_LARGE") return { error: "errors.spreadsheetTooLarge" };
   if (code === "QUOTE_MISSING") return { error: "errors.forbidden" };
   if (code === "FLEET_LINE") return { error: "errors.forbidden" };

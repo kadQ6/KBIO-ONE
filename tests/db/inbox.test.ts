@@ -125,16 +125,19 @@ describe("K'Inbox", () => {
   it("secrets de connexion inaccessibles au rôle applicatif", async () => {
     await expect(A(cdp, (tx) => tx`SELECT * FROM connection_secrets`)).rejects.toThrow(/permission/);
   });
-  it("plusieurs traitements par élément : un par type, insertion réservée au propriétaire, visibles avec l'élément", async () => {
+  it("plusieurs traitements par élément, même type compris (audit 2026-12) : dédoublonnage par envoi, insertion réservée au propriétaire", async () => {
     const [it0] = await A(cdp, (tx) => tx`INSERT INTO inbox_items (tenant_id, owner_id, source, content_hash, subject)
       VALUES (${f.tenantA}, ${cdp}, 'texte', ${randomUUID().replace(/-/g, "").padEnd(64, "0")}, '[FICTIF] multi') RETURNING id`);
-    const add = (u: string, outcome: string, kind: string) => A(u, (tx) => tx`INSERT INTO inbox_outcomes (tenant_id, inbox_item_id, outcome, created_kind, created_id)
-      VALUES (${f.tenantA}, ${it0!.id}, ${outcome}, ${kind}, ${randomUUID()})`);
-    await add(cdp, "facture", "invoice");
+    const add = (u: string, outcome: string, kind: string, token = randomUUID()) => A(u, (tx) => tx`INSERT INTO inbox_outcomes (tenant_id, inbox_item_id, outcome, created_kind, created_id, client_token)
+      VALUES (${f.tenantA}, ${it0!.id}, ${outcome}, ${kind}, ${randomUUID()}, ${token})`);
+    const t1 = randomUUID();
+    await add(cdp, "facture", "invoice", t1);
     await add(cdp, "action_projet", "action");
-    await expect(add(cdp, "facture", "invoice")).rejects.toThrow(/duplicate|unique/);
+    // Seconde facture du même message : acceptée ; renvoi du même formulaire (même jeton) : refusé
+    await add(cdp, "facture", "invoice");
+    await expect(add(cdp, "facture", "invoice", t1)).rejects.toThrow(/duplicate|unique/);
     await expect(add(f.users.adminA, "depense", "expense")).rejects.toThrow(/row-level security/);
-    expect(await A(cdp, (tx) => tx`SELECT outcome FROM inbox_outcomes WHERE inbox_item_id = ${it0!.id} ORDER BY outcome`)).toEqual([{ outcome: "action_projet" }, { outcome: "facture" }]);
+    expect(await A(cdp, (tx) => tx`SELECT outcome FROM inbox_outcomes WHERE inbox_item_id = ${it0!.id} ORDER BY outcome`)).toEqual([{ outcome: "action_projet" }, { outcome: "facture" }, { outcome: "facture" }]);
     expect(await A(f.users.adminA, (tx) => tx`SELECT 1 FROM inbox_outcomes WHERE inbox_item_id = ${it0!.id}`)).toHaveLength(0);
   });
 });
