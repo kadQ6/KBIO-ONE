@@ -2485,7 +2485,7 @@
       "choose": "Que faire de cet élément ?",
       "proposed": "proposée",
       "open": "Ouvrir la fiche",
-      "already": "Ce type de fiche a déjà été créé depuis cet élément.",
+      "already": "Ce formulaire a déjà été enregistré (double envoi ignoré).",
       "extracted": "Détecté (à vérifier) : montant {amount} · date {date} · n° {number}",
       "k": {
         "prospect": "Nouveau prospect",
@@ -2544,7 +2544,7 @@
         "spent_on": "Date de la dépense",
         "amount_ttc": "Montant TTC"
       },
-      "another": "Autre traitement possible pour le même élément (une fiche par type) :",
+      "another": "Autre traitement possible pour le même élément (y compris du même type, par exemple une seconde facture) :",
       "doneList": "Traitements effectués"
     }
   },

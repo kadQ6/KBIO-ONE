@@ -46,10 +46,10 @@ test("facture à traiter (finance) puis nouveau prospect (chef de projet) créé
     await card.getByRole("link", { name: "Ouvrir la fiche" }).first().click();
     await page.waitForURL(/\/finance\/invoices\//);
     await expect(page.getByText(`FA-${id}`).first()).toBeVisible();
-    // Plusieurs traitements par élément (un par type) : la facture n'est plus proposée, une dépense peut s'ajouter
+    // Plusieurs traitements par élément, même type compris (audit 2026-12) : la facture reste proposée, une dépense peut s'ajouter
     await page.goto(`/inbox/${ids.invoice}`);
     await expect(card.locator("[data-outcome=facture]")).toContainText("Facture fournisseur créée en brouillon");
-    await expect(card.getByRole("radio", { name: /Facture à traiter/ })).toBeDisabled();
+    await expect(card.getByRole("radio", { name: /Facture à traiter/ })).toBeEnabled();
     await card.getByRole("radio", { name: /Dépense et justificatif/ }).check();
     await page.locator("#outcome-project_id").selectOption(ids.project!);
     await card.getByRole("button", { name: "Créer la note de frais" }).click();

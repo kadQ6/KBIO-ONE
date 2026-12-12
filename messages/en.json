@@ -2485,7 +2485,7 @@
       "choose": "What should happen with this item?",
       "proposed": "suggested",
       "open": "Open the record",
-      "already": "This type of record has already been created from this item.",
+      "already": "This form was already saved (duplicate submission ignored).",
       "extracted": "Detected (to check): amount {amount} · date {date} · no. {number}",
       "k": {
         "prospect": "New prospect",
@@ -2544,7 +2544,7 @@
         "spent_on": "Expense date",
         "amount_ttc": "Amount incl. tax"
       },
-      "another": "Another treatment is possible for the same item (one record per type):",
+      "another": "Another processing is possible for the same item (including the same type, e.g. a second invoice):",
       "doneList": "Treatments done"
     }
   },
