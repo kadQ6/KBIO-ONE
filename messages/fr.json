@@ -1444,7 +1444,7 @@
       "matchTo": "Rapprocher de…",
       "toValidate": "{count} suggestion(s) à valider",
       "requirement": "Besoin",
-      "best": "Meilleur",
+      "best": "Moins-disant",
       "missing": "Absent",
       "qtyMismatch": "Qté ≠",
       "duplicate": "Doublon",
@@ -1463,7 +1463,17 @@
       "draftHint": "Texte à relire et envoyer vous-même ; aucun envoi automatique.",
       "noQuotes": "Ajoutez au moins un devis et des lignes de besoin pour comparer.",
       "unmatched": "Non rapprochée",
-      "addFx": "Ajouter un taux"
+      "addFx": "Ajouter un taux",
+      "selected": "Retenu",
+      "select": "Retenir",
+      "unselect": "Retirer",
+      "selectFor": "Retenir {supplier} pour le besoin {req}",
+      "draftQuote": "Devis non validé",
+      "conformityMissing": "Conformité non renseignée",
+      "err": {
+        "selectQuote": "Seul un devis validé de cette opportunité peut être retenu.",
+        "selectLine": "Ce devis n'a pas de ligne rapprochée et validée (hors option) pour ce besoin."
+      }
     },
     "offer": {
       "empty": "Aucune version d'offre.",
@@ -1555,10 +1565,21 @@
       "statusOf": "Statut de l'exigence {n}",
       "blockedSend": "Envoi de l'offre bloqué : toutes les exigences éliminatoires doivent être conformes ou sans objet (matrice de conformité).",
       "fromComparison": "Reprendre du comparatif ({n})",
-      "comparison": "Comparatif (offre retenue)",
+      "comparison": "Comparatif (fournisseur retenu)",
       "offers": "{n, plural, =0 {aucune offre validée} one {# offre validée} other {# offres validées}}",
-      "noPick": "Aucune offre retenue au comparatif",
-      "inconsistent": "Incohérent : « conforme » ici, mais l'offre retenue ne l'est pas (ou il n'y en a pas)."
+      "noPick": "Aucune offre validée au comparatif",
+      "inconsistent": "Incohérent : « conforme » ici, mais l'offre retenue ne l'est pas (ou il n'y en a pas).",
+      "eliminatoryUnjustified": "{n, plural, one {# exigence éliminatoire « sans objet » sans justification} other {# exigences éliminatoires « sans objet » sans justification}}",
+      "missing": "{n, plural, one {# besoin non repris dans la matrice} other {# besoins non repris dans la matrice}}",
+      "blockedUnjustified": "Envoi de l'offre bloqué : chaque exigence éliminatoire « sans objet » doit être justifiée (champ Réponse).",
+      "blockedIncomplete": "Envoi de l'offre bloqué : matrice de conformité incomplète, reprenez tous les besoins dans la matrice.",
+      "err": {
+        "naJustification": "Une exigence éliminatoire « sans objet » doit être justifiée : renseignez le champ Réponse."
+      },
+      "cheapestOnly": "Aucun fournisseur retenu — moins-disant : {supplier} (indicatif, non appliqué)",
+      "cheapestOther": "Moins-disant : {supplier}",
+      "selectionStale": "Décision caduque : {supplier} n'a plus de devis validé rapproché pour ce besoin",
+      "notAssessed": "Conformité fournisseur non renseignée"
     },
     "consult": {
       "button": "Consultation multi-fournisseurs",
@@ -2200,14 +2221,18 @@
         "non_suivi": "Non suivie",
         "non_autorise": "Non autorisé",
         "autorise": "Autorisé",
-        "suspendu": "Suspendu (maintenance)"
+        "suspendu": "Suspendu"
       },
       "depShort": "Déploiement : {stage}",
       "inconsistent": "Incohérence",
       "issue": {
         "autorise_indisponible": "Autorisé à l'exploitation mais techniquement indisponible : ne pas utiliser en clinique tant que l'état technique n'est pas revenu « En service ».",
-        "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger."
-      }
+        "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger.",
+        "autorisation_non_verifiee": "Techniquement disponible, mais aucune autorisation d'exploitation clinique n'a été vérifiée (parc historique) : ne pas considérer comme autorisé tant qu'une autorisation n'est pas tracée.",
+        "reserve_bloquante": "Réserve bloquante ouverte : verdict d'exploitation suspendu jusqu'à sa levée."
+      },
+      "notVerified": "Non vérifiée",
+      "notVerifiedShort": "Autorisation non vérifiée"
     }
   },
   "field": {

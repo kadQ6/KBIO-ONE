@@ -83,7 +83,7 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
       {blocking.length > 0 && <Alert tone="danger" className="mb-4">{t("bio.equipment.blockingOpen", { n: blocking.length })}</Alert>}
       <EquipmentDashboard eq={eq} history={data.history} plans={data.plans} reservations={data.reservations} accessories={data.accessories}
         workshop={data.workshop} today={today} canValidate={canPlan} />
-      <LifecycleCard id={id} stage={(eq.lifecycle_stage as LifecycleStage | null) ?? null} status={String(eq.status)} hasSite={!!eq.site_id} data={data.lifecycle} canEdit={canEdit && !eq.archived_at} today={today} />
+      <LifecycleCard id={id} stage={(eq.lifecycle_stage as LifecycleStage | null) ?? null} status={String(eq.status)} blocked={blocking.length > 0} hasSite={!!eq.site_id} data={data.lifecycle} canEdit={canEdit && !eq.archived_at} today={today} />
       <div className="mb-4" />
 
       <div className="grid gap-4 lg:grid-cols-3">

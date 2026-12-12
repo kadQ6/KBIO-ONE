@@ -41,16 +41,26 @@ export function stageIndex(s: LifecycleStage | null): number {
  */
 export type Deployment = "non_suivi" | Exclude<LifecycleStage, "autorise" | "en_maintenance"> | "termine";
 export type Clinical = "non_suivi" | "non_autorise" | "autorise" | "suspendu";
-export type AxisIssue = "autorise_indisponible" | "en_service_non_autorise";
+export type AxisIssue = "autorise_indisponible" | "en_service_non_autorise" | "autorisation_non_verifiee" | "reserve_bloquante";
+/** Utilisable en clinique : « non_verifie » = techniquement disponible mais aucune autorisation tracée (parc historique). */
+export type Usable = "oui" | "non" | "non_verifie";
 export const TECH_UNAVAILABLE = ["en_panne", "en_maintenance", "hors_service", "reforme"] as const;
 
-export function equipmentAxes(stage: LifecycleStage | null, status: string): { deployment: Deployment; clinical: Clinical; usable: boolean; issues: AxisIssue[] } {
+/**
+ * `blocked` = réserve bloquante ouverte sur l'équipement : le verdict d'exploitation est suspendu tant qu'elle n'est pas levée,
+ * même si l'autorisation a été donnée avant son apparition (aucune écriture : la suspension cesse d'elle-même à la levée).
+ */
+export function equipmentAxes(stage: LifecycleStage | null, status: string, blocked = false): { deployment: Deployment; clinical: Clinical; usable: Usable; issues: AxisIssue[] } {
   const deployment: Deployment = stage === null ? "non_suivi" : stage === "autorise" || stage === "en_maintenance" ? "termine" : stage;
-  const clinical: Clinical = stage === null ? "non_suivi" : stage === "autorise" ? "autorise" : stage === "en_maintenance" ? "suspendu" : "non_autorise";
+  let clinical: Clinical = stage === null ? "non_suivi" : stage === "autorise" ? "autorise" : stage === "en_maintenance" ? "suspendu" : "non_autorise";
+  if (blocked && clinical === "autorise") clinical = "suspendu";
   const issues: AxisIssue[] = [];
+  if (blocked) issues.push("reserve_bloquante");
   if (clinical === "autorise" && (TECH_UNAVAILABLE as readonly string[]).includes(status)) issues.push("autorise_indisponible");
   if (clinical === "non_autorise" && status === "en_service") issues.push("en_service_non_autorise");
-  // Sans suivi du cycle de vie : on ne présume rien de l'autorisation (parc historique), utilisable = état technique seul
-  const usable = clinical === "non_suivi" ? status === "en_service" : clinical === "autorise" && status === "en_service";
+  // Parc historique (cycle de vie non suivi) : disponibilité technique ≠ autorisation clinique ; on ne présume jamais l'autorisation
+  if (clinical === "non_suivi" && status === "en_service") issues.push("autorisation_non_verifiee");
+  const usable: Usable = blocked || status !== "en_service" ? "non"
+    : clinical === "autorise" ? "oui" : clinical === "non_suivi" ? "non_verifie" : "non";
   return { deployment, clinical, usable, issues };
 }

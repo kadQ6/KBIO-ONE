@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
 import { Input, Select, Textarea } from "@/components/ui/field";
 import { SidePanel } from "@/components/ui/side-panel";
-import { applyComparisonToComplianceAction, createConsultationAction, generateTechnicalComplianceAction, orderFromQuoteAction, setComplianceStatusAction } from "@/lib/actions/tender";
+import { applyComparisonToComplianceAction, createConsultationAction, selectQuoteForRequirementAction, generateTechnicalComplianceAction, orderFromQuoteAction, setComplianceStatusAction } from "@/lib/actions/tender";
 import { COMPLIANCE_STATUSES } from "@/lib/domain/tender";
 import { submitKeepingValues } from "@/lib/form";
 
@@ -104,6 +104,20 @@ export function ApplyComparisonButton({ oppId, n }: { oppId: string; n: number }
     <span className="inline-flex items-center gap-2">
       <Button size="sm" variant="outline" disabled={pending || n === 0} onClick={() => run(() => applyComparisonToComplianceAction(oppId))}>
         {t("business.compliance.fromComparison", { n })}</Button>
+      <ActionError state={state} />
+    </span>
+  );
+}
+
+/** Audit 2026-12 : retenir explicitement un fournisseur pour un besoin (ou retirer la décision). */
+export function SelectQuoteButton({ requirementId, quoteId, selected, label }: { requirementId: string; quoteId: string; selected: boolean; label: string }) {
+  const t = useTranslations();
+  const { pending, state, run } = useRun();
+  return (
+    <span className="inline-flex flex-col items-end">
+      <Button size="sm" variant={selected ? "outline" : "ghost"} aria-label={label} aria-pressed={selected} disabled={pending} data-select-quote={selected ? "retenu" : "non"}
+        onClick={() => run(() => selectQuoteForRequirementAction(requirementId, selected ? null : quoteId))}>
+        {t(selected ? "business.compare.unselect" : "business.compare.select")}</Button>
       <ActionError state={state} />
     </span>
   );

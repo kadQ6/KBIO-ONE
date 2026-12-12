@@ -1444,7 +1444,7 @@
       "matchTo": "Match to…",
       "toValidate": "{count} suggestion(s) to validate",
       "requirement": "Requirement",
-      "best": "Best",
+      "best": "Lowest bid",
       "missing": "Missing",
       "qtyMismatch": "Qty ≠",
       "duplicate": "Duplicate",
@@ -1463,7 +1463,17 @@
       "draftHint": "Text to review and send yourself; nothing is sent automatically.",
       "noQuotes": "Add at least one quote and requirement lines to compare.",
       "unmatched": "Unmatched",
-      "addFx": "Add a rate"
+      "addFx": "Add a rate",
+      "selected": "Selected",
+      "select": "Select",
+      "unselect": "Unselect",
+      "selectFor": "Select {supplier} for requirement {req}",
+      "draftQuote": "Quote not validated",
+      "conformityMissing": "Compliance not filled in",
+      "err": {
+        "selectQuote": "Only a validated quote of this opportunity can be selected.",
+        "selectLine": "This quote has no validated matched line (excluding options) for this requirement."
+      }
     },
     "offer": {
       "empty": "No offer version.",
@@ -1555,10 +1565,21 @@
       "statusOf": "Status of requirement {n}",
       "blockedSend": "Offer cannot be sent: every eliminatory requirement must be compliant or not applicable (compliance matrix).",
       "fromComparison": "Take from comparison ({n})",
-      "comparison": "Comparison (selected offer)",
+      "comparison": "Comparison (selected supplier)",
       "offers": "{n, plural, =0 {no validated offer} one {# validated offer} other {# validated offers}}",
-      "noPick": "No offer selected in the comparison",
-      "inconsistent": "Inconsistent: \"compliant\" here, but the selected offer is not (or there is none)."
+      "noPick": "No validated offer in the comparison",
+      "inconsistent": "Inconsistent: \"compliant\" here, but the selected offer is not (or there is none).",
+      "eliminatoryUnjustified": "{n, plural, one {# eliminatory requirement “not applicable” without justification} other {# eliminatory requirements “not applicable” without justification}}",
+      "missing": "{n, plural, one {# requirement not yet in the matrix} other {# requirements not yet in the matrix}}",
+      "blockedUnjustified": "Offer sending blocked: every “not applicable” eliminatory requirement must be justified (Response field).",
+      "blockedIncomplete": "Offer sending blocked: compliance matrix incomplete, bring every requirement into the matrix.",
+      "err": {
+        "naJustification": "An eliminatory requirement marked “not applicable” must be justified: fill in the Response field."
+      },
+      "cheapestOnly": "No supplier selected — lowest bid: {supplier} (indicative, not applied)",
+      "cheapestOther": "Lowest bid: {supplier}",
+      "selectionStale": "Outdated decision: {supplier} no longer has a validated matched quote for this requirement",
+      "notAssessed": "Supplier compliance not filled in"
     },
     "consult": {
       "button": "Multi-supplier request",
@@ -2200,14 +2221,18 @@
         "non_suivi": "Not tracked",
         "non_autorise": "Not authorized",
         "autorise": "Authorized",
-        "suspendu": "Suspended (maintenance)"
+        "suspendu": "Suspended"
       },
       "depShort": "Deployment: {stage}",
       "inconsistent": "Inconsistency",
       "issue": {
         "autorise_indisponible": "Authorized for use but technically unavailable: do not use clinically until the technical state is back to “In service”.",
-        "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state."
-      }
+        "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state.",
+        "autorisation_non_verifiee": "Technically available, but no clinical use authorization has been verified (legacy fleet): do not treat as authorized until an authorization is recorded.",
+        "reserve_bloquante": "Blocking reservation open: use verdict suspended until it is lifted."
+      },
+      "notVerified": "Not verified",
+      "notVerifiedShort": "Authorization not verified"
     }
   },
   "field": {
