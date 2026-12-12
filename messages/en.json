@@ -3763,7 +3763,15 @@
     "byRoleChart": "Active members by role",
     "byTable": "Changes by data (7 d)",
     "byTableChart": "Logged changes by table over 7 days",
-    "noActivity": "No change in 7 days."
+    "noActivity": "No change in 7 days.",
+    "version": {
+      "title": "Running version",
+      "commit": "Deployed commit",
+      "migration": "Last applied migration",
+      "unknown": "unknown (image built without commit)",
+      "behind": "The database is not aligned with the code: expected migration {expected}.",
+      "issues": "{n, plural, one {# open data backfill issue} other {# open data backfill issues}} (migration_issues table)."
+    }
   },
   "searchDash": {
     "total": "Searchable items",

@@ -3763,7 +3763,15 @@
     "byRoleChart": "Nombre de membres actifs par rôle",
     "byTable": "Modifications par donnée (7 j)",
     "byTableChart": "Modifications journalisées par table sur 7 jours",
-    "noActivity": "Aucune modification sur 7 jours."
+    "noActivity": "Aucune modification sur 7 jours.",
+    "version": {
+      "title": "Version en service",
+      "commit": "Commit déployé",
+      "migration": "Dernière migration appliquée",
+      "unknown": "inconnu (image construite sans commit)",
+      "behind": "La base n'est pas alignée sur le code : migration attendue {expected}.",
+      "issues": "{n, plural, one {# anomalie de reprise de données ouverte} other {# anomalies de reprise de données ouvertes}} (table migration_issues)."
+    }
   },
   "searchDash": {
     "total": "Éléments consultables",

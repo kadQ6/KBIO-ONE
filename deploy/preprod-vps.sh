@@ -41,7 +41,7 @@ if [ ! -s "$ENVF" ]; then
     echo "SEED_PASSWORD=Pre-$(openssl rand -hex 8)"; } > "$ENVF"
 fi
 
-dc build migrate
+GIT_SHA=$(git -C "$PRE" rev-parse HEAD) dc build migrate
 dc up -d db
 for _ in $(seq 60); do dc exec -T db pg_isready -U kbio_owner -d kbio >/dev/null 2>&1 && break; sleep 2; done
 EMPTY=$(dc exec -T db psql -U kbio_owner -d kbio -Atc "SELECT to_regclass('public.tenants') IS NULL")

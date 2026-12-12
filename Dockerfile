@@ -9,6 +9,9 @@ RUN npm run build
 
 FROM node:22-bookworm-slim
 WORKDIR /app
+# Audit 2026-12 : commit construit, affiché dans /api/health et Paramètres › Version (fourni par deploy/*.sh)
+ARG GIT_SHA=unknown
+ENV APP_COMMIT=$GIT_SHA
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 STORAGE_DIR=/data/storage
 RUN mkdir -p /data/storage && chown -R node:node /data
 COPY --from=build --chown=node:node /app /app

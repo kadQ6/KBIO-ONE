@@ -67,7 +67,7 @@ if [ -n "$(docker compose ps -a -q app 2>/dev/null)" ]; then
   # Déjà installée : sauvegarde, construction, démarrage et retour arrière automatique en cas d'échec
   bash "$DIR/deploy/update-vps.sh"
 else
-  docker compose up -d --build
+  GIT_SHA=$(git -C "$DIR" rev-parse HEAD) docker compose up -d --build
   git -C "$DIR" rev-parse HEAD > .deployed-commit
 fi
 echo -n "Démarrage"

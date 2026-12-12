@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { asSystem, createFixture, sql, type Fixture } from "./helpers";
+import { asSystem, createFixture, sql } from "./helpers";
 
 /** Audit 2026-12 — double authentification : limites de tentatives hors connexion et réauthentification récente (0055). */
 vi.mock("server-only", () => ({}));
@@ -11,8 +11,7 @@ const { hashPassword } = await import("../../src/lib/auth/crypto");
 const { encryptSecret } = await import("../../src/lib/crypto");
 const { hotp, newTotpSecret, stepAt, base32Decode } = await import("../../src/lib/auth/totp");
 
-let f: Fixture;
-beforeAll(async () => { f = await createFixture(); });
+beforeAll(async () => { await createFixture(); });
 afterAll(async () => { await sql.end(); });
 
 async function account(withMfa: string | null) {

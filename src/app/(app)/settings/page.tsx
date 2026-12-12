@@ -7,6 +7,7 @@ import { addDays, trendPct } from "@/lib/domain/today";
 import { cn } from "@/lib/utils";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
+import { appVersion } from "@/lib/version";
 
 export const generateMetadata = titled("settings");
 export const dynamic = "force-dynamic";
@@ -28,6 +29,8 @@ export default async function SettingsDashboard() {
   const today = await serverToday();
   const d14 = addDays(today, -13), d7 = addDays(today, -6);
 
+  // Audit 2026-12 : version en service (commit déployé, dernière migration appliquée) et anomalies de reprise ouvertes
+  const version = caps.ai ? await appVersion() : null;
   const data = await dbAsCurrentUser(async (tx) => {
     const members = caps.members ? await tx`SELECT m.id, m.role, u.full_name, u.last_login_at, m.created_at FROM memberships m JOIN users u ON u.id = m.user_id
       WHERE m.is_active AND u.is_active ORDER BY u.full_name` : [];
@@ -39,7 +42,8 @@ export default async function SettingsDashboard() {
     const audit = caps.audit ? await tx`SELECT (occurred_at AT TIME ZONE 'UTC')::date::text AS day, table_name, count(*)::int AS n FROM audit_events
       WHERE occurred_at >= ${d14}::date GROUP BY 1, 2` : [];
     const ai = caps.ai ? await aiStatus(tx) : null;
-    return { members, invitations, entities, audit, ai };
+    const [mi] = caps.ai ? await tx`SELECT count(*)::int AS n FROM migration_issues WHERE resolved_at IS NULL` : [{ n: 0 }];
+    return { members, invitations, entities, audit, ai, migrationIssues: Number(mi?.n ?? 0) };
   });
 
   const now = new Date();
@@ -146,6 +150,18 @@ export default async function SettingsDashboard() {
                   ))}
                 </ul>
               )}
+            </Panel>
+          )}
+          {version && (
+            <Panel id="parametres-version" title={t("settingsDash.version.title")}>
+              <dl className="space-y-1 text-sm" data-up-to-date={version.upToDate ? "oui" : "non"}>
+                <div className="flex justify-between gap-2"><dt className="text-muted">{t("settingsDash.version.commit")}</dt>
+                  <dd className="font-mono text-xs" data-commit={version.commit ?? "inconnu"}>{version.commit ? version.commit.slice(0, 12) : t("settingsDash.version.unknown")}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-muted">{t("settingsDash.version.migration")}</dt>
+                  <dd className="min-w-0 truncate font-mono text-xs" title={version.appliedMigration ?? ""}>{version.appliedMigration ?? "—"}</dd></div>
+              </dl>
+              {!version.upToDate && <p className="mt-2 text-xs font-medium text-warn">{t("settingsDash.version.behind", { expected: version.expectedMigration ?? "—" })}</p>}
+              {data.migrationIssues > 0 && <p className="mt-2 text-xs font-medium text-warn" data-migration-issues={data.migrationIssues}>{t("settingsDash.version.issues", { n: data.migrationIssues })}</p>}
             </Panel>
           )}
         </div>
