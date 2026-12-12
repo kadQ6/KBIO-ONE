@@ -33,6 +33,8 @@ export const CAPABILITIES = {
   /** Coûts salariaux individuels et gestion des fiches RH */
   "hr.costs": ["admin", "direction", "finance"],
   "inbox.use": ["admin", "direction", "chef_projet", "finance"],
+  /** Issues K'Inbox qui écrivent dans un projet (action, rapport au journal) : rôles ayant l'écriture projet en base (app.can_write) */
+  "inbox.attach": ["admin", "direction", "chef_projet"],
 } as const satisfies Record<string, readonly Role[]>;
 
 export type Capability = keyof typeof CAPABILITIES;

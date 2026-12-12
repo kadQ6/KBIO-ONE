@@ -43,13 +43,20 @@ test("facture à traiter (finance) puis nouveau prospect (chef de projet) créé
     await page.locator("#outcome-org_id").selectOption(ids.supplier!);
     await card.getByRole("button", { name: "Créer la facture (brouillon)" }).click();
     await expect(card).toContainText("Facture fournisseur créée en brouillon");
-    await card.getByRole("link", { name: "Ouvrir la fiche" }).click();
+    await card.getByRole("link", { name: "Ouvrir la fiche" }).first().click();
     await page.waitForURL(/\/finance\/invoices\//);
     await expect(page.getByText(`FA-${id}`).first()).toBeVisible();
-    // Une seule fiche par élément : l'issue est figée
+    // Plusieurs traitements par élément (un par type) : la facture n'est plus proposée, une dépense peut s'ajouter
     await page.goto(`/inbox/${ids.invoice}`);
-    await expect(page.locator("#issue")).toContainText("Facture fournisseur créée en brouillon");
-    await expect(page.locator("#issue form")).toHaveCount(0);
+    await expect(card.locator("[data-outcome=facture]")).toContainText("Facture fournisseur créée en brouillon");
+    await expect(card.getByRole("radio", { name: /Facture à traiter/ })).toBeDisabled();
+    await card.getByRole("radio", { name: /Dépense et justificatif/ }).check();
+    await page.locator("#outcome-project_id").selectOption(ids.project!);
+    await card.getByRole("button", { name: "Créer la note de frais" }).click();
+    await expect(card.locator("[data-outcome=depense]")).toContainText("Note de frais créée");
+    await expect(card.locator("[data-outcome]")).toHaveCount(2);
+    const [st] = await sql`SELECT i.status, i.created_kind, (SELECT count(*)::int FROM inbox_outcomes o WHERE o.inbox_item_id = i.id) AS n FROM inbox_items i WHERE i.id = ${ids.invoice!}`;
+    expect(st).toMatchObject({ status: "traite", created_kind: "invoice", n: 2 });
 
     // Chef de projet : prospect proposé → opportunité créée
     await login(page, "cdp@exemple.test");
@@ -59,7 +66,7 @@ test("facture à traiter (finance) puis nouveau prospect (chef de projet) créé
     await page.locator("#outcome-legal_entity_id").selectOption({ index: 1 });
     await c2.getByRole("button", { name: "Créer l'opportunité" }).click();
     await expect(c2).toContainText("Opportunité créée.");
-    await c2.getByRole("link", { name: "Ouvrir la fiche" }).click();
+    await c2.getByRole("link", { name: "Ouvrir la fiche" }).first().click();
     await expect(page.getByRole("heading", { name: new RegExp(`Avis d'appel d'offres ${id}`) })).toBeVisible();
     await page.goto("/inbox?view=traite");
     await expect(page.getByRole("link", { name: new RegExp(`Avis d'appel d'offres ${id}`) })).toBeVisible();

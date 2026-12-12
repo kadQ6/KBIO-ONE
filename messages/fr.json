@@ -2378,7 +2378,7 @@
       "choose": "Que faire de cet élément ?",
       "proposed": "proposée",
       "open": "Ouvrir la fiche",
-      "already": "Une fiche a déjà été créée depuis cet élément.",
+      "already": "Ce type de fiche a déjà été créé depuis cet élément.",
       "extracted": "Détecté (à vérifier) : montant {amount} · date {date} · n° {number}",
       "k": {
         "prospect": "Nouveau prospect",
@@ -2436,7 +2436,9 @@
         "category": "Catégorie",
         "spent_on": "Date de la dépense",
         "amount_ttc": "Montant TTC"
-      }
+      },
+      "another": "Autre traitement possible pour le même élément (une fiche par type) :",
+      "doneList": "Traitements effectués"
     }
   },
   "ai": {

@@ -234,7 +234,7 @@ const OUTCOME_SCHEMAS = {
   rapport_technique: z.object({ project_id: uuid, equipment_id: optId, title: reqStr(300) }),
   depense: z.object({ project_id: uuid, spent_on: day, category: z.enum(["transport", "hebergement", "repas", "materiel", "autre"]), label: reqStr(500), currency: ccy, amount_ttc: amount, tax_amount: optAmount }),
 } as const;
-const OUTCOME_CAPABILITY = { prospect: "business.edit", devis_fournisseur: "business.edit", facture: "finance.edit", action_projet: "inbox.use", rapport_technique: "inbox.use", depense: "finance.edit" } as const;
+const OUTCOME_CAPABILITY = { prospect: "business.edit", devis_fournisseur: "business.edit", facture: "finance.edit", action_projet: "inbox.attach", rapport_technique: "inbox.attach", depense: "finance.edit" } as const;
 type Outcome = keyof typeof OUTCOME_SCHEMAS;
 
 /**
@@ -254,7 +254,9 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
     const out = await dbAsCurrentUser(async (tx, u) => {
       const [it] = await tx`SELECT * FROM inbox_items WHERE id = ${itemId} AND owner_id = ${u.userId} FOR UPDATE`;
       if (!it) throw new Error("introuvable");
-      if (it.created_id) throw new Error("deja");
+      // Plusieurs traitements par élément (0044) ; un seul par type
+      const [dup] = await tx`SELECT 1 FROM inbox_outcomes WHERE inbox_item_id = ${itemId} AND outcome = ${kind}`;
+      if (dup) throw new Error("deja");
       const atts = await tx`SELECT a.document_id, a.filename, a.is_original, d.mime_type FROM inbox_attachments a JOIN documents d ON d.id = a.document_id
         WHERE a.inbox_item_id = ${itemId} ORDER BY a.is_original, a.filename`;
       // Pièce principale : pièce jointe (PDF puis image) ; à défaut l'original (fichier déposé ou message)
@@ -295,8 +297,14 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
             VALUES (${newId}, ${u.tenantId}, ${v.project_id}, ${u.userId}, ${v.spent_on}, ${v.category}, ${v.label}, ${v.currency}, ${v.amount_ttc}, ${v.tax_amount ?? "0"}, ${receipt ?? null})`;
           createdKind = "expense"; project = String(v.project_id); href = `/finance/expenses/${newId}`; break;
       }
-      await tx`UPDATE inbox_items SET outcome = ${kind}, created_kind = ${createdKind}, created_id = ${newId},
-        status = ${kind === "action_projet" || kind === "rapport_technique" ? "rattache" : "traite"}, project_id = coalesce(${project}::uuid, project_id),
+      const attaches = kind === "action_projet" || kind === "rapport_technique";
+      // Rattaché si un traitement rattache l'élément à un projet (action, rapport) ; le rattachement existant n'est pas déplacé par une facture ou une dépense
+      const status = attaches || it.status === "rattache" ? "rattache" : "traite";
+      const projectId = attaches ? project : it.status === "rattache" ? (it.project_id as string | null) : project ?? (it.project_id as string | null);
+      await tx`INSERT INTO inbox_outcomes (tenant_id, inbox_item_id, outcome, created_kind, created_id, project_id)
+        VALUES (${u.tenantId}, ${itemId}, ${kind}, ${createdKind}, ${newId}, ${project})`;
+      await tx`UPDATE inbox_items SET outcome = coalesce(outcome, ${kind}), created_kind = coalesce(created_kind, ${createdKind}), created_id = coalesce(created_id, ${newId}::uuid),
+        status = ${status}, project_id = ${projectId},
         activity_id = ${kind === "rapport_technique" ? newId : it.activity_id ?? null},
         equipment_id = coalesce(${(v.equipment_id as string | null) ?? null}::uuid, equipment_id) WHERE id = ${itemId}`;
       return { href, project };

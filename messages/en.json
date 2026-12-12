@@ -2378,7 +2378,7 @@
       "choose": "What should happen with this item?",
       "proposed": "suggested",
       "open": "Open the record",
-      "already": "A record has already been created from this item.",
+      "already": "This type of record has already been created from this item.",
       "extracted": "Detected (to check): amount {amount} · date {date} · no. {number}",
       "k": {
         "prospect": "New prospect",
@@ -2436,7 +2436,9 @@
         "category": "Category",
         "spent_on": "Expense date",
         "amount_ttc": "Amount incl. tax"
-      }
+      },
+      "another": "Another treatment is possible for the same item (one record per type):",
+      "doneList": "Treatments done"
     }
   },
   "ai": {

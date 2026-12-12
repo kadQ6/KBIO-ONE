@@ -31,6 +31,7 @@ module ne voit donc que les lignes de son périmètre.
 | `hr.view` | ✔ | ✔ | ✔ | — | ✔ | — |
 | `hr.costs` | ✔ | ✔ | — | — | ✔ | — |
 | `inbox.use` | ✔ | ✔ | ✔ | — | ✔ | — |
+| `inbox.attach` | ✔ | ✔ | ✔ | — | — | — |
 <!-- matrice:fin -->
 
 ## Règles complémentaires (RLS et métier)
@@ -50,7 +51,7 @@ module ne voit donc que les lignes de son périmètre.
 - **TVA récupérable** (`vat_recoveries`, vue `vat_items` : factures fournisseur et notes de frais) : lecture selon les droits finances du projet de la pièce (`app.fin_read`), mise à jour `finance.edit` (admin, finance). Aucun accès technicien ni lecture.
 - **Justificatif de note de frais** (2026-12-11) : visible par qui voit la note (RLS de `expenses`, migration 0035) ; joindre ou remplacer : `finance.edit` (admin, finance), tant que la note n'est pas rejetée ni remboursée avec justificatif ; retrait seulement si la note est soumise. Technicien et autres espaces : aucun accès.
 - **Prévisionnel** (`/finance?view=previsionnel`, 2026-12-11) : `finance.view` (admin, direction, finance), données sous RLS ; paie restant à verser et coûts RH prévisionnels : `hr.costs` uniquement. **Contrôle à trois voies** (fiche commande, tableau de bord Achats) : `finance.project` (lecture des factures) ; référence de ligne modifiable avec la ligne (`purchases.edit` / `finance.edit`). **Comparateur 4 dimensions** : lecture `business.view` ou `purchases.view`, saisie (dont douane) `business.edit`.
-- **K'Inbox › issues** (2026-12-11) : élément visible et convertible par son propriétaire seulement ; prospect et devis fournisseur : `business.edit` ; facture et dépense : `finance.edit` ; action et rapport : `inbox.use` + droit d'écriture sur le projet (contrôle en base). La fiche créée suit ensuite la RLS de son module.
+- **K'Inbox › issues** (2026-12-11) : élément visible et convertible par son propriétaire seulement ; prospect et devis fournisseur : `business.edit` ; facture et dépense : `finance.edit` ; action et rapport : `inbox.attach` (rôles ayant l'écriture projet en base ; plus proposé au rôle finance, toujours refusé par la base) + droit d'écriture sur le projet (contrôle en base). Depuis 2026-12-12 (0044) : **plusieurs traitements par élément**, un par type (`inbox_outcomes`, lecture : élément visible ; insertion : propriétaire de l'élément). La fiche créée suit ensuite la RLS de son module.
 - **Paie** (`payroll_runs`, `payroll_payments`, `payroll_lines`, rattachement consultant `invoice_people`) : lecture admin, direction, finance (`hr.costs`) ; saisie, paiement et requalification d'une facture en paie : admin et finance. Aucun accès pour chef de projet, technicien, lecture.
 
 ## Comptes de base de données — 2026-12-11 (lot D)

@@ -32,10 +32,9 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
 
   const data = await dbAsCurrentUser(async (tx, u) => {
     const [it] = await tx`SELECT i.*, p.code AS project_code, p.title AS project_title, o.name AS org_name, e.code AS eq_code,
-        concat_ws(' ', c.first_name, c.last_name) AS contact_name, pu.full_name AS processed_name, sq.opportunity_id AS created_opp
+        concat_ws(' ', c.first_name, c.last_name) AS contact_name, pu.full_name AS processed_name
       FROM inbox_items i LEFT JOIN projects p ON p.id = i.project_id LEFT JOIN organizations o ON o.id = i.organization_id
       LEFT JOIN contacts c ON c.id = i.contact_id LEFT JOIN equipment e ON e.id = i.equipment_id LEFT JOIN users pu ON pu.id = i.processed_by
-      LEFT JOIN supplier_quotes sq ON i.created_kind = 'supplier_quote' AND sq.id = i.created_id
       WHERE i.id = ${id}`;
     if (!it) return null;
     const mine = it.owner_id === u.userId;
@@ -52,14 +51,18 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
     // Issues (2026-12-11) : type de l'expéditeur pour la classification, options des formulaires de création
     const senderOrgId = (s.organization_id as string | null) ?? (it.organization_id as string | null);
     const [senderOrg] = senderOrgId ? await tx`SELECT kinds FROM organizations WHERE id = ${senderOrgId}` : [];
-    const outcomeOptions = mine && !it.created_id ? {
+    // Traitements déjà faits (0044 : plusieurs par élément, un par type)
+    const outcomes = await tx`SELECT o.outcome, o.created_kind, o.created_id, o.project_id, sq.opportunity_id AS created_opp FROM inbox_outcomes o
+      LEFT JOIN supplier_quotes sq ON o.created_kind = 'supplier_quote' AND sq.id = o.created_id
+      WHERE o.inbox_item_id = ${id} ORDER BY o.created_at, o.id`;
+    const outcomeOptions = mine ? {
       ...(await loadOptions(tx, ["entities", "organizations", "suppliers", "opportunities"])),
       // Projets visibles (RLS) : la création reste contrôlée par la RLS du module (finances, actions, journal)
       projects: (await tx`SELECT id AS value, code || ' — ' || title AS label FROM projects WHERE archived_at IS NULL AND status NOT IN ('cloture_final','annule')
         ORDER BY code LIMIT 1000`).map((r) => ({ value: String(r.value), label: String(r.label) })),
     } : null;
     const drafts = mine ? await tx`SELECT id, subject, status, sent_at FROM email_drafts WHERE inbox_item_id = ${id} ORDER BY created_at DESC` : [];
-    return { it, mine, atts, s, sugProjects, options, drafts, senderKinds: (senderOrg?.kinds as string[] | undefined) ?? [], outcomeOptions, ai: mine ? (await aiStatus(tx)).ok : false };
+    return { it, mine, atts, s, sugProjects, options, drafts, senderKinds: (senderOrg?.kinds as string[] | undefined) ?? [], outcomeOptions, outcomes, ai: mine ? (await aiStatus(tx)).ok : false };
   });
   if (!data) notFound();
   const { it, mine, atts, s, sugProjects, options, ai } = data;
@@ -71,7 +74,8 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
   const cls = classifyInbox({ subject: it.subject as string | null, body: it.body_text as string | null, sender: it.sender as string | null,
     filenames: atts.map((a) => String(a.filename)), mimeTypes: atts.map((a) => String(a.mime_type)), senderKinds: data.senderKinds });
   const today = await serverToday();
-  const allowed = INBOX_OUTCOMES.filter((o) => can(user.role, o === "prospect" || o === "devis_fournisseur" ? "business.edit" : o === "facture" || o === "depense" ? "finance.edit" : "inbox.use")) as InboxOutcome[];
+  const done = new Set(data.outcomes.map((o) => String(o.outcome)));
+  const allowed = INBOX_OUTCOMES.filter((o) => !done.has(o) && can(user.role, o === "prospect" || o === "devis_fournisseur" ? "business.edit" : o === "facture" || o === "depense" ? "finance.edit" : "inbox.attach")) as InboxOutcome[];
   const ccy = cls.extracted.currency ?? "EUR";
   const subj = String(it.subject ?? "").slice(0, 300);
   const outcomeDefaults: Record<string, string | null> = {
@@ -118,15 +122,20 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
           {mine && it.status !== "ignore" && (
             <Card id="issue" className="scroll-mt-20 space-y-2 text-sm">
               <h2 className="flex flex-wrap items-center gap-2 font-semibold">{t("inbox.outcome.title")}
-                {!it.created_id && <><Badge tone="accent">{t(`inbox.outcome.k.${cls.outcome}`)}</Badge><StatusBadge kind="confidence" value={cls.confidence} /></>}</h2>
-              {it.created_id ? (
-                <p>{t(`inbox.outcome.done.${it.outcome}`)} <Link href={createdHref(it)} className="text-accent hover:underline">{t("inbox.outcome.open")}</Link></p>
-              ) : <>
+                {done.size === 0 && <><Badge tone="accent">{t(`inbox.outcome.k.${cls.outcome}`)}</Badge><StatusBadge kind="confidence" value={cls.confidence} /></>}</h2>
+              {done.size > 0 && (
+                <ul className="space-y-1" aria-label={t("inbox.outcome.doneList")}>
+                  {data.outcomes.map((o) => (
+                    <li key={String(o.created_id)} data-outcome={String(o.outcome)}>{t(`inbox.outcome.done.${o.outcome}`)}{" "}
+                      <Link href={createdHref(o)} className="text-accent hover:underline">{t("inbox.outcome.open")}</Link></li>))}
+                </ul>)}
+              {allowed.length > 0 && data.outcomeOptions && <>
+                {done.size > 0 && <p className="pt-1 text-xs text-muted">{t("inbox.outcome.another")}</p>}
                 <p className="text-xs text-muted">{t("inbox.outcome.extracted", {
                   amount: cls.extracted.amount ? `${cls.extracted.amount} ${cls.extracted.currency ?? ""}`.trim() : "—", date: cls.extracted.date ?? "—", number: cls.extracted.number ?? "—" })}</p>
-                {data.outcomeOptions && <OutcomeForm itemId={id} proposed={cls.outcome} allowed={allowed} defaults={outcomeDefaults}
+                <OutcomeForm key={done.size} itemId={id} proposed={done.has(cls.outcome) ? allowed[0]! : cls.outcome} allowed={allowed} defaults={outcomeDefaults}
                   options={{ projects: data.outcomeOptions.projects, organizations: data.outcomeOptions.organizations ?? [], suppliers: data.outcomeOptions.suppliers ?? [],
-                    entities: data.outcomeOptions.entities ?? [], opportunities: data.outcomeOptions.opportunities ?? [], equipment: options?.equipment ?? [] }} />}
+                    entities: data.outcomeOptions.entities ?? [], opportunities: data.outcomeOptions.opportunities ?? [], equipment: options?.equipment ?? [] }} />
               </>}
             </Card>
           )}
@@ -202,7 +211,7 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
   );
 }
 
-/** Lien vers la fiche créée depuis l'élément (issue validée). */
+/** Lien vers une fiche créée depuis l'élément (traitement validé). */
 function createdHref(it: Record<string, unknown>): string {
   const id = String(it.created_id);
   switch (it.created_kind) {
