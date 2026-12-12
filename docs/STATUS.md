@@ -458,6 +458,7 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 - **Supervision indépendante** : la supervision GitHub ne s'est déclenchée qu'une fois en ~19 h (non fiable). Script `deploy/supervision-externe.sh` pour la tâche planifiée de l'hébergement Hostinger (machine distincte, sans coût) : silencieux si tout va bien, e-mail en cas de panne, rappel horaire, rétablissement. Testé ici (panne simulée, rappel retenu, rétablissement, production OK). **Installation dans hPanel à faire** (DEPLOYMENT.md).
 - **Préproduction isolée** : `deploy/preprod-vps.sh` + `docker-compose.preprod.yml` (projet, réseau, volumes, secrets distincts ; sans tâches planifiées ; local au serveur) ; données fictives ou copie assainie. Assainissement SQL vérifié ; **non exécutée ici** (pas de Docker).
 - `MFA_REQUIRED_ROLES` transmis à l'application par `deploy/docker-compose.yml`.
+- CI : clé de chiffrement jetable générée à chaque exécution E2E (la CI n'en avait pas : l'activation de la MFA y échouait). L'échec d'activation est désormais affiché à l'écran (il était ignoré).
 ### Validation métier
 - Cahiers de recette des quatre cas (installation hospitalière, centrales PSA, architecture hospitalière, fourniture biomédicale) : `docs/RECETTES-METIER.md` — étapes, contrôles chiffrés, couverture automatisée, écarts à observer, procès-verbal. **Recette réelle à faire par le métier.**
 ### Reporté (consigne « pas de grosse fonctionnalité »)

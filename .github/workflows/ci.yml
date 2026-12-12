@@ -75,6 +75,8 @@ jobs:
         run: npx tsx scripts/app-login.ts
         env:
           APP_DB_PASSWORD: ciapppw0123456789abcdef0123456789
+      - name: Clé de chiffrement jetable (secrets de messagerie, double authentification), propre à cette exécution
+        run: echo "CONNECTOR_SECRET_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - run: npm run build
       - run: npm run test:e2e
         env:

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -40,8 +40,12 @@ export function SecurityClient({ enabled, pending, canDisable }: { enabled: bool
   const t = useTranslations();
   const router = useRouter();
   const [busy, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
   if (!enabled && !pending) {
-    return <Button variant="accent" disabled={busy} onClick={() => start(async () => { await beginMfaAction(); router.refresh(); })}>{t("auth.mfa.enable")}</Button>;
+    return <div className="space-y-2">
+      {err && <Alert tone="danger">{t(err)}</Alert>}
+      <Button variant="accent" disabled={busy} onClick={() => start(async () => { const r = await beginMfaAction(); setErr(r?.error ?? null); if (!r?.error) router.refresh(); })}>{t("auth.mfa.enable")}</Button>
+    </div>;
   }
   if (!enabled && pending) {
     return (
