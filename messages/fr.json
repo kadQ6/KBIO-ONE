@@ -97,10 +97,18 @@
       "on": "Active",
       "off": "Inactive",
       "reset": "Réinitialiser",
-      "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver."
+      "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver.",
+      "locked": "Trop de tentatives échouées : vérification bloquée pendant 15 minutes."
     },
     "inviteHint": "Vous avez déjà un compte K'BIO ONE avec cette adresse : saisissez votre mot de passe actuel (le nom est ignoré). Sinon : indiquez votre nom et choisissez un mot de passe (12 caractères min., lettres et chiffres).",
-    "invitePassword": "Mot de passe"
+    "invitePassword": "Mot de passe",
+    "reauth": {
+      "help": "Pour modifier la double authentification, confirmez votre mot de passe (valable 10 minutes).",
+      "password": "Mot de passe actuel",
+      "submit": "Confirmer mon identité",
+      "invalid": "Mot de passe incorrect.",
+      "required": "Action sensible : confirmez votre identité (mot de passe) dans Mon compte › Sécurité, puis recommencez dans les 10 minutes."
+    }
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",

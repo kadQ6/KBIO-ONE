@@ -1,7 +1,7 @@
 import "server-only";
 import { withSystem, type Tx } from "@/lib/db";
 import { decryptSecret, encryptSecret, secretKey } from "@/lib/crypto";
-import { generateToken, hashToken } from "./crypto";
+import { generateToken, hashToken, isLockedOut, verifyPassword } from "./crypto";
 import { applyInvitation } from "./login";
 import { mfaRequiredFor } from "./mfa-policy";
 import { isRole, type Role } from "./permissions";
@@ -15,6 +15,35 @@ export const MFA_COOKIE = "kbio_mfa";
 export const CHALLENGE_TTL_MIN = 5;
 const MAX_ATTEMPTS = 5;
 export const ISSUER = "K'BIO ONE";
+
+/**
+ * Audit 2026-12 : toute vérification d'identité hors connexion (code de double authentification à l'enrôlement, à la désactivation,
+ * à la régénération des codes de secours, mot de passe de réauthentification) compte dans le même verrouillage que la connexion :
+ * 5 échecs en 15 min par compte bloquent la vérification ; chaque tentative est journalisée.
+ */
+export class FactorLockedError extends Error { code = "MFA_LOCKED"; constructor() { super("verrouillé"); } }
+
+async function lockedEmail(tx: Tx, userId: string): Promise<string> {
+  const [u] = await tx`SELECT email FROM users WHERE id = ${userId}`;
+  const email = String(u?.email ?? "");
+  const [{ n }] = (await tx`SELECT count(*)::int AS n FROM login_attempts WHERE email = ${email} AND NOT success
+    AND created_at > now() - interval '15 minutes'`) as unknown as [{ n: number }];
+  if (isLockedOut(n)) throw new FactorLockedError();
+  return email;
+}
+const logAttempt = (tx: Tx, email: string, ip: string | null, ok: boolean) => tx`INSERT INTO login_attempts (email, ip, success) VALUES (${email}, ${ip}, ${ok})`;
+
+/** Réauthentification par mot de passe : renouvelle la preuve d'identité de la session courante. */
+export async function reauthenticate(userId: string, sessionId: string, password: string, ip: string | null): Promise<boolean> {
+  return withSystem(async (tx) => {
+    const email = await lockedEmail(tx, userId);
+    const [u] = await tx`SELECT password_hash FROM users WHERE id = ${userId} AND is_active`;
+    const ok = await verifyPassword(password, u?.password_hash);
+    await logAttempt(tx, email, ip, ok);
+    if (ok) await tx`UPDATE sessions SET authenticated_at = now() WHERE id = ${sessionId} AND user_id = ${userId}`;
+    return ok;
+  }, "auth");
+}
 
 export function mfaAvailable(): boolean { return secretKey() !== null; }
 
@@ -104,12 +133,14 @@ export async function beginEnrollment(userId: string): Promise<void> {
 }
 
 /** Confirme l'enrôlement avec un code de l'application ; renvoie les codes de secours (affichés une seule fois). */
-export async function confirmEnrollment(userId: string, sessionId: string, code: string): Promise<string[] | null> {
+export async function confirmEnrollment(userId: string, sessionId: string, code: string, ip: string | null = null): Promise<string[] | null> {
   return withSystem(async (tx) => {
     const [m] = await tx`SELECT pending_enc FROM user_mfa WHERE user_id = ${userId} AND pending_enc IS NOT NULL FOR UPDATE`;
     if (!m) return null;
+    const email = await lockedEmail(tx, userId);
     const secret = decryptSecret(String(m.pending_enc));
     const step = verifyTotp(secret, code, Date.now(), null);
+    await logAttempt(tx, email, ip, step !== null);
     if (step === null) return null;
     const codes = newRecoveryCodes();
     await tx`UPDATE user_mfa SET secret_enc = ${String(m.pending_enc)}, pending_enc = NULL, enabled_at = now(), last_step = ${step},
@@ -121,20 +152,24 @@ export async function confirmEnrollment(userId: string, sessionId: string, code:
 }
 
 /** Action sensible protégée par un code valide (désactivation, nouveaux codes de secours). */
-export async function withVerifiedFactor<T>(userId: string, code: string, fn: (tx: Tx) => Promise<T>): Promise<T | null> {
-  return withSystem(async (tx) => (await checkFactor(tx, userId, code)) ? fn(tx) : null, "auth");
+export async function withVerifiedFactor<T>(userId: string, code: string, fn: (tx: Tx) => Promise<T>, ip: string | null = null): Promise<T | null> {
+  // L'échec est journalisé dans sa propre transaction : il compte même si la suite échoue
+  const email = await withSystem((tx) => lockedEmail(tx, userId), "auth");
+  const res = await withSystem(async (tx) => (await checkFactor(tx, userId, code)) ? { v: await fn(tx) } : null, "auth");
+  await withSystem((tx) => logAttempt(tx, email, ip, res !== null), "auth");
+  return res ? res.v : null;
 }
 
-export async function disableMfa(userId: string, code: string): Promise<boolean> {
-  return (await withVerifiedFactor(userId, code, async (tx) => { await tx`DELETE FROM user_mfa WHERE user_id = ${userId}`; return true; })) ?? false;
+export async function disableMfa(userId: string, code: string, ip: string | null = null): Promise<boolean> {
+  return (await withVerifiedFactor(userId, code, async (tx) => { await tx`DELETE FROM user_mfa WHERE user_id = ${userId}`; return true; }, ip)) ?? false;
 }
 
-export async function regenerateRecovery(userId: string, code: string): Promise<string[] | null> {
+export async function regenerateRecovery(userId: string, code: string, ip: string | null = null): Promise<string[] | null> {
   return withVerifiedFactor(userId, code, async (tx) => {
     const codes = newRecoveryCodes();
     await tx`UPDATE user_mfa SET recovery_hashes = ${codes.map(hashRecovery)}, updated_at = now() WHERE user_id = ${userId}`;
     return codes;
-  });
+  }, ip);
 }
 
 /**

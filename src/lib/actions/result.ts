@@ -103,6 +103,8 @@ export function mapError(e: unknown): ActionState {
   const code = (e as { code?: string })?.code;
   const msg = (e as { message?: string })?.message ?? "";
   if (code === "FXMISS") return { error: "finance.missingRate" };
+  if (code === "REAUTH") return { error: "auth.reauth.required" };
+  if (code === "MFA_LOCKED") return { error: "auth.mfa.locked" };
   if (code === "SPREADSHEET_TOO_LARGE") return { error: "errors.spreadsheetTooLarge" };
   if (code === "QUOTE_MISSING") return { error: "errors.forbidden" };
   if (code === "FLEET_LINE") return { error: "errors.forbidden" };

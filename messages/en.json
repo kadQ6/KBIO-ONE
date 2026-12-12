@@ -97,10 +97,18 @@
       "on": "On",
       "off": "Off",
       "reset": "Reset",
-      "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again."
+      "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again.",
+      "locked": "Too many failed attempts: verification blocked for 15 minutes."
     },
     "inviteHint": "If you already have a K'BIO ONE account with this address, enter your current password (the name is ignored). Otherwise enter your name and choose a password (12+ characters, letters and digits).",
-    "invitePassword": "Password"
+    "invitePassword": "Password",
+    "reauth": {
+      "help": "To change two-factor authentication, confirm your password (valid for 10 minutes).",
+      "password": "Current password",
+      "submit": "Confirm my identity",
+      "invalid": "Incorrect password.",
+      "required": "Sensitive action: confirm your identity (password) in My account › Security, then retry within 10 minutes."
+    }
   },
   "errors": {
     "generic": "Something went wrong. Please retry.",
