@@ -4635,5 +4635,16 @@
     },
     "appliedOnPage": "appliqué sur cette page",
     "notAppliedOnPage": "non appliqué sur cette page"
+  },
+  "fleet": {
+    "title": "Au parc",
+    "help": "Chaque unité reçue peut entrer au parc sans ressaisie : désignation, référence, projet et valeur d'acquisition repris de la commande ; cycle de vie Commandé → Réceptionné.",
+    "line": "Ligne",
+    "received": "Reçu",
+    "inFleet": "Équipements",
+    "add": "Ajouter au parc ({n}) — ligne {line}",
+    "none": "Aucune unité reçue à ajouter au parc (déjà toutes au parc).",
+    "origin": "Origine",
+    "originValue": "Commande {ref}, ligne {line}"
   }
 }

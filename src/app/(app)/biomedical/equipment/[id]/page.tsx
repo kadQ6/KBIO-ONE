@@ -38,8 +38,11 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
   const canPlan = can(user.role, "biomedical.validate");
 
   const data = await dbAsCurrentUser(async (tx) => {
-    const [eq] = await tx`SELECT e.*, o.name AS org_name, s.name AS site_name, l.name AS location_name FROM equipment e
-      LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id WHERE e.id = ${id}`;
+    // Origine achat (interconnexion 0043) : visible seulement si l'utilisateur voit la commande (RLS des achats)
+    const [eq] = await tx`SELECT e.*, o.name AS org_name, s.name AS site_name, l.name AS location_name,
+        po.id AS po_id, po.reference AS po_ref, pl.line_no AS po_line_no FROM equipment e
+      LEFT JOIN organizations o ON o.id = e.organization_id LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id
+      LEFT JOIN po_lines pl ON pl.id = e.po_line_id LEFT JOIN purchase_orders po ON po.id = pl.po_id WHERE e.id = ${id}`;
     if (!eq) return null;
     const [history, plans, transfers, reservations, options, accessories, workshop] = await Promise.all([
       tx`SELECT i.id, i.code, i.title, i.types, i.status, i.result, i.started_on, i.authorization_status, i.downtime_hours, ie.result AS eq_result
@@ -88,7 +91,10 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {([["fields.code", <span key="c" className="font-mono">{String(eq.code)}</span>], ["fields.family", eq.family], ["fields.organization_id", eq.org_name],
               ["fields.site_id", [eq.site_name, eq.location_name].filter(Boolean).join(" — ")], ["fields.commissioned_on", eq.commissioned_on ? d(eq.commissioned_on) : null],
-              ["fields.warranty_end", warranty], ["fields.acquisition_value", eq.acquisition_value !== null && eq.acquisition_value !== undefined ? fmt.number(Number(eq.acquisition_value)) : null]] as [string, unknown][]).map(([k, v]) => (
+              ["fields.warranty_end", warranty], ["fields.acquisition_value", eq.acquisition_value !== null && eq.acquisition_value !== undefined ? fmt.number(Number(eq.acquisition_value)) : null],
+              ...(eq.po_id ? [["fleet.origin", can(user.role, "purchases.view")
+                ? <Link key="o" href={`/purchases/orders/${eq.po_id}#commande-parc`} className="text-accent hover:underline">{t("fleet.originValue", { ref: String(eq.po_ref), line: Number(eq.po_line_no) })}</Link>
+                : t("fleet.originValue", { ref: String(eq.po_ref), line: Number(eq.po_line_no) })]] : [])] as [string, unknown][]).map(([k, v]) => (
               <div key={k}><dt className="text-xs text-muted">{t(k)}</dt><dd>{(v as React.ReactNode) || "—"}</dd></div>
             ))}
           </dl>

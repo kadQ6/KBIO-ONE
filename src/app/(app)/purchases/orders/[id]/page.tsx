@@ -13,6 +13,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
 import { ThreeWayCard } from "./three-way";
+import { FleetCard } from "./fleet-card";
 import { threeWayMatch, type MatchInvoiceLine } from "@/lib/domain/finance";
 import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
@@ -49,7 +50,10 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         AND (i.po_id = ${id} OR il.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}))
       ORDER BY i.issue_date, i.number, il.position` : [];
     const options = await loadOptions(tx, ["suppliers"]);
-    return { po, lines, receipts, invoices, billed, options, invLines };
+    // Interconnexion parc : équipements créés depuis les lignes de cette commande (RLS : visibles selon les droits biomédicaux)
+    const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage FROM equipment e
+      WHERE e.archived_at IS NULL AND e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
+    return { po, lines, receipts, invoices, billed, options, invLines, fleet };
   });
   if (!data) notFound();
   const { po } = data;
@@ -71,6 +75,9 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       <div id="commande-lignes" className="scroll-mt-20">
         <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} />
       </div>
+
+      <FleetCard lines={data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), designation: String(l.designation), received: Math.floor(Number(l.received_qty)) }))}
+        fleet={data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id) }))} canAdd={can(user.role, "biomedical.edit")} />
 
       {seeFinance && <ThreeWayCard currency={String(po.currency)}
         match={threeWayMatch(data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), reference: (l.reference as string | null) ?? null, designation: String(l.designation),

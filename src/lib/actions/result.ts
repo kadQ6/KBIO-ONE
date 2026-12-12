@@ -13,6 +13,7 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 const KNOWN_DB_ERRORS: [RegExp, string][] = [
+  [/plus d.équipements que d.unités reçues/, "fleet.none"],
   [/Envoi bloqué : .* éliminatoire/, "business.compliance.blockedSend"],
   [/reste à payer de la paie|Montant inférieur au total déjà payé/, "finance.payroll.err.overPaid"],
   [/Paie déjà payée/, "finance.payroll.err.paid"],
@@ -92,6 +93,8 @@ export function mapError(e: unknown): ActionState {
   const msg = (e as { message?: string })?.message ?? "";
   if (code === "FXMISS") return { error: "finance.missingRate" };
   if (code === "QUOTE_MISSING") return { error: "errors.forbidden" };
+  if (code === "FLEET_LINE") return { error: "errors.forbidden" };
+  if (code === "FLEET_NONE") return { error: "fleet.none" };
   if (code === "QUOTE_NOT_VALID") return { error: "business.toOrder.errNotValid" };
   if (code === "QUOTE_NO_PROJECT") return { error: "business.toOrder.errNoProject" };
   if (code === "QUOTE_NO_LINES") return { error: "business.toOrder.errNoLines" };

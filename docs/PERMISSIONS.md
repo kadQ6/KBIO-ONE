@@ -89,3 +89,7 @@ module ne voit donc que les lignes de son périmètre.
 ## Périmètre global — 2026-12-11
 - Préférence d'affichage de chaque utilisateur (cookie du navigateur, propre à l'espace) : **ne donne ni ne retire aucun droit**. Les listes restent soumises à la RLS ; les choix proposés (entités, pays, projets) sont lus avec les droits de l'utilisateur, et un projet devenu invisible est ignoré.
 
+## Achats → parc — 2026-12-12
+- **Ajouter au parc** depuis une commande : `biomedical.edit` (admin, direction, chef de projet, technicien) et droit d'écriture biomédical sur le projet (RLS) ; la fiche commande elle-même reste réservée à `purchases.view`.
+- **Origine sur la fiche équipement** : affichée seulement si la commande est visible pour l'utilisateur (RLS des achats) ; lien seulement avec `purchases.view`.
+

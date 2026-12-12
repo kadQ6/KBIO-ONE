@@ -4635,5 +4635,16 @@
     },
     "appliedOnPage": "applied on this page",
     "notAppliedOnPage": "not applied on this page"
+  },
+  "fleet": {
+    "title": "In the fleet",
+    "help": "Each received unit can enter the fleet without re-entry: designation, reference, project and acquisition value taken from the order; lifecycle Ordered → Received.",
+    "line": "Line",
+    "received": "Received",
+    "inFleet": "Equipment",
+    "add": "Add to fleet ({n}) — line {line}",
+    "none": "No received unit left to add to the fleet.",
+    "origin": "Origin",
+    "originValue": "Order {ref}, line {line}"
   }
 }
