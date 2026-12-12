@@ -185,12 +185,13 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
                 {aging.map((a) => (
                   <tr key={a.currency}>
                     <td className="py-1.5 font-medium">{a.currency}</td>
-                    {AGING_BUCKETS.map((b) => <td key={b} className={cn("py-1.5 text-right tabular-nums", b === "notDue" || a[b].isZero() ? "text-fg" : "text-danger")}>{a[b].isZero() ? "—" : money(a[b], a.currency)}</td>)}
+                    {AGING_BUCKETS.map((b) => <td key={b} data-bucket={b} className={cn("py-1.5 text-right tabular-nums", a[b].isZero() || b === "notDue" ? "text-fg" : b === "noDueDate" ? "text-warn" : "text-danger")}>{a[b].isZero() ? "—" : money(a[b], a.currency)}</td>)}
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
+          {aging.some((a) => !a.noDueDate.isZero()) && <p className="mt-2 text-xs text-warn">{t("aging.noDueNote")}</p>}
         </Panel>
 
         <Panel id="concentration" title={t("conc.title")}>

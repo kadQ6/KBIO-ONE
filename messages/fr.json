@@ -1502,13 +1502,14 @@
       "export": "Exporter la matrice (Excel)",
       "global": "Ensemble",
       "counts": "{ok} conformes · {partial} partielles · {ko} non conformes · {todo} à vérifier · {na} sans objet",
-      "eliminatoryKo": "{n, plural, one {# exigence éliminatoire non conforme} other {# exigences éliminatoires non conformes}}",
+      "eliminatoryKo": "{n, plural, one {# exigence éliminatoire partielle ou non conforme} other {# exigences éliminatoires partielles ou non conformes}}",
       "eliminatoryPending": "{n, plural, one {# exigence éliminatoire à vérifier} other {# exigences éliminatoires à vérifier}}",
       "ready": "Prêt à déposer",
       "notReady": "Non prêt à déposer",
       "empty": "Matrice de conformité vide",
       "emptyHint": "Ajoutez les exigences administratives (pièces, attestations, délais) et techniques, ou reprenez les lignes de besoin.",
-      "statusOf": "Statut de l'exigence {n}"
+      "statusOf": "Statut de l'exigence {n}",
+      "blockedSend": "Envoi de l'offre bloqué : toutes les exigences éliminatoires doivent être conformes ou sans objet (matrice de conformité)."
     },
     "consult": {
       "button": "Consultation multi-fournisseurs",
@@ -4545,7 +4546,9 @@
       "d30": "1-30 j",
       "d60": "31-60 j",
       "d90": "61-90 j",
-      "over90": "> 90 j"
+      "over90": "> 90 j",
+      "noDueDate": "Sans échéance",
+      "noDueNote": "Les créances sans échéance ne sont ni « non échues » ni placées dans la projection : saisir l'échéance sur la facture."
     },
     "conc": {
       "title": "Concentration des créances par client",

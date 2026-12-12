@@ -10,7 +10,7 @@ export interface ComplianceStats {
   /** Part conforme parmi les exigences applicables (null si aucune). */
   rate: number | null;
   eliminatoryKo: number; eliminatoryPending: number;
-  /** Prêt à déposer : rien à vérifier, aucune exigence éliminatoire non conforme. */
+  /** Prêt à déposer : rien à vérifier, aucune exigence éliminatoire partielle ou non conforme. */
   ready: boolean;
 }
 
@@ -18,7 +18,8 @@ function stats(items: ComplianceItem[]): ComplianceStats {
   const counts = Object.fromEntries(COMPLIANCE_STATUSES.map((s) => [s, 0])) as Record<ComplianceStatus, number>;
   for (const i of items) counts[i.status]++;
   const applicable = items.length - counts.sans_objet;
-  const eliminatoryKo = items.filter((i) => i.eliminatory && i.status === "non_conforme").length;
+  // Une exigence éliminatoire ne tolère ni « partiel » ni « non conforme » : l'une ou l'autre bloque le dépôt
+  const eliminatoryKo = items.filter((i) => i.eliminatory && (i.status === "non_conforme" || i.status === "partiel")).length;
   const eliminatoryPending = items.filter((i) => i.eliminatory && i.status === "a_verifier").length;
   return {
     total: items.length, applicable, counts,

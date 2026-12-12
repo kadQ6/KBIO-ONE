@@ -20,6 +20,18 @@ describe("matrice de conformité", () => {
     expect(s.global.ready).toBe(false);
     expect(complianceSummary([]).global.ready).toBe(false);
   });
+
+  it("éliminatoire partiel = bloquant ; partiel non éliminatoire toléré", () => {
+    const s = complianceSummary([
+      { category: "administratif", status: "partiel", eliminatory: true },
+      { category: "technique", status: "partiel", eliminatory: false },
+      { category: "technique", status: "conforme", eliminatory: true },
+    ]);
+    expect(s.administratif.eliminatoryKo).toBe(1);
+    expect(s.administratif.ready).toBe(false);
+    expect(s.technique.ready).toBe(true);
+    expect(s.global.ready).toBe(false);
+  });
 });
 
 describe("échéancier des réponses attendues", () => {

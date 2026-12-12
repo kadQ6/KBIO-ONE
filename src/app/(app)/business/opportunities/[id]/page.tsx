@@ -16,7 +16,7 @@ import { DataMenu } from "@/components/data-io/data-menu";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import type { OpportunityStage } from "@/lib/domain/business";
 import { negotiationDraft } from "@/lib/domain/comparison";
-import { lineCosting, proposalTotals } from "@/lib/domain/costing";
+import { lineCosting, lineSale, proposalTotals } from "@/lib/domain/costing";
 import { compare, loadComparisonData } from "@/lib/queries/business";
 import { loadOptions } from "@/lib/queries/options";
 import { cn } from "@/lib/utils";
@@ -532,7 +532,7 @@ export default async function OpportunityPage({ params, searchParams }: { params
                     { key: "fc", header: `${t("fields.freight_pct")} / ${t("fields.customs_pct")}`, hideOnMobile: true, className: "text-right", render: (l) => `${num(l.freight_pct, 2)} / ${num(l.customs_pct, 2)} %` },
                     { key: "landed", header: t("business.offer.landed"), className: "whitespace-nowrap text-right", render: (l) => money(lineCosting(l as never).landedUnit.toString(), ccy) },
                     { key: "m", header: t("fields.margin_pct"), className: "text-right", render: (l) => `${num(l.margin_pct, 2)} %` },
-                    { key: "price", header: t("business.offer.price"), className: "whitespace-nowrap text-right font-medium", render: (l) => money(lineCosting(l as never).priceUnit.toString(), ccy) },
+                    { key: "price", header: t("business.offer.price"), className: "whitespace-nowrap text-right font-medium", render: (l) => money(lineSale(l as never, ccy).unit.toString(), ccy) },
                     { key: "del", header: "", render: (l) => draft && editable ? <RowDelete kind="proposalLine" id={String(l.id)} /> : null },
                   ]} />
                 )}

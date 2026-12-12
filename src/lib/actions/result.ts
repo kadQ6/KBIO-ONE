@@ -13,6 +13,7 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 const KNOWN_DB_ERRORS: [RegExp, string][] = [
+  [/Envoi bloqué : .* éliminatoire/, "business.compliance.blockedSend"],
   [/reste à payer de la paie|Montant inférieur au total déjà payé/, "finance.payroll.err.overPaid"],
   [/Paie déjà payée/, "finance.payroll.err.paid"],
   [/partagé avec d.autres factures/, "finance.payroll.err.sharedPayment"],

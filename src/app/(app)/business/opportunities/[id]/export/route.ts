@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser, getCurrentUser } from "@/lib/auth/session";
-import { lineCosting, proposalTotals } from "@/lib/domain/costing";
+import { lineCosting, lineSale, proposalTotals } from "@/lib/domain/costing";
 import { compare, loadComparisonData } from "@/lib/queries/business";
 import { writeWorkbook } from "@/lib/spreadsheet";
 import { serverToday } from "@/lib/time/server";
@@ -75,8 +75,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const tot = proposalTotals(v as never, lines as never);
     const rowsOut = lines.map((l): Cell[] => {
       const c = lineCosting(l as never);
+      const sale = lineSale(l as never, String(v.currency));
       return [n(l.line_no), String(l.designation), n(l.quantity), l.unit as string | null, n(l.unit_purchase), String(l.purchase_currency), n(l.fx_rate),
-        n(l.freight_pct), n(l.customs_pct), c.landedUnit.toDecimalPlaces(4).toNumber(), n(l.margin_pct), c.priceUnit.toDecimalPlaces(4).toNumber(), c.price.toDecimalPlaces(2).toNumber()];
+        n(l.freight_pct), n(l.customs_pct), c.landedUnit.toDecimalPlaces(4).toNumber(), n(l.margin_pct), sale.unit.toNumber(), sale.total.toNumber()];
     });
     rowsOut.push([], [null, t("business.offer.fixed"), null, null, null, null, null, null, null, null, null, null, tot.fixed.toNumber()],
       [null, t("business.offer.risk"), null, null, null, null, null, null, null, null, null, null, tot.risk.toDecimalPlaces(2).toNumber()],

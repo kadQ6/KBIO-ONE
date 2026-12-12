@@ -23,4 +23,15 @@ describe("offre client", () => {
     expect(o.services).toBeNull();
     expect(o.total).toBe("4000");
   });
+  it("arithmétique vérifiable par le client : PU × quantité = total de ligne ; Σ = total validé", () => {
+    // 333,33 / 0,9 = 370,3666… → PU 370,37 ; 3 × 370,37 = 1 111,11 (et non 1 111,10)
+    const h = { currency: "EUR", mobilisation_cost: 0.005, personnel_cost: 0, other_cost: 0, risk_pct: 0 };
+    const lines = [line(1, 3, 333.33, 10), line(2, 2.5, 99.99, 33)];
+    const o = clientOffer(h, lines);
+    for (const l of o.lines) expect((Number(l.unitPrice) * Number(l.quantity)).toFixed(2)).toBe(l.total);
+    expect(o.lines[0]!.total).toBe("1111.11");
+    const sum = o.lines.reduce((s, l) => s + Math.round(Number(l.total) * 100), 0) + Math.round(Number(o.services ?? 0) * 100);
+    expect((sum / 100).toFixed(2)).toBe(o.total);
+    expect(proposalTotals(h, lines).totalPrice.toFixed(2)).toBe(o.total);
+  });
 });

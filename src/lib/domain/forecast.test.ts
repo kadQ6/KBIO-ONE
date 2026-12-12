@@ -36,15 +36,16 @@ describe("cashForecast", () => {
 
 describe("ancienneté et concentration", () => {
   it("range les créances par tranche de retard", () => {
-    expect(agingKey(T, null)).toBe("notDue");
+    expect(agingKey(T, null)).toBe("noDueDate");
     expect(agingKey(T, "2026-12-11")).toBe("notDue");
     expect(agingKey(T, "2026-12-10")).toBe("d30");
     expect(agingKey(T, "2026-10-01")).toBe("d90");
     expect(agingKey(T, "2026-01-01")).toBe("over90");
-    const [eur] = receivablesAging(T, [{ currency: "EUR", due: "2026-12-31", open: "100" }, { currency: "EUR", due: "2026-11-01", open: "50" }, { currency: "EUR", due: null, open: "0" }]);
+    const [eur] = receivablesAging(T, [{ currency: "EUR", due: "2026-12-31", open: "100" }, { currency: "EUR", due: "2026-11-01", open: "50" }, { currency: "EUR", due: null, open: "0" }, { currency: "EUR", due: null, open: "30" }]);
+    expect(eur!.noDueDate.toString()).toBe("30");
     expect(eur!.notDue.toString()).toBe("100");
     expect(eur!.d60.toString()).toBe("50");
-    expect(eur!.count).toBe(2);
+    expect(eur!.count).toBe(3);
   });
   it("calcule les parts par client et alerte au-delà du seuil", () => {
     const c = receivablesConcentration([

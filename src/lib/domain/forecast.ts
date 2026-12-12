@@ -69,10 +69,11 @@ export function cashForecast(today: string, opening: OpeningBalance[], flows: Fo
   return [...map.values()].sort((a, b) => b.opening.abs().plus(b.inflows[30].abs()).cmp(a.opening.abs().plus(a.inflows[30].abs())) || a.currency.localeCompare(b.currency));
 }
 
-export const AGING_BUCKETS = ["notDue", "d30", "d60", "d90", "over90"] as const;
+/** « noDueDate » : créance sans échéance saisie — ni « non échue » ni en retard, signalée à compléter. */
+export const AGING_BUCKETS = ["noDueDate", "notDue", "d30", "d60", "d90", "over90"] as const;
 export type AgingKey = (typeof AGING_BUCKETS)[number];
 export function agingKey(today: string, due: string | null): AgingKey {
-  if (due === null) return "notDue";
+  if (due === null) return "noDueDate";
   const late = dayDiff(due, today);
   return late <= 0 ? "notDue" : late <= 30 ? "d30" : late <= 60 ? "d60" : late <= 90 ? "d90" : "over90";
 }
@@ -84,7 +85,7 @@ export function receivablesAging(today: string, items: { currency: string; due: 
     const v = D(i.open);
     if (!v.gt(0)) continue;
     let r = out.get(i.currency);
-    if (!r) { r = { notDue: D(0), d30: D(0), d60: D(0), d90: D(0), over90: D(0), total: D(0), count: 0 }; out.set(i.currency, r); }
+    if (!r) { r = { noDueDate: D(0), notDue: D(0), d30: D(0), d60: D(0), d90: D(0), over90: D(0), total: D(0), count: 0 }; out.set(i.currency, r); }
     const k = agingKey(today, i.due);
     r[k] = r[k].plus(v); r.total = r.total.plus(v); r.count++;
   }

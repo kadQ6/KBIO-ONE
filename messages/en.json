@@ -1502,13 +1502,14 @@
       "export": "Export matrix (Excel)",
       "global": "Overall",
       "counts": "{ok} compliant · {partial} partial · {ko} non-compliant · {todo} to check · {na} n/a",
-      "eliminatoryKo": "{n, plural, one {# eliminatory requirement non-compliant} other {# eliminatory requirements non-compliant}}",
+      "eliminatoryKo": "{n, plural, one {# eliminatory requirement partial or non-compliant} other {# eliminatory requirements partial or non-compliant}}",
       "eliminatoryPending": "{n, plural, one {# eliminatory requirement to check} other {# eliminatory requirements to check}}",
       "ready": "Ready to submit",
       "notReady": "Not ready to submit",
       "empty": "Empty compliance matrix",
       "emptyHint": "Add administrative (documents, certificates, deadlines) and technical requirements, or import the need lines.",
-      "statusOf": "Status of requirement {n}"
+      "statusOf": "Status of requirement {n}",
+      "blockedSend": "Offer cannot be sent: every eliminatory requirement must be compliant or not applicable (compliance matrix)."
     },
     "consult": {
       "button": "Multi-supplier request",
@@ -4545,7 +4546,9 @@
       "d30": "1-30 d",
       "d60": "31-60 d",
       "d90": "61-90 d",
-      "over90": "> 90 d"
+      "over90": "> 90 d",
+      "noDueDate": "No due date",
+      "noDueNote": "Receivables without a due date are neither \"not due\" nor projected: set the due date on the invoice."
     },
     "conc": {
       "title": "Receivables concentration by customer",
