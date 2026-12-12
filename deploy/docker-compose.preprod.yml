@@ -1,0 +1,54 @@
+# Préproduction ISOLÉE (2026-12-12) sur le même VPS : projet Docker distinct « kbio-preprod », volumes, base, secrets et image propres,
+# aucun service de tâches planifiées (pas de synchronisation de messagerie ni de maintenance), écoute sur 127.0.0.1:41381 seulement
+# (aucun site nginx : accès par tunnel SSH). Clé de chiffrement différente de la production : les secrets de messagerie et de double
+# authentification éventuellement copiés depuis la production sont illisibles, donc inutilisables. Voir deploy/preprod-vps.sh.
+name: kbio-preprod
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kbio_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: kbio
+    volumes: [db_data:/var/lib/postgresql/data]
+    networks: [preprod]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kbio_owner -d kbio"]
+      interval: 10s
+      retries: 10
+  migrate:
+    build: { context: .., dockerfile: Dockerfile }
+    image: kbio-one:preprod
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+    entrypoint: ["/app/deploy/migrate.sh"]
+    networks: [preprod]
+    environment:
+      DATABASE_URL: postgres://kbio_owner:${POSTGRES_PASSWORD}@db:5432/kbio
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      BOOTSTRAP_ADMIN_EMAIL: ""
+      APP_URL: http://localhost:41381
+    healthcheck: { disable: true }
+  app:
+    image: kbio-one:preprod
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:41381:3000"]
+    networks: [preprod]
+    environment:
+      DATABASE_URL: postgres://kbio_app:${APP_DB_PASSWORD:?}@db:5432/kbio
+      APP_URL: http://localhost:41381
+      SESSION_TTL_HOURS: "12"
+      STORAGE_DRIVER: local
+      CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:?}
+      CRON_SECRET: ${CRON_SECRET:?}
+      MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES:-}
+    volumes: [files:/data/storage]
+networks:
+  preprod: {}
+volumes:
+  db_data:
+  files:

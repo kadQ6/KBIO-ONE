@@ -121,6 +121,30 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   d'alerte : onglet Actions → Supervision → « Run workflow » (champ adresse). GitHub suspend les tâches planifiées d'un dépôt public
   sans activité pendant 60 jours : réactiver depuis l'onglet Actions si besoin.
 
+## Consolidation (2026-12-12)
+### Double authentification
+1. Chaque administrateur, membre de la direction et de la finance l'active : menu utilisateur → « Sécurité du compte » (application d'authentification, codes de secours à conserver hors ligne).
+2. Une fois tous activés : `echo 'MFA_REQUIRED_ROLES=admin,direction,finance' >> /opt/kbio-one/deploy/.env` puis relancer la mise à jour (`bash /root/kbio-install.sh`). Un rôle concerné sans MFA est alors dirigé vers l'activation à la connexion.
+3. Appareil perdu : un administrateur réinitialise depuis Paramètres → Membres (colonne « Double auth. »).
+
+### Exercice de restauration depuis la copie hors serveur réelle
+`bash /opt/kbio-one/deploy/restore-drill.sh --offsite` : télécharge la copie chiffrée la plus récente de la destination hors serveur, la déchiffre avec `/root/.kbio-offsite.pass`, vérifie les empreintes et l'archive des pièces, restaure la base dans un conteneur jetable et la compare à la base en service. Dossier temporaire et conteneur supprimés à la fin ; rien n'est modifié en production. Une copie précise : `--offsite kbio-one-<date>.tar.gpg`.
+Vérifié ici (sans Docker) : téléchargement, déchiffrement, extraction, empreintes et nettoyage sur une copie chiffrée comme le fait `backup-vps.sh`. **Reste à exécuter sur le serveur** (étape de restauration en conteneur).
+
+### Supervision indépendante
+La supervision par GitHub Actions n'est pas fiable : une seule exécution planifiée en ~19 h au lieu d'une par heure (GitHub ne garantit pas les tâches planifiées). Supervision recommandée, sur une machine distincte et sans coût : la tâche planifiée de l'hébergement web Hostinger (déjà utilisé pour la copie hors serveur).
+1. Copier le script sur l'hébergement : `scp -i /root/.ssh/kbio_offsite -P <port> /opt/kbio-one/deploy/supervision-externe.sh <compte>@<hôte>:kbio-supervision.sh` (mêmes paramètres que la copie hors serveur).
+2. hPanel → Sites web → Avancé → Tâches Cron : commande `bash $HOME/kbio-supervision.sh`, toutes les 10 minutes, e-mail de sortie vers l'adresse d'alerte.
+3. Le script n'écrit rien tant que tout va bien ; panne ⇒ e-mail (rappel toutes les 60 min), puis e-mail de rétablissement. Contrôles : `/api/health` (3 essais), `/login`, certificat > 14 jours.
+4. Test d'alerte : exécuter une fois `KBIO_SUP_URL=https://one.kbio-conseil.com.invalid bash $HOME/kbio-supervision.sh` (doit écrire une alerte), puis `rm $HOME/.kbio-supervision.state`.
+La supervision GitHub reste en complément.
+
+### Préproduction isolée
+`bash /opt/kbio-one/deploy/preprod-vps.sh [branche]` : copie séparée du code (`/opt/kbio-preprod`), projet Docker `kbio-preprod` (réseau, volumes, image et secrets propres), **aucune tâche planifiée**, écoute `127.0.0.1:41381` seulement (pas de site public). Données **fictives** par défaut (mot de passe des comptes `*@exemple.test` dans `/opt/kbio-preprod/deploy/.env.preprod`).
+Option `--copie-prod` (confirmation « COPIER ») : dernière sauvegarde de production restaurée puis assainie (sessions, secrets de messagerie, double authentification, invitations, brouillons d'e-mail supprimés ou coupés ; clé de chiffrement différente : aucun envoi possible) ; les migrations du code testé sont rejouées — c'est une répétition de la mise à jour. Données réelles : accès réservé.
+Accès : `ssh -L 41381:127.0.0.1:41381 root@<vps>` puis http://localhost:41381. Arrêt : `--arret` ; suppression complète : `--suppression`.
+Non exécuté depuis ici (pas de Docker dans l'environnement de développement) ; assainissement SQL vérifié sur la base de développement.
+
 ## Passage du dépôt en privé (préparé le 2026-12-11)
 Ordre à suivre, sans interruption du service :
 1. Sur le VPS, en root : `bash /opt/kbio-one/deploy/setup-deploy-key.sh`. Il crée `/root/.ssh/kbio_deploy` (clé dédiée, jamais affichée),

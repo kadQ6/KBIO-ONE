@@ -52,6 +52,8 @@ services:
       CONNECTOR_SECRET_KEY: ${CONNECTOR_SECRET_KEY:?}
       CRON_SECRET: ${CRON_SECRET:?}
       BACKUP_STATUS_FILE: /data/host-status/backup-status.json
+      # Rôles tenus d'activer la double authentification (ex. admin,direction,finance), défini dans deploy/.env
+      MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES:-}
     # État de la dernière sauvegarde écrit par deploy/backup-vps.sh sur l'hôte (lecture seule)
     volumes: [files:/data/storage, /var/lib/kbio-one:/data/host-status:ro]
   cron:

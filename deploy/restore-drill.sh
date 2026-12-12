@@ -3,18 +3,39 @@
 # postgres temporaire, sans volume, supprimé à la fin) et la compare à la base en service. Ne touche ni à la base
 # en service, ni à ses volumes, ni aux pièces. En root sur le VPS :
 #   bash /opt/kbio-one/deploy/restore-drill.sh [dossier_sauvegarde]     (par défaut : la plus récente)
+# Depuis la COPIE HORS SERVEUR réelle (2026-12-12) : téléchargée, déchiffrée et vérifiée dans un dossier temporaire supprimé à la fin :
+#   bash /opt/kbio-one/deploy/restore-drill.sh --offsite [kbio-one-<date>.tar.gpg]   (par défaut : la plus récente)
 set -euo pipefail
 DIR="${KBIO_DIR:-/opt/kbio-one}/deploy"
 DEST="${KBIO_BACKUP_DIR:-/var/backups/kbio-one}"
-SRC="${1:-$(ls -1d "$DEST"/kbio-one-* 2>/dev/null | tail -1)}"
-[ -n "$SRC" ] && [ -f "$SRC/db.dump" ] || { echo "Aucune sauvegarde trouvée dans $DEST."; exit 1; }
 NAME="kbio-restore-drill-$$"
+TMP=""
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; [ -n "$TMP" ] && rm -rf "$TMP"; }
+trap cleanup EXIT
+if [ "${1:-}" = "--offsite" ]; then
+  REMOTE="${KBIO_OFFSITE_REMOTE:-$(grep -s '^KBIO_OFFSITE_REMOTE=' "$DIR/.env" | cut -d= -f2- || true)}"
+  PASSFILE="${KBIO_OFFSITE_PASSFILE:-/root/.kbio-offsite.pass}"
+  [ -n "$REMOTE" ] || { echo "Copie hors serveur non configurée (KBIO_OFFSITE_REMOTE absent de $DIR/.env)."; exit 1; }
+  [ -s "$PASSFILE" ] || { echo "Phrase de passe introuvable ($PASSFILE) : sans elle, les copies sont illisibles."; exit 1; }
+  ENC="${2:-$(rclone lsf "$REMOTE" --include 'kbio-one-*.tar.gpg' | sort | tail -1)}"
+  [ -n "$ENC" ] || { echo "Aucune copie kbio-one-*.tar.gpg sur $REMOTE."; exit 1; }
+  TMP=$(mktemp -d /var/tmp/kbio-offsite-drill-XXXXXX)
+  echo "Copie hors serveur : $REMOTE/$ENC"
+  rclone copyto "$REMOTE/$ENC" "$TMP/$ENC"
+  echo "✔ téléchargée ($(stat -c %s "$TMP/$ENC") octets)"
+  gpg --batch --quiet --passphrase-file "$PASSFILE" -d "$TMP/$ENC" | tar -C "$TMP" -xf -
+  rm -f "$TMP/$ENC"
+  echo "✔ déchiffrée et extraite"
+  SRC=$(ls -1d "$TMP"/kbio-one-* | tail -1)
+else
+  SRC="${1:-$(ls -1d "$DEST"/kbio-one-* 2>/dev/null | tail -1)}"
+fi
+[ -n "$SRC" ] && [ -f "$SRC/db.dump" ] || { echo "Aucune sauvegarde trouvée ($SRC)."; exit 1; }
 cd "$DIR"
 echo "Exercice sur $SRC"
 (cd "$SRC" && sha256sum --check --quiet SHA256SUMS) && echo "✔ empreintes SHA-256"
 gzip -t "$SRC/storage.tar.gz" && echo "✔ archive des pièces lisible ($(tar -tzf "$SRC/storage.tar.gz" | grep -vc '/$') fichiers)"
 
-trap 'docker rm -f "$NAME" >/dev/null 2>&1 || true' EXIT
 docker run -d --rm --name "$NAME" --network none -e POSTGRES_USER=kbio_owner -e POSTGRES_PASSWORD="$(openssl rand -hex 16)" \
   -e POSTGRES_DB=kbio postgres:16-alpine >/dev/null
 for _ in $(seq 60); do docker exec "$NAME" pg_isready -U kbio_owner -d kbio >/dev/null 2>&1 && break; sleep 1; done

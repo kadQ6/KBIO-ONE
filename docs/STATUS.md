@@ -454,4 +454,12 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
   2. import de parc **en échec au-delà d'environ 12 800 lignes** (un point de sauvegarde par ligne épuisait la table de verrous PostgreSQL : 7 218 lignes en erreur sur 19 998) → insertion par lots de 500, doublons ignorés en base, repli ligne à ligne seulement pour un lot fautif. Mesures (poste de développement) : 5 000 lignes 1,5 s (contre 9 s), 19 998 lignes 3,8 s ; ré-import : 100 % reconnus comme doublons ;
   3. exports Excel/CSV **tronqués en silence à 5 000 lignes** (seul le PDF le signalait) → 50 000 lignes pour les tableurs, 5 000 pour le PDF ; au-delà, fichier « -partiel », feuille d'avertissement et en-tête `X-KBIO-Truncated`. L'import générique (référentiels) ignorait de même les lignes au-delà de 2 000 → refus explicite.
   Test unitaire `spreadsheet.test.ts` (limite exacte et refus, CSV et XLSX).
+- **Restauration depuis la copie hors serveur réelle** : `restore-drill.sh --offsite` (téléchargement, déchiffrement, empreintes, restauration en conteneur jetable, comparaison). Chaîne vérifiée ici jusqu'aux empreintes ; **à exécuter sur le serveur**.
+- **Supervision indépendante** : la supervision GitHub ne s'est déclenchée qu'une fois en ~19 h (non fiable). Script `deploy/supervision-externe.sh` pour la tâche planifiée de l'hébergement Hostinger (machine distincte, sans coût) : silencieux si tout va bien, e-mail en cas de panne, rappel horaire, rétablissement. Testé ici (panne simulée, rappel retenu, rétablissement, production OK). **Installation dans hPanel à faire** (DEPLOYMENT.md).
+- **Préproduction isolée** : `deploy/preprod-vps.sh` + `docker-compose.preprod.yml` (projet, réseau, volumes, secrets distincts ; sans tâches planifiées ; local au serveur) ; données fictives ou copie assainie. Assainissement SQL vérifié ; **non exécutée ici** (pas de Docker).
+- `MFA_REQUIRED_ROLES` transmis à l'application par `deploy/docker-compose.yml`.
+### Validation métier
+- Cahiers de recette des quatre cas (installation hospitalière, centrales PSA, architecture hospitalière, fourniture biomédicale) : `docs/RECETTES-METIER.md` — étapes, contrôles chiffrés, couverture automatisée, écarts à observer, procès-verbal. **Recette réelle à faire par le métier.**
+### Reporté (consigne « pas de grosse fonctionnalité »)
+- Trois scénarios de trésorerie avec projection hebdomadaire : nouvelle fonctionnalité, reportée au prochain cycle.
 
