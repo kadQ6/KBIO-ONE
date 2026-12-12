@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ScopeNote } from "@/components/shell/scope-bar";
 import { scopedFilters } from "@/lib/scope";
+import { periodStart } from "@/lib/domain/scope";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { EquipmentImport } from "@/components/biomedical/bio-client";
 import { ViewTabs } from "@/components/ui/view-tabs";
@@ -50,7 +51,11 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
   const off = (page - 1) * PAGE_SIZE;
 
   // Périmètre global : projet → base du parc (paramètre « base »), pays → pays du site ; seulement sur la vue Parc
-  const sc = view === "parc" ? await scopedFilters({ ...sp, ...("base" in sp ? { project: sp.base } : {}) }, ["country", "project"] as const) : null;
+  // Interventions / qualification : entité, pays, projet, période (date de début) ; maintenance : pays et projet de l'équipement
+  const sc = view === "parc" ? await scopedFilters({ ...sp, ...("base" in sp ? { project: sp.base } : {}) }, ["entity", "country", "project"] as const)
+    : view === "interventions" || view === "qualification" ? await scopedFilters(sp, ["entity", "country", "project", "period"] as const)
+    : view === "maintenance" ? await scopedFilters(sp, ["entity", "country", "project"] as const) : null;
+  const since = periodStart(sc && "period" in sc ? (sc.period as string | null) : null, today);
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["sites", "organizations", "locations", "projects", "parts"]);
     if (view === "tableau") return { options, rows: [] as Record<string, unknown>[], filters: {} };
@@ -58,7 +63,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
     if (view === "parc") {
       const status = pick(sp.status, EQUIPMENT_STATUSES), crit = pick(sp.crit, CRITICALITIES);
       const base = sp.base === "none" ? "none" : sp.base && /^[0-9a-f-]{36}$/.test(sp.base) ? sp.base : "base" in sp ? null : sc?.project ?? null;
-      const rows = await loadParc(tx, { base, q: tsq, status, crit, site, country: sc?.country ?? null, limit: PAGE_SIZE + 1, offset: off });
+      const rows = await loadParc(tx, { base, q: tsq, status, crit, site, country: sc?.country ?? null, entity: sc?.entity ?? null, limit: PAGE_SIZE + 1, offset: off });
       return { options, rows, filters: { status, crit, base } };
     }
     if (view === "interventions" || view === "qualification") {
@@ -69,14 +74,18 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
         WHERE ${tsq ? tx`i.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
           AND ${status ? tx`i.status = ${status}` : tx`i.status <> 'annulee'`} AND ${type ? tx`${type} = ANY(i.types)` : tx`true`}
           AND ${site ? tx`i.site_id = ${site}` : tx`true`}
+          AND ${sc?.entity ? tx`p.legal_entity_id = ${sc.entity}` : tx`true`} AND ${sc?.project ? tx`i.project_id = ${sc.project}` : tx`true`}
+          AND ${sc?.country ? tx`coalesce(s.country, p.country) = ${sc.country}` : tx`true`} AND ${since ? tx`i.started_on >= ${since}::date` : tx`true`}
           AND ${view === "qualification" ? tx`(i.types && ARRAY['mes','controle'] OR i.authorization_status <> 'non_demandee')` : tx`true`}
         ORDER BY (i.status = 'terminee') DESC, i.started_on DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
       return { options, rows, filters: { status, type } };
     }
     if (view === "maintenance") {
       const rows = await tx`SELECT mp.*, e.code, e.designation, s.name AS site_name FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
-          LEFT JOIN sites s ON s.id = e.site_id
+          LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN projects p ON p.id = e.project_id
         WHERE mp.active AND e.archived_at IS NULL AND ${site ? tx`e.site_id = ${site}` : tx`true`}
+          AND ${sc?.entity ? tx`p.legal_entity_id = ${sc.entity}` : tx`true`} AND ${sc?.project ? tx`e.project_id = ${sc.project}` : tx`true`}
+          AND ${sc?.country ? tx`s.country = ${sc.country}` : tx`true`}
           AND ${tsq ? tx`e.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
         ORDER BY mp.next_due_on LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
       return { options, rows, filters: {} };
@@ -181,6 +190,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
             { name: "status", label: t("fields.status"), value: data.filters.status ?? "", options: INTERVENTION_STATUSES.map((s) => ({ value: s, label: t(`enums.interventionStatus.${s}`) })) },
             { name: "type", label: t("fields.types"), value: (data.filters as { type?: string }).type ?? "", options: INTERVENTION_TYPES.filter((s) => view !== "qualification" || s === "mes" || s === "controle").map((s) => ({ value: s, label: t(`enums.interventionType.${s}`) })) },
           ]} />
+          <ScopeNote applied={sc?.applied ?? []} />
           {list.length === 0 ? <EmptyState title={t("bio.itv.empty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
               { key: "t", header: t("fields.title"), render: (r) => (
@@ -201,6 +211,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
       {view === "maintenance" && (
         <>
           <FilterBar action="/biomedical" q={sp.q} persistKey="bio-mnt" hidden={{ view: "maintenance" }} selects={[siteSel]} />
+          <ScopeNote applied={sc?.applied ?? []} />
           {!canPlan && <p className="mb-2 text-xs text-muted">{t("bio.maintenance.hint")}</p>}
           {list.length === 0 ? <EmptyState title={t("bio.maintenance.empty")} /> : (
             <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[

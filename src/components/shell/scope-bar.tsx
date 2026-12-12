@@ -24,6 +24,17 @@ export function ScopeBar({ scope, labels }: { scope: Scope; labels: Partial<Reco
     return r;
   }, undefined);
   const clear = useRun();
+  // Indication honnête : la page affichée applique-t-elle le périmètre ? (repère posé par ScopeNote)
+  const [here, setHere] = useState<boolean | null>(null);
+  useEffect(() => {
+    const main = document.getElementById("main");
+    if (!main) return;
+    const check = () => setHere(Boolean(main.querySelector("[data-scope-applied]")));
+    const mo = new MutationObserver(check);
+    mo.observe(main, { childList: true, subtree: true });
+    const raf = requestAnimationFrame(check);
+    return () => { mo.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
   useEffect(() => { if (open && !opts) void loadScopeOptionsAction().then(setOpts); }, [open, opts]);
   const set = SCOPE_DIMS.filter((d) => scope[d]);
   const label = (d: ScopeDim) => (d === "period" ? t(`periods.${scope.period}`) : labels[d] ?? scope[d]);
@@ -34,7 +45,9 @@ export function ScopeBar({ scope, labels }: { scope: Scope; labels: Partial<Reco
       {set.length === 0 ? <span className="text-muted">{t("none")}</span> : set.map((d) => (
         <span key={d} data-dim={d} className="rounded bg-surface px-1.5 py-0.5"><span className="text-muted">{t(`dims.${d}`)} : </span>{label(d)}</span>
       ))}
-      <span className="text-muted">{t("hint")}</span>
+      {set.length > 0 && here !== null && (
+        <span data-scope-here={here ? "oui" : "non"} className={here ? "text-fg" : "text-muted"}>· {here ? t("appliedOnPage") : t("notAppliedOnPage")}</span>
+      )}
       <span className="ml-auto flex items-center gap-2">
         <button type="button" className="text-accent hover:underline" onClick={() => setOpen(true)}>{set.length ? t("edit") : t("define")}</button>
         {set.length > 0 && <button type="button" className="text-muted hover:underline" disabled={clear.pending} onClick={() => clear.run(() => clearScopeAction())}>{t("clear")}</button>}

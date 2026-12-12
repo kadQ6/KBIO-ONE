@@ -4611,7 +4611,6 @@
   "scope": {
     "label": "Scope",
     "none": "whole workspace",
-    "hint": "· applied to lists that show it",
     "edit": "Edit",
     "define": "Set",
     "clear": "Clear",
@@ -4633,6 +4632,8 @@
       "90j": "Last 90 days",
       "12m": "Last 12 months",
       "annee": "Current year"
-    }
+    },
+    "appliedOnPage": "applied on this page",
+    "notAppliedOnPage": "not applied on this page"
   }
 }

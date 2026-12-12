@@ -34,6 +34,8 @@ test("périmètre : défini, indiqué partout, appliqué aux listes, remplacé p
     await expect(bar).toHaveAttribute("data-scope", "actif");
     await expect(bar.locator("[data-dim=entity]")).toContainText("DEMO-DJ");
     await expect(bar.locator("[data-dim=country]")).toContainText("DJ");
+    // Aujourd'hui n'applique pas le périmètre : le bandeau le dit
+    await expect(bar.locator("[data-scope-here]")).toHaveAttribute("data-scope-here", "non");
 
     // Indication permanente : le bandeau suit sur une autre rubrique
     await page.goto("/business");
@@ -46,6 +48,9 @@ test("périmètre : défini, indiqué partout, appliqué aux listes, remplacé p
     await page.goto("/business");
     await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
     await page.goto("/purchases");
+    await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
+    await expect(page.locator("#perimetre [data-scope-here]")).toHaveAttribute("data-scope-here", "oui");
+    await page.goto("/biomedical?view=interventions");
     await expect(page.locator("[data-scope-applied]")).toHaveAttribute("data-scope-applied", "entity,country");
 
     // Liste des projets : préfiltrée et signalée

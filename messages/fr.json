@@ -4611,7 +4611,6 @@
   "scope": {
     "label": "Périmètre",
     "none": "tout l'espace",
-    "hint": "· appliqué aux listes qui l'indiquent",
     "edit": "Modifier",
     "define": "Définir",
     "clear": "Effacer",
@@ -4633,6 +4632,8 @@
       "90j": "90 derniers jours",
       "12m": "12 derniers mois",
       "annee": "Année en cours"
-    }
+    },
+    "appliedOnPage": "appliqué sur cette page",
+    "notAppliedOnPage": "non appliqué sur cette page"
   }
 }
