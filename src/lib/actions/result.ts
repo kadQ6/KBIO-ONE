@@ -14,6 +14,9 @@ export function zodFieldErrors(err: z.ZodError): Record<string, string> {
 
 const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/plus d.équipements que d.unités reçues/, "fleet.none"],
+  [/Réception : .* équipement\(s\) au parc|equipment_receipt_fk/, "finance.err.receiptFleet"],
+  [/Équipement archivé existant/, "bio.err.archivedDuplicate"],
+  [/Valeur d.acquisition : devise requise/, "bio.err.acquisitionCurrency"],
   [/Envoi bloqué : .* « sans objet » sans justification/, "business.compliance.blockedUnjustified"],
   [/Envoi bloqué : .* éliminatoire/, "business.compliance.blockedSend"],
   [/Envoi bloqué : matrice de conformité incomplète/, "business.compliance.blockedIncomplete"],

@@ -91,7 +91,9 @@ export default async function EquipmentPage({ params }: { params: Promise<{ id: 
           <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {([["fields.code", <span key="c" className="font-mono">{String(eq.code)}</span>], ["fields.family", eq.family], ["fields.organization_id", eq.org_name],
               ["fields.site_id", [eq.site_name, eq.location_name].filter(Boolean).join(" — ")], ["fields.commissioned_on", eq.commissioned_on ? d(eq.commissioned_on) : null],
-              ["fields.warranty_end", warranty], ["fields.acquisition_value", eq.acquisition_value !== null && eq.acquisition_value !== undefined ? fmt.number(Number(eq.acquisition_value)) : null],
+              ["fields.warranty_end", warranty], ["fields.acquisition_value", eq.acquisition_value !== null && eq.acquisition_value !== undefined
+                ? <span key="v" data-acquisition={String(eq.acquisition_basis ?? "manuel")}>{eq.acquisition_currency ? fmt.number(Number(eq.acquisition_value), { style: "currency", currency: String(eq.acquisition_currency) }) : fmt.number(Number(eq.acquisition_value))}
+                  {eq.acquisition_basis ? <span className="text-xs text-muted"> · {t(`enums.acquisitionBasis.${String(eq.acquisition_basis)}`)}</span> : null}</span> : null],
               ...(eq.po_id ? [["fleet.origin", can(user.role, "purchases.view")
                 ? <Link key="o" href={`/purchases/orders/${eq.po_id}#commande-parc`} className="text-accent hover:underline">{t("fleet.originValue", { ref: String(eq.po_ref), line: Number(eq.po_line_no) })}</Link>
                 : t("fleet.originValue", { ref: String(eq.po_ref), line: Number(eq.po_line_no) })]] : [])] as [string, unknown][]).map(([k, v]) => (

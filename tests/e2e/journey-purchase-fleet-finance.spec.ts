@@ -52,6 +52,9 @@ test("achats → parc → finances : un seul flux, aucune ressaisie, valeurs coh
     await fleet.getByRole("button", { name: "Ajouter au parc (2) — ligne 1" }).click();
     await expect(fleet.locator("tr[data-line='1'] a")).toHaveCount(2);
     await expect(fleet.getByRole("button", { name: /Ajouter au parc/ })).toHaveCount(0);
+    // Audit 2026-12 : chaque unité rattachée à sa réception effective
+    await expect(fleet.locator("tr[data-line='1'] [data-receipt=aucune]")).toHaveCount(0);
+    await expect(fleet.locator("tr[data-line='1']")).toContainText("reçu le");
 
     // Fiche équipement : reprise de la commande, cycle de vie, origine
     await fleet.locator("tr[data-line='1'] a").first().click();

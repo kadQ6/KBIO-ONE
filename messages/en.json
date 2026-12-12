@@ -453,7 +453,7 @@
     "diagnosis": "Diagnosis",
     "repair_done": "Repair done",
     "returned_to": "Returned to",
-    "acquisition_value": "Acquisition value (base currency)",
+    "acquisition_value": "Acquisition value",
     "language": "Language",
     "issued_on": "Issue date",
     "doc_type": "Document type",
@@ -489,7 +489,9 @@
     "requirement": "Requirement",
     "response": "Response / justification",
     "eliminatory": "Eliminatory",
-    "client_terms": "Commercial terms (printed on the client offer)"
+    "client_terms": "Commercial terms (printed on the client offer)",
+    "acquisition_currency": "Acquisition value currency (project currency by default)",
+    "acquisition_basis": "Acquisition value basis"
   },
   "enums": {
     "orgKind": {
@@ -949,6 +951,11 @@
       "partiel": "Partial",
       "non_conforme": "Non-compliant",
       "sans_objet": "N/A"
+    },
+    "acquisitionBasis": {
+      "commande_ht": "Purchase price excl. tax (PO)",
+      "cout_complet": "Landed cost (purchase + logistics)",
+      "manuel": "Manual entry"
     }
   },
   "resources": {
@@ -1826,7 +1833,8 @@
       "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
       "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations.",
       "currencyLocked": "The project currency can no longer change: financial documents are attached to it (their exchange rates target this currency).",
-      "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT)."
+      "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT).",
+      "receiptFleet": "Receipt linked to fleet equipment: quantity change or deletion impossible while they are linked."
     },
     "vat": {
       "title": "Recoverable VAT",
@@ -2059,7 +2067,8 @@
         "date": "Invalid date ignored",
         "code": "Invalid code (generated)",
         "duplicateInFile": "Duplicate in file"
-      }
+      },
+      "existingArchived": "Archived ({code}): reactivate it, not recreated"
     },
     "itv": {
       "new": "New intervention",
@@ -2164,7 +2173,9 @@
       "location": "The location does not belong to the selected site.",
       "resultRequired": "Enter the technical result before completing.",
       "unknownCode": "Unknown equipment code.",
-      "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max)."
+      "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max).",
+      "archivedDuplicate": "This equipment already exists in the archived fleet: reactivate it instead of recreating it.",
+      "acquisitionCurrency": "Acquisition value currency required for equipment without a project."
     },
     "groups": {
       "inventaire": "Inventory",
@@ -2781,7 +2792,8 @@
       "backlogDetail": "open requests + open workshop jobs + overdue preventive",
       "costPerEquipment": "Average cost per item",
       "costToValue": "Cost / fleet value",
-      "valued": "{n} of {total} items valued"
+      "valued": "{n} of {total} items valued",
+      "parcOtherCurrency": "{n} acquisition value(s) in another currency excluded from the cost / value ratio"
     },
     "def": {
       "availability": "Availability = 1 − downtime hours / (tracked equipment × period hours). Downtime comes from requests flagged “equipment down”, from report to resolution.",
@@ -4759,6 +4771,8 @@
     "add": "Add to fleet ({n}) — line {line}",
     "none": "No received unit left to add to the fleet.",
     "origin": "Origin",
-    "originValue": "Order {ref}, line {line}"
+    "originValue": "Order {ref}, line {line}",
+    "receivedOn": "received {date}",
+    "noReceipt": "Receipt not identified"
   }
 }
