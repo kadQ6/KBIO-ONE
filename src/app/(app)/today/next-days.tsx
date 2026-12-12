@@ -30,7 +30,7 @@ export async function loadDayItems(tx: Tx, from: string, to: string, opts: { bus
     tx`WITH m AS MATERIALIZED (SELECT id, title, due_date, status, project_id FROM milestones
          WHERE status <> 'annule' AND due_date BETWEEN ${from}::date AND ${to}::date)
        SELECT m.id, m.title, m.due_date::text AS day, m.status, p.id AS project_id, p.code FROM m JOIN projects p ON p.id = m.project_id
-       WHERE p.status <> 'annule' ORDER BY m.due_date LIMIT 200`,
+       WHERE p.status <> 'annule' AND p.archived_at IS NULL ORDER BY m.due_date LIMIT 200`,
     opts.business ? tx`SELECT id, kind, title, due::text AS day, opp_id FROM (
         SELECT o.id, 'deadline' AS kind, o.title, o.deadline AS due, o.id AS opp_id FROM opportunities o
           WHERE o.archived_at IS NULL AND o.deadline BETWEEN ${from}::date AND ${to}::date

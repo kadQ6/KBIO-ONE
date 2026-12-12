@@ -166,3 +166,8 @@ GitHub ne garantit pas les tâches planifiées. Recommandation : supervision ext
 1 à 5 min, alerte e-mail), qui ne consomme aucune minute ; puis désactiver la tâche planifiée GitHub (garder le lancement manuel).
 Pour la CI en privé : regrouper les pushes, ou limiter l'E2E complet aux pushes sur `main` et aux demandes de fusion.
 
+
+## Audit et corrections (2026-12-12)
+- Migrations **0047** (défi MFA lié à une invitation) et **0048** (verrous financiers, vue TVA avec avoirs) : appliquées automatiquement par la mise à jour (`bash /root/kbio-install.sh`), réversibles (`.down.sql`). La migration 0048 rattache les avoirs existants à la commande de leur facture (ligne par ligne ; une période close refuse sans bloquer).
+- **nginx** : le script d'installation ajoute `server_tokens off` et `proxy_set_header X-Real-IP $remote_addr` au **seul** fichier `/etc/nginx/sites-available/one.kbio-conseil.com`, vérifie avec `nginx -t`, recharge, et restaure le fichier en cas de refus. Aucun autre site touché.
+- **CSP** : posée par `src/proxy.ts` avec un nonce par requête (les en-têtes statiques de `next.config.ts` ne la contiennent plus). Les documents servis gardent leur politique « bac à sable ».

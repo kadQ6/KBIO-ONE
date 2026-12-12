@@ -18,7 +18,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <p className="mb-4 text-sm text-muted">
         {t("auth.inviteIntro", { role: isRole(inv.role) ? t(`roles.${inv.role}`) : inv.role, email: inv.email })}
       </p>
-      <InviteForm token={token} userExists={inv.userExists} />
+      <InviteForm token={token} />
     </>
   );
 }

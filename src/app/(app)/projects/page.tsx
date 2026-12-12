@@ -59,7 +59,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const sc = await scopedFilters(sp, ["entity", "country", "period"] as const);
+  // Mêmes dimensions de périmètre que le tableau de bord (entité, pays, projet) + période
+  const sc = await scopedFilters(sp, ["entity", "country", "project", "period"] as const);
   const entity = sc.entity;
   const since = periodStart(sc.period, await serverToday());
   const { rows, options } = await dbAsCurrentUser(async (tx) => ({
@@ -79,6 +80,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         AND ${type ? tx`p.project_type = ${type}` : tx`true`}
         AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`}
         AND ${sc.country ? tx`p.country = ${sc.country}` : tx`true`}
+        AND ${sc.project ? tx`p.id = ${sc.project}` : tx`true`}
         AND ${since ? tx`(p.end_date IS NULL OR p.end_date >= ${since})` : tx`true`}
       ORDER BY p.updated_at DESC LIMIT ${PAGE_SIZE + 1} OFFSET ${(page - 1) * PAGE_SIZE}`,
   }));
@@ -153,15 +155,17 @@ async function CrossProjectView({ view, sp, userId, role }: { view: Exclude<Proj
         ORDER BY a.due_date NULLS LAST, a.priority DESC, a.created_at LIMIT ${PAGE_SIZE + 1} OFFSET ${off}`;
       return { options, rows, reservations: [] as Record<string, unknown>[] };
     }
+    // Projets archivés exclus (comme les tableaux de bord) ; total exact affiché même au-delà de la limite d'affichage
     const rows = await tx`SELECT r.id, r.title, r.probability, r.impact, r.criticity, r.mitigation, r.status, r.due_date::text AS due_date,
-        p.id AS project_id, p.code, u.full_name AS owner_name
+        p.id AS project_id, p.code, u.full_name AS owner_name, (count(*) OVER ())::int AS total
       FROM risks r JOIN projects p ON p.id = r.project_id LEFT JOIN users u ON u.id = r.owner_id
-      WHERE r.status <> 'clos' AND p.status NOT IN ('cloture_final','annule') AND ${project ? tx`r.project_id = ${project}` : tx`true`}
+      WHERE r.status <> 'clos' AND p.status NOT IN ('cloture_final','annule') AND p.archived_at IS NULL AND ${project ? tx`r.project_id = ${project}` : tx`true`}
         AND ${sp.q ? tx`app.norm(r.title) LIKE app.norm(${"%" + sp.q + "%"})` : tx`true`}
       ORDER BY r.criticity DESC, r.due_date NULLS LAST LIMIT 200`;
-    const reservations = await tx`SELECT x.id, x.title, x.is_blocking, x.status, x.action_required, x.created_at, p.id AS project_id, p.code, s.name AS site_name
+    const reservations = await tx`SELECT x.id, x.title, x.is_blocking, x.status, x.action_required, x.created_at, p.id AS project_id, p.code, s.name AS site_name,
+        (count(*) OVER ())::int AS total
       FROM reservations x JOIN projects p ON p.id = x.project_id LEFT JOIN sites s ON s.id = x.site_id
-      WHERE x.status <> 'levee' AND ${project ? tx`x.project_id = ${project}` : tx`true`}
+      WHERE x.status <> 'levee' AND p.archived_at IS NULL AND ${project ? tx`x.project_id = ${project}` : tx`true`}
         AND ${sp.q ? tx`app.norm(x.title) LIKE app.norm(${"%" + sp.q + "%"})` : tx`true`}
       ORDER BY x.is_blocking DESC, x.created_at LIMIT 200`;
     return { options, rows, reservations };
@@ -214,7 +218,8 @@ async function CrossProjectView({ view, sp, userId, role }: { view: Exclude<Proj
       {view === "risques" && (
         <div className="space-y-6">
           <section>
-            <h2 className="mb-2 text-sm font-semibold">{t("projects.risks")} ({list.length})</h2>
+            <h2 className="mb-2 text-sm font-semibold">{t("projects.risks")} ({Number(list[0]?.total ?? 0)})</h2>
+            {Number(list[0]?.total ?? 0) > list.length && <p role="status" className="mb-2 text-xs text-warn">{t("common.shownOf", { shown: list.length, n: Number(list[0]?.total) })}</p>}
             {list.length === 0 ? <EmptyState title={t("projects.risksEmpty")} /> : (
               <DataTable rows={list} rowKey={(r) => String(r.id)} columns={[
                 { key: "crit", header: t("fields.criticity"), render: (r) => <RiskBadge criticity={Number(r.criticity)} /> },
@@ -228,7 +233,8 @@ async function CrossProjectView({ view, sp, userId, role }: { view: Exclude<Proj
             )}
           </section>
           <section>
-            <h2 className="mb-2 text-sm font-semibold">{t("projects.reservations")} ({data.reservations.length})</h2>
+            <h2 className="mb-2 text-sm font-semibold">{t("projects.reservations")} ({Number(data.reservations[0]?.total ?? 0)})</h2>
+            {Number(data.reservations[0]?.total ?? 0) > data.reservations.length && <p role="status" className="mb-2 text-xs text-warn">{t("common.shownOf", { shown: data.reservations.length, n: Number(data.reservations[0]?.total) })}</p>}
             {data.reservations.length === 0 ? <EmptyState title={t("projects.reservationsEmpty")} /> : (
               <DataTable rows={data.reservations} rowKey={(r) => String(r.id)} columns={[
                 { key: "title", header: t("fields.title"), render: (r) => <span className="font-medium">{String(r.title)}

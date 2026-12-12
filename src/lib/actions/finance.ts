@@ -7,7 +7,7 @@ import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
 import type { Tx } from "@/lib/db/context";
 import { lineCosting, proposalTotals } from "@/lib/domain/costing";
 import { EXPENSE_STATUSES, PAYMENT_METHODS, PO_STATUSES, VAT_RECOVERY_STATUSES, bankDedupeKeys, parseBankStatement } from "@/lib/domain/finance";
-import { D } from "@/lib/domain/money";
+import { D, currencyDecimals, roundMoney, type Num } from "@/lib/domain/money";
 import { resolveFx } from "@/lib/queries/fx";
 import { readSpreadsheet } from "@/lib/spreadsheet";
 import { MAX_UPLOAD_BYTES, detectInboxKind, detectKind, putObject } from "@/lib/storage";
@@ -249,14 +249,16 @@ export async function createBudgetAction(projectId: string, mode: "empty" | "cop
         if (!offer) throw Object.assign(new Error("NOOFFER"), { code: "NOOFFER" });
         const v = offer.version, lines = offer.lines;
         if (v.currency !== proj.currency) throw Object.assign(new Error("FX"), { code: "FXMISS" });
+        // Montants arrondis selon la devise du projet (DJF : sans décimale)
+        const money = (x: Num | undefined) => roundMoney(D(x), String(proj.currency)).toFixed(currencyDecimals(String(proj.currency)));
         const rows: { category: string; label: string; amount: string }[] = lines.map((l) => ({
-          category: "equipement", label: String(l.designation), amount: lineCosting(l as never).cost.toDecimalPlaces(2).toString(),
+          category: "equipement", label: String(l.designation), amount: money(lineCosting(l as never).cost),
         }));
         const t = proposalTotals(v as never, lines as never);
-        if (D(v.mobilisation_cost).gt(0)) rows.push({ category: "mobilisation", label: "Mobilisation", amount: D(v.mobilisation_cost).toFixed(2) });
-        if (D(v.personnel_cost).gt(0)) rows.push({ category: "personnel", label: "Personnel", amount: D(v.personnel_cost).toFixed(2) });
-        if (D(v.other_cost).gt(0)) rows.push({ category: "autre", label: "Autres coûts", amount: D(v.other_cost).toFixed(2) });
-        if (t.risk.gt(0)) rows.push({ category: "risque", label: "Provision risque", amount: t.risk.toDecimalPlaces(2).toString() });
+        if (D(v.mobilisation_cost).gt(0)) rows.push({ category: "mobilisation", label: "Mobilisation", amount: money(v.mobilisation_cost) });
+        if (D(v.personnel_cost).gt(0)) rows.push({ category: "personnel", label: "Personnel", amount: money(v.personnel_cost) });
+        if (D(v.other_cost).gt(0)) rows.push({ category: "autre", label: "Autres coûts", amount: money(v.other_cost) });
+        if (t.risk.gt(0)) rows.push({ category: "risque", label: "Provision risque", amount: money(t.risk) });
         for (const r of rows) await tx`INSERT INTO budget_lines ${tx({ tenant_id: u.tenantId, budget_id: bid, ...r })}`;
       }
     });

@@ -1,4 +1,4 @@
-import { D, type Decimal } from "./money";
+import { D, currencyDecimals, type Decimal } from "./money";
 import { OPEN_STAGES, type OpportunityStage } from "./business";
 
 /**
@@ -15,7 +15,7 @@ function sumBy<T>(rows: T[], ccy: (r: T) => string | null, amount: (r: T) => str
     if (!c || a == null) continue;
     m.set(c, (m.get(c) ?? D(0)).plus(a));
   }
-  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, amount: v.toFixed(2) }));
+  return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currency, v]) => ({ currency, amount: v.toFixed(currencyDecimals(currency)) }));
 }
 
 export interface OrgOpportunity { stage: OpportunityStage; currency: string | null; estimated_amount: string | null; probability: number | null }

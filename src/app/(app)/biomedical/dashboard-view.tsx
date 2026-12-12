@@ -17,7 +17,7 @@ const STATUS_CLASS: Record<string, string> = {
  * Tableau de bord Biomédical (vue par défaut) : parc, préventif, interventions, autorisations ; « À faire maintenant » ;
  * échéancier préventif 8 semaines ; interventions par type ; bases GMAO. Données réelles, lecture seule.
  */
-export async function BioDashboard({ role }: { role: Role }) {
+export async function BioDashboard({ role, scope = {} }: { role: Role; scope?: { entity?: string | null; country?: string | null; project?: string | null } }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const timeZone = await getTimeZone();
@@ -28,31 +28,37 @@ export async function BioDashboard({ role }: { role: Role }) {
   const canValidate = can(role, "biomedical.validate");
 
   const data = await dbAsCurrentUser(async (tx) => {
+    // Périmètre (entité, pays, projet) et projets archivés exclus, comme les autres tableaux de bord.
+    // Sans périmètre, les équipements / interventions sans projet restent comptés.
+    const scoped = Boolean(scope.entity || scope.country || scope.project);
+    const projIds = tx`SELECT p.id FROM projects p WHERE p.archived_at IS NULL AND ${scope.entity ? tx`p.legal_entity_id = ${scope.entity}` : tx`true`}
+      AND ${scope.country ? tx`p.country = ${scope.country}` : tx`true`} AND ${scope.project ? tx`p.id = ${scope.project}` : tx`true`}`;
+    const inP = (col: string) => scoped ? tx`${tx(col)} IN (${projIds})` : tx`(${tx(col)} IS NULL OR ${tx(col)} IN (${projIds}))`;
     // CTE matérialisées : les contrôles RLS (project_ok) sont évalués une fois par ligne filtrée, pas par couple de jointure
     const [eqStatus, [mnt], weeks, [itv], itvByType, itvMonths, suspended, toValidate, plansLate, [stock], stockLow, down, [resv], bases] = await Promise.all([
-      tx`SELECT status, count(*)::int AS n FROM equipment WHERE archived_at IS NULL GROUP BY status`,
-      tx`WITH e AS MATERIALIZED (SELECT id FROM equipment WHERE archived_at IS NULL)
+      tx`SELECT status, count(*)::int AS n FROM equipment WHERE archived_at IS NULL AND ${inP("project_id")} GROUP BY status`,
+      tx`WITH e AS MATERIALIZED (SELECT id FROM equipment WHERE archived_at IS NULL AND ${inP("project_id")})
          SELECT count(*) FILTER (WHERE mp.next_due_on < ${today}::date)::int AS late,
                 count(*) FILTER (WHERE mp.next_due_on >= ${today}::date AND mp.next_due_on <= ${addDays(today, 30)}::date)::int AS soon,
                 count(*)::int AS total
          FROM maintenance_plans mp JOIN e ON e.id = mp.equipment_id WHERE mp.active`,
-      tx`WITH e AS MATERIALIZED (SELECT id FROM equipment WHERE archived_at IS NULL)
+      tx`WITH e AS MATERIALIZED (SELECT id FROM equipment WHERE archived_at IS NULL AND ${inP("project_id")})
          SELECT ((mp.next_due_on - ${ws}::date) / 7)::int AS w, count(*)::int AS n
          FROM maintenance_plans mp JOIN e ON e.id = mp.equipment_id
          WHERE mp.active AND mp.next_due_on >= ${ws}::date AND mp.next_due_on < ${addDays(ws, 56)}::date GROUP BY 1`,
-      tx`WITH i AS MATERIALIZED (SELECT status, authorization_status, started_on FROM interventions WHERE status <> 'annulee')
+      tx`WITH i AS MATERIALIZED (SELECT status, authorization_status, started_on FROM interventions WHERE status <> 'annulee' AND ${inP("project_id")})
          SELECT count(*) FILTER (WHERE status = 'brouillon')::int AS open, count(*) FILTER (WHERE status = 'terminee')::int AS done,
                 count(*) FILTER (WHERE authorization_status = 'suspendue')::int AS suspended,
                 count(*) FILTER (WHERE started_on >= ${mb.monthStart}::date)::int AS this_month FROM i`,
-      tx`WITH i AS MATERIALIZED (SELECT types, started_on FROM interventions WHERE status <> 'annulee' AND started_on >= ${mb.sixStart}::date)
+      tx`WITH i AS MATERIALIZED (SELECT types, started_on FROM interventions WHERE status <> 'annulee' AND started_on >= ${mb.sixStart}::date AND ${inP("project_id")})
          SELECT to_char(started_on, 'YYYY-MM') AS month, unnest(types) AS type, count(*)::int AS n FROM i GROUP BY 1, 2`,
-      tx`WITH i AS MATERIALIZED (SELECT started_on FROM interventions WHERE status <> 'annulee' AND started_on >= ${mb.sixStart}::date)
+      tx`WITH i AS MATERIALIZED (SELECT started_on FROM interventions WHERE status <> 'annulee' AND started_on >= ${mb.sixStart}::date AND ${inP("project_id")})
          SELECT to_char(started_on, 'YYYY-MM') AS month, count(*)::int AS n FROM i GROUP BY 1`,
       tx`SELECT i.id, i.code, i.title, r.title AS reason FROM interventions i LEFT JOIN reservations r ON r.id = i.suspended_reservation_id
-         WHERE i.authorization_status = 'suspendue' ORDER BY i.suspended_at DESC LIMIT 5`,
+         WHERE i.authorization_status = 'suspendue' AND ${inP("i.project_id")} ORDER BY i.suspended_at DESC LIMIT 5`,
       canValidate ? tx`SELECT i.id, i.code, i.title FROM interventions i
-         WHERE i.status = 'terminee' AND app.project_manage_ok(i.tenant_id, i.project_id) ORDER BY i.updated_at LIMIT 5` : Promise.resolve([]),
-      tx`WITH e AS MATERIALIZED (SELECT id, code FROM equipment WHERE archived_at IS NULL)
+         WHERE i.status = 'terminee' AND app.project_manage_ok(i.tenant_id, i.project_id) AND ${inP("i.project_id")} ORDER BY i.updated_at LIMIT 5` : Promise.resolve([]),
+      tx`WITH e AS MATERIALIZED (SELECT id, code FROM equipment WHERE archived_at IS NULL AND ${inP("project_id")})
          SELECT mp.id, mp.label, mp.next_due_on, e.id AS equipment_id, e.code FROM maintenance_plans mp JOIN e ON e.id = mp.equipment_id
          WHERE mp.active AND mp.next_due_on < ${today}::date ORDER BY mp.next_due_on LIMIT 5`,
       tx`SELECT count(*)::int AS n FROM (SELECT p.min_qty, coalesce((SELECT sum(quantity) FROM stock_movements sm WHERE sm.part_id = p.id), 0) AS level
@@ -60,10 +66,10 @@ export async function BioDashboard({ role }: { role: Role }) {
       tx`SELECT * FROM (SELECT p.id, p.reference, p.designation, p.min_qty, p.unit,
            coalesce((SELECT sum(quantity) FROM stock_movements sm WHERE sm.part_id = p.id), 0) AS level
          FROM parts p WHERE p.archived_at IS NULL AND p.min_qty > 0) x WHERE level <= min_qty ORDER BY reference LIMIT 3`,
-      tx`SELECT id, code, designation, criticality FROM equipment WHERE archived_at IS NULL AND status = 'en_panne'
+      tx`SELECT id, code, designation, criticality FROM equipment WHERE archived_at IS NULL AND status = 'en_panne' AND ${inP("project_id")}
          ORDER BY (criticality = 'vitale') DESC, (criticality = 'haute') DESC, code LIMIT 5`,
-      tx`WITH r AS MATERIALIZED (SELECT id FROM reservations WHERE status <> 'levee' AND is_blocking) SELECT count(*)::int AS n FROM r`,
-      tx`WITH e AS MATERIALIZED (SELECT project_id, status FROM equipment WHERE archived_at IS NULL AND project_id IS NOT NULL),
+      tx`WITH r AS MATERIALIZED (SELECT id FROM reservations WHERE status <> 'levee' AND is_blocking AND project_id IN (${projIds})) SELECT count(*)::int AS n FROM r`,
+      tx`WITH e AS MATERIALIZED (SELECT project_id, status FROM equipment WHERE archived_at IS NULL AND project_id IN (${projIds})),
               agg AS (SELECT project_id, count(*)::int AS n_eq, count(*) FILTER (WHERE status = 'en_panne')::int AS n_down FROM e GROUP BY project_id)
          SELECT p.id, p.code, p.title, agg.n_eq, agg.n_down FROM agg JOIN projects p ON p.id = agg.project_id
          WHERE p.archived_at IS NULL ORDER BY agg.n_down DESC, agg.n_eq DESC, p.code LIMIT 6`,

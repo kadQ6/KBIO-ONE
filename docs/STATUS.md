@@ -1,6 +1,6 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-11 (justificatif des notes de frais, menu en 4 groupes)_
+_Dernière mise à jour : 2026-12-12 (audit et corrections : sécurité, calculs, cohérence des données)_
 
 ## État des lots
 | Lot | État | Notes |
@@ -464,3 +464,10 @@ Mise en ligne staging (après accord) : fournir accès Vercel + PostgreSQL UE + 
 ### Reporté (consigne « pas de grosse fonctionnalité »)
 - Trois scénarios de trésorerie avec projection hebdomadaire : nouvelle fonctionnalité, reportée au prochain cycle.
 
+
+## Audit et corrections — 2026-12-12
+Audit en lecture seule (sécurité, fiabilité des calculs, cohérence des données, exploitation) puis correction de tous les constats. Détail : `docs/AUDIT-2026-12-12.md`.
+- **Sécurité** : invitation d'un compte existant soumise au verrouillage et à la MFA (migration 0047) et formulaire unique (plus d'indication d'existence du compte) ; réinitialisation MFA limitée aux administrateurs de tous les espaces du membre ; désactivation MFA refusée si un rôle actif l'impose ailleurs ; vérification de mot de passe à coût constant ; IP client fiable (`X-Real-IP`) ; CSP à nonce par requête (plus de `'unsafe-inline'` pour les scripts) ; version nginx masquée (`server_tokens off`, appliqué par le script d'installation au seul site K'BIO ONE).
+- **Calculs** (migration 0048) : devise d'un projet verrouillée dès qu'une pièce financière existe ; avoirs fournisseurs déduits de la TVA récupérable ; avoir rattaché à la commande de la facture d'origine et plafonné à celle-ci ; « % encaissé » sur base TTC ; besoin de financement incluant le reçu non facturé, les notes à rembourser et la RH à venir (flux TTC) ; reste à facturer des commandes en TTC dans la trésorerie prévisionnelle ; devise principale jamais choisie en comparant des montants bruts de devises différentes (taux enregistrés, sinon devise de l'entité, sinon nombre de pièces) ; TVA « en amont » sans double comptage des factures sans lignes et classée en montants convertis ; tuile « TVA en retard » homogène ; graphique facturé TTC avoirs déduits, même périmètre que les indicateurs ; arrondis selon la devise (DJF sans décimale) ; notes de frais non dupliquées dans le bilan RH ; engagé mensuel = engagé de la synthèse (commandes sans date incluses).
+- **Cohérence** : plus aucune liste tronquée en silence sur les tableaux de bord (Business gagnées et kanban, Aujourd'hui, Projets, Risques & réserves, prévisionnel) — totaux exacts et « N autres » ; sélecteurs de projet sans limite ; totaux du pipeline et tuiles Achats filtrés comme les listes ; mêmes dimensions de périmètre entre tableaux de bord et listes (Projets, Achats) ; projets archivés exclus partout (Aujourd'hui, jalons, risques, biomédical, synthèse finance) ; tableau de bord biomédical avec périmètre.
+- Tests ajoutés : `tests/db/audit-security.test.ts`, `tests/db/audit-finance.test.ts`, unitaires `finance`/`forecast`/`today`, E2E `lot7` (CSP).

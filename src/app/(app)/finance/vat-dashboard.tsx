@@ -1,3 +1,4 @@
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { FocusItem, MiniBars, Panel, Ring, StatTile } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -13,6 +14,7 @@ const DECLARED_WAIT_MONTHS = 3;
  * Factures fournisseur validées avec TVA ; pas d'addition entre devises (devise principale, les autres sont signalées).
  */
 export async function VatDashboard({ entity, today }: { entity: string | null; today: string }) {
+  const ccyRef = await currencyRef(entity);
   const t = await getTranslations();
   const fmt = await getFormatter();
   const months = lastMonths(today, 6);
@@ -21,6 +23,7 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
 
   const data = await dbAsCurrentUser(async (tx) => {
     const scope = entity ? tx`p.legal_entity_id = ${entity}` : tx`true`;
+    const refJson = JSON.stringify(ccyRef.toRef);
     const rows = await tx`SELECT i.status AS status, i.currency, count(*)::int AS n, sum(i.tax_amount)::text AS amount,
         count(*) FILTER (WHERE i.status IN ('a_recuperer','declaree') AND (i.doc_date + interval '1 month')::date < current_date)::int AS late,
         coalesce(sum(i.tax_amount) FILTER (WHERE i.status IN ('a_recuperer','declaree') AND (i.doc_date + interval '1 month')::date < current_date), 0)::text AS late_amount,
@@ -42,9 +45,14 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
     // En amont : TVA pas encore récupérable (commandes non entièrement facturées, factures brouillon) et anomalies (facture validée sans TVA
     // alors que sa commande en porte) — explique pourquoi la TVA d'une commande n'apparaît pas encore dans la liste.
     const upstream = await tx`WITH y AS (SELECT * FROM (
+        -- Reste de TVA de la commande : lignes non facturées, moins la TVA des factures validées de la commande saisies SANS lignes
+        -- (sinon cette TVA figurerait à la fois « en amont » et « à récupérer »)
         SELECT 'po' AS kind, po.id, po.project_id AS pid, po.reference AS label, o.name AS org, pr.code AS project, po.currency,
-          sum((l.quantity - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
-            WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0)) * l.unit_price * l.tax_pct / 100)::numeric(18,2) AS tax
+          greatest(sum((l.quantity - coalesce((SELECT sum(il.quantity) FROM invoice_lines il JOIN invoices i ON i.id = il.invoice_id
+            WHERE il.po_line_id = l.id AND i.status = 'validee' AND i.kind = 'facture'), 0)) * l.unit_price * l.tax_pct / 100)
+            - coalesce((SELECT sum(CASE WHEN i.kind = 'avoir' THEN -i.tax_amount ELSE i.tax_amount END) FROM invoices i
+                WHERE i.po_id = po.id AND i.status = 'validee'
+                  AND NOT EXISTS (SELECT 1 FROM invoice_lines il WHERE il.invoice_id = i.id AND il.po_line_id IS NOT NULL)), 0), 0)::numeric(18,2) AS tax
         FROM purchase_orders po JOIN po_lines l ON l.po_id = po.id JOIN organizations o ON o.id = po.supplier_org_id JOIN projects p ON p.id = po.project_id
           JOIN projects pr ON pr.id = po.project_id
         WHERE po.status IN ('approuvee','envoyee','recue_partielle','recue') AND l.tax_pct > 0 AND ${scope}
@@ -64,25 +72,29 @@ export async function VatDashboard({ entity, today }: { entity: string | null; t
         WHERE e.status = 'soumise' AND e.tax_amount > 0 AND ${scope}
       ) x WHERE tax > 0)
       -- 10 lignes au plus par catégorie (une catégorie nombreuse n'en masque plus une autre) ; total par catégorie affiché si tronqué
-      SELECT * FROM (SELECT y.*, row_number() OVER (PARTITION BY kind ORDER BY tax DESC, id) AS rn, count(*) OVER (PARTITION BY kind)::int AS n_kind FROM y) z
-      WHERE rn <= 10 ORDER BY CASE kind WHEN 'po' THEN 1 WHEN 'notax' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, tax DESC`;
+      -- Classement en montants convertis (taux enregistrés) : jamais de comparaison de montants bruts entre devises ;
+      -- devise sans taux : après, regroupée par devise
+      SELECT * FROM (SELECT y.*, row_number() OVER (PARTITION BY kind ORDER BY tax * (${refJson}::jsonb ->> currency)::numeric DESC NULLS LAST, currency, tax DESC, id) AS rn,
+          count(*) OVER (PARTITION BY kind)::int AS n_kind FROM y) z
+      WHERE rn <= 10 ORDER BY CASE kind WHEN 'po' THEN 1 WHEN 'notax' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, rn`;
     return { rows, monthly, periods, upstream };
   });
 
   const rows = data.rows.map((r) => ({ status: String(r.status), currency: String(r.currency), n: Number(r.n), amount: Number(r.amount), late: Number(r.late),
     lateAmount: Number(r.late_amount), rec12: Number(r.rec12), rec12N: Number(r.rec12_n), prevN: Number(r.prev_n), prevAmount: Number(r.prev_amount) }));
-  const { currency: ccy, others } = mainCurrency(rows.map((r) => ({ currency: r.currency, amount: r.amount })));
+  const { currency: ccy, others } = mainCurrency(rows.map((r) => ({ currency: r.currency, amount: r.amount })), ccyRef);
   const money = (v: number, c = ccy ?? "EUR") => fmt.number(v, { style: "currency", currency: c, maximumFractionDigits: 0 });
   const inCcy = rows.filter((r) => r.currency === ccy);
   const sum = (pick: (r: (typeof rows)[number]) => number, status?: string) => inCcy.filter((r) => !status || r.status === status).reduce((a, r) => a + pick(r), 0);
   const toRecover = sum((r) => r.amount, "a_recuperer"), toRecoverN = sum((r) => r.n, "a_recuperer");
   const declared = sum((r) => r.amount, "declaree"), declaredN = sum((r) => r.n, "declaree");
   const rec12 = sum((r) => r.rec12), rec12N = sum((r) => r.rec12N);
-  const lateN = rows.reduce((a, r) => a + r.late, 0), lateAmount = sum((r) => r.lateAmount);
+  // Nombres et montants sur la même devise (le nombre ne compte plus des pièces d'autres devises)
+  const lateN = sum((r) => r.late), lateAmount = sum((r) => r.lateAmount);
   const lateToDeclareN = rows.filter((r) => r.status === "a_recuperer").reduce((a, r) => a + r.late, 0);
   const recoveredAll = sum((r) => r.amount, "recuperee"), lost = sum((r) => r.amount, "non_recuperable");
   const closedBase = toRecover + declared + recoveredAll;
-  const prevN = rows.reduce((a, r) => a + r.prevN, 0), prevAmount = sum((r) => r.prevAmount);
+  const prevN = sum((r) => r.prevN), prevAmount = sum((r) => r.prevAmount);
   const othersNote = others.length ? ` · ${t("vatDash.others", { list: others.join(", ") })}` : "";
   const monthLabel = (m: string) => fmt.dateTime(new Date(`${m}-15T12:00:00Z`), { month: "long", year: "numeric", timeZone: "UTC" });
 

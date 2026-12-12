@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, Legend, Panel, Ring, Segments, StatTile, type FocusKind } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -15,6 +16,7 @@ const STAGE_RAMP = ["bg-accent/25", "bg-accent/35", "bg-accent/45", "bg-accent/5
  */
 /** Périmètre global : entité et pays de l'opportunité. */
 export async function BusinessDashboard({ scope = {} }: { scope?: { entity?: string | null; country?: string | null } } = {}) {
+  const ccyRef = await currencyRef(scope.entity ?? null);
   const t = await getTranslations();
   const fmt = await getFormatter();
   const timeZone = await getTimeZone();
@@ -80,7 +82,7 @@ export async function BusinessDashboard({ scope = {} }: { scope?: { entity?: str
   const noAmount = rows.reduce((s, r) => s + r.noAmount, 0);
   const noProb = rows.reduce((s, r) => s + r.noProb, 0);
   // Devise principale : celle du plus gros montant total ouvert ; jamais d'addition entre devises
-  const main = mainCurrency(rows.map((r) => ({ currency: r.currency, amount: r.total })));
+  const main = mainCurrency(rows.map((r) => ({ currency: r.currency, amount: r.total })), ccyRef);
   const ccy = main.currency;
   const inCcy = rows.filter((r) => r.currency === ccy);
   const weighted = inCcy.reduce((s, r) => s + r.weighted, 0);

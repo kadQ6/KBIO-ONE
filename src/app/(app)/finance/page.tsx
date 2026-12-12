@@ -8,7 +8,8 @@ import { DataMenu } from "@/components/data-io/data-menu";
 import { dataAccess, type IoKind } from "@/lib/data-io/engine";
 import { CreateRecordButton, EditRecordTrigger } from "@/components/records/record-panel";
 import { BillingChart } from "@/components/finance/billing-chart";
-import { projectHealth } from "@/lib/domain/today";
+import { mainCurrency, projectHealth } from "@/lib/domain/today";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { BankImport, CloseMonth, CopyText, DeleteRow, InvoiceToPayroll, Reconcile, VatBulkBar, VatRecoveryEditor } from "@/components/finance/finance-client";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/ui/feedback";
 import { requirePage } from "@/lib/auth/guards";
@@ -48,6 +49,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
   const group = (Object.keys(GROUPS) as Group[]).find((g) => (GROUPS[g] as readonly View[]).includes(view))!;
   const sc = await scopedFilters(sp, ["entity"] as const);
   const entity = sc.entity;
+  const ccyRef = await currencyRef(entity);
   const canEdit = can(user.role, "finance.edit");
   // Barre « Fichiers » : paiements → payment ; pièces (créances, fournisseurs, TVA, clôtures) → invoice ; autres vues : dépôt seul
   const ioKind: IoKind | null = view === "paiements" ? "payment" : view === "creances" || view === "fournisseurs" || view === "tva" || view === "clotures" ? "invoice" : null;
@@ -77,12 +79,15 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
       // Vue direction : facturé / encaissé des 6 derniers mois, pipeline pondéré, TVA à récupérer, santé des projets
       // Une seule agrégation par mois et devise (au lieu de deux sous-requêtes par mois × devise)
       const entJoin = entity ? tx`p.legal_entity_id = ${entity}` : tx`true`;
+      // Même périmètre que les indicateurs : projets non archivés et non annulés ; avoirs déduits ; TTC (comparable à l'encaissé)
+      const liveProj = tx`p.archived_at IS NULL AND p.status <> 'annule'`;
       r.months = await tx`WITH m AS (SELECT d::date AS d, to_char(d, 'YYYY-MM') AS month FROM generate_series(date_trunc('month', current_date) - interval '5 months', date_trunc('month', current_date), interval '1 month') d),
-        inv AS (SELECT date_trunc('month', i.issue_date)::date AS d, i.currency, sum(i.amount_ttc) AS v FROM invoices i JOIN projects p ON p.id = i.project_id
-          WHERE i.direction = 'client' AND i.kind = 'facture' AND i.status = 'validee' AND i.issue_date >= (SELECT min(d) FROM m) AND ${entJoin} GROUP BY 1, 2),
+        inv AS (SELECT date_trunc('month', i.issue_date)::date AS d, i.currency, sum(CASE WHEN i.kind = 'avoir' THEN -i.amount_ttc ELSE i.amount_ttc END) AS v
+          FROM invoices i JOIN projects p ON p.id = i.project_id
+          WHERE i.direction = 'client' AND i.status = 'validee' AND i.issue_date >= (SELECT min(d) FROM m) AND ${entJoin} AND ${liveProj} GROUP BY 1, 2),
         col AS (SELECT date_trunc('month', py.paid_on)::date AS d, i.currency, sum(a.amount) AS v FROM payment_allocations a JOIN payments py ON py.id = a.payment_id
           JOIN invoices i ON i.id = a.invoice_id JOIN projects p ON p.id = i.project_id
-          WHERE i.direction = 'client' AND py.paid_on >= (SELECT min(d) FROM m) AND ${entJoin} GROUP BY 1, 2),
+          WHERE i.direction = 'client' AND py.paid_on >= (SELECT min(d) FROM m) AND ${entJoin} AND ${liveProj} GROUP BY 1, 2),
         c AS (SELECT DISTINCT i.currency FROM invoices i WHERE i.direction = 'client' AND i.status = 'validee')
         SELECT m.month, c.currency, coalesce(inv.v, 0)::float8 AS invoiced, coalesce(col.v, 0)::float8 AS collected
         FROM m CROSS JOIN c LEFT JOIN inv ON inv.d = m.d AND inv.currency = c.currency LEFT JOIN col ON col.d = m.d AND col.currency = c.currency
@@ -99,7 +104,7 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
           AND (i.status = 'brouillon' OR i.amount_ttc > x.paid + x.credited)
         ORDER BY (i.status = 'brouillon') DESC, i.due_date NULLS LAST LIMIT 40`;
       r.vatOpen = await tx`SELECT i.currency, sum(i.tax_amount)::float8 AS amount FROM (WITH m AS MATERIALIZED (SELECT * FROM vat_items) SELECT * FROM m) i JOIN projects p ON p.id = i.project_id
-        WHERE i.status IN ('a_recuperer','declaree')
+        WHERE i.status IN ('a_recuperer','declaree') AND ${liveProj}
           AND ${entity ? tx`p.legal_entity_id = ${entity}` : tx`true`} GROUP BY i.currency`;
       r.health = await tx`SELECT p.id, p.status,
           (SELECT count(*)::int FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule') AND m.due_date < current_date) AS late_ms,
@@ -209,12 +214,14 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         const active = rows.filter(({ f }) => !f.contracted.isZero() || !f.committed.isZero() || !f.invoiced.isZero() || f.budget);
         const byCcy = new Map<string, Record<string, Decimal>>();
         for (const { p, f } of active) {
-          const c = byCcy.get(String(p.currency)) ?? { contracted: D(0), invoiced: D(0), collected: D(0), committed: D(0), treasury: D(0), receivableDue: D(0), payableOpen: D(0) };
+          const c = byCcy.get(String(p.currency)) ?? { contracted: D(0), invoiced: D(0), invoicedTtc: D(0), collected: D(0), committed: D(0), treasury: D(0), receivableDue: D(0), payableOpen: D(0) };
           for (const k of Object.keys(c)) c[k] = c[k]!.plus((f as unknown as Record<string, Decimal>)[k]!);
           byCcy.set(String(p.currency), c);
         }
         const ccys = [...byCcy.keys()];
-        const ccy = sp.ccy && byCcy.has(sp.ccy) ? sp.ccy : ([...byCcy.entries()].sort((a, b) => b[1].invoiced!.cmp(a[1].invoiced!))[0]?.[0] ?? null);
+        // Devise affichée : jamais choisie en comparant des montants bruts de devises différentes
+        const ccy = sp.ccy && byCcy.has(sp.ccy) ? sp.ccy
+          : (mainCurrency(active.map(({ p, f }) => ({ currency: String(p.currency), amount: Math.abs(f.contracted.toNumber()) + Math.abs(f.committed.toNumber()) + 1 })), ccyRef).currency ?? null);
         const k = ccy ? byCcy.get(ccy)! : null;
         const months = ccy ? (r.months ?? []).filter((m) => m.currency === ccy).map((m) => ({ month: String(m.month), invoiced: Number(m.invoiced), collected: Number(m.collected) })) : [];
         const vat = (r.vatOpen ?? []).find((x) => x.currency === ccy);
@@ -223,7 +230,8 @@ export default async function FinancePage({ searchParams }: { searchParams: Prom
         for (const { p, f } of active) if (String(p.currency) === ccy && f.margin) { mSum = mSum.plus(f.margin); mRev = mRev.plus(f.contracted); }
         const marginRate = mRev.isZero() ? null : mSum.div(mRev).mul(100).toNumber();
         const expected = (r.expected ?? []).filter((x) => x.currency === ccy).slice(0, 6);
-        const collectedPct = k && !k.invoiced!.isZero() ? Math.min(100, k.collected!.div(k.invoiced!).mul(100).toNumber()) : null;
+        // Encaissé (TTC) rapporté au facturé TTC, avoirs déduits (et non au facturé HT)
+        const collectedPct = k && k.invoicedTtc!.gt(0) ? Math.min(100, k.collected!.div(k.invoicedTtc!).mul(100).toNumber()) : null;
         const cols = view === "tresorerie" ? ["collected", "payableOpen", "receivableDue", "treasury"] : ["contracted", "invoiced", "committed"];
         const tile = (label: string, val: string, sub?: React.ReactNode, tone?: string) => (
           <Card><p className="text-xs text-muted">{label}</p><p className={cn("mt-1 text-2xl font-semibold tabular-nums", tone)}>{val}</p>{sub ? <div className="mt-1 text-xs text-muted">{sub}</div> : null}</Card>

@@ -2,7 +2,7 @@ import type { Tx } from "@/lib/db";
 import { periodStart, SCOPE_PERIODS } from "@/lib/domain/scope";
 
 export const PURCHASE_GRID_STATUSES = ["demande", "approuvee", "envoyee", "recue_partielle", "recue", "annulee"] as const;
-export interface PurchaseGridFilters { q: string | null; status: string | null; project: string | null; entity: string | null; since?: string | null }
+export interface PurchaseGridFilters { q: string | null; status: string | null; project: string | null; entity: string | null; country?: string | null; since?: string | null }
 
 /** Lignes de commande tous projets (RLS : achats visibles), filtrées, bornées. */
 export function loadPurchaseLines(tx: Tx, f: PurchaseGridFilters, limit = 500) {
@@ -16,6 +16,7 @@ export function loadPurchaseLines(tx: Tx, f: PurchaseGridFilters, limit = 500) {
     WHERE ${f.status ? tx`po.status = ${f.status}` : tx`po.status <> 'annulee'`}
       AND ${f.project ? tx`p.id = ${f.project}` : tx`true`}
       AND ${f.entity ? tx`p.legal_entity_id = ${f.entity}` : tx`true`}
+      AND ${f.country ? tx`p.country = ${f.country}` : tx`true`}
       AND ${f.since ? tx`po.created_at >= ${f.since}::date` : tx`true`}
       AND ${like ? tx`(l.designation ILIKE ${like} OR po.reference ILIKE ${like} OR o.name ILIKE ${like})` : tx`true`}
     ORDER BY po.created_at DESC, po.reference, l.line_no LIMIT ${limit}`;

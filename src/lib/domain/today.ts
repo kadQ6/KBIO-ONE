@@ -101,8 +101,28 @@ export function agingBucket(daysLate: number): 0 | 1 | 2 | 3 {
   return daysLate <= 30 ? 0 : daysLate <= 60 ? 1 : daysLate <= 90 ? 2 : 3;
 }
 
-/** Devise principale : celle du plus gros montant ; les autres sont signalées, jamais additionnées. */
-export function mainCurrency(rows: { currency: string; amount: number }[]): { currency: string | null; others: string[] } {
+/** Référence de comparaison entre devises : devise préférée et équivalences (1 unité = x devise préférée). */
+export interface CurrencyRef { preferred: string | null; toRef: Record<string, number> }
+
+/**
+ * Devise principale ; les autres sont signalées, jamais additionnées. Les montants bruts de devises différentes ne sont
+ * jamais comparés entre eux (69 200 DJF ne « pèsent » pas plus que 6 200 €) :
+ *  1. si des taux couvrent toutes les devises présentes : plus gros montant converti ;
+ *  2. sinon la devise préférée (entité) si elle est présente ;
+ *  3. sinon la devise qui compte le plus de pièces, puis l'ordre alphabétique.
+ */
+export function mainCurrency(rows: { currency: string; amount: number }[], ref?: CurrencyRef | null): { currency: string | null; others: string[] } {
   const totals = totalsByCurrency(rows).filter((r) => r.amount > 0);
-  return { currency: totals[0]?.currency ?? null, others: totals.slice(1).map((r) => r.currency) };
+  const count = new Map<string, number>();
+  for (const r of rows) if (Number.isFinite(r.amount) && r.amount > 0) count.set(r.currency, (count.get(r.currency) ?? 0) + 1);
+  const byCount = (a: { currency: string }, b: { currency: string }) => (count.get(b.currency) ?? 0) - (count.get(a.currency) ?? 0) || a.currency.localeCompare(b.currency);
+  let order: string[];
+  if (ref && totals.length > 1 && totals.every((t) => ref.toRef[t.currency] !== undefined)) {
+    order = [...totals].sort((a, b) => b.amount * ref.toRef[b.currency]! - a.amount * ref.toRef[a.currency]!).map((t) => t.currency);
+  } else if (ref?.preferred && totals.some((t) => t.currency === ref.preferred)) {
+    order = [ref.preferred, ...totals.filter((t) => t.currency !== ref.preferred).sort(byCount).map((t) => t.currency)];
+  } else {
+    order = [...totals].sort(byCount).map((t) => t.currency);
+  }
+  return { currency: order[0] ?? null, others: order.slice(1) };
 }

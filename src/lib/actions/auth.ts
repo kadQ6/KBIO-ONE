@@ -12,7 +12,8 @@ const LoginSchema = z.object({ email: z.email().max(320), password: z.string().m
 
 async function clientIp(): Promise<string | null> {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip");
+  // X-Real-IP est posé par le nginx hôte (non falsifiable) ; à défaut, la DERNIÈRE entrée de X-Forwarded-For (ajoutée par le proxy)
+  return h.get("x-real-ip")?.trim() || h.get("x-forwarded-for")?.split(",").at(-1)?.trim() || null;
 }
 
 export async function loginAction(_prev: FormState, form: FormData): Promise<FormState> {
@@ -55,8 +56,14 @@ const AcceptSchema = z.object({
 export async function acceptInvitationAction(_prev: FormState, form: FormData): Promise<FormState> {
   const parsed = AcceptSchema.safeParse({ token: form.get("token"), fullName: form.get("fullName") || "—", password: form.get("password") });
   if (!parsed.success) return { error: "errors.validation" };
-  const res = await acceptInvitation(parsed.data.token, parsed.data.fullName, parsed.data.password);
+  const res = await acceptInvitation(parsed.data.token, parsed.data.fullName, parsed.data.password, await clientIp());
   if (!res.ok) return { error: `errors.${res.error}` };
+  if (res.mfa) {
+    // Compte protégé : l'adhésion et la session n'interviennent qu'après le second facteur
+    const challenge = await startChallenge(res.userId, res.tenantId, res.invitationId);
+    (await cookies()).set(MFA_COOKIE, challenge, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/login", maxAge: CHALLENGE_TTL_MIN * 60 });
+    redirect("/login/mfa");
+  }
   await createSession(res.userId, res.tenantId);
   redirect("/today");
 }

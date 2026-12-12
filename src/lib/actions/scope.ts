@@ -30,7 +30,8 @@ export async function loadScopeOptionsAction(): Promise<{ entities: { value: str
     const entities = await tx`SELECT id, code, name FROM legal_entities WHERE archived_at IS NULL ORDER BY code`;
     const countries = await tx`SELECT DISTINCT country FROM (SELECT country FROM legal_entities UNION SELECT country FROM projects UNION SELECT country FROM opportunities) c
       WHERE country IS NOT NULL ORDER BY country`;
-    const projects = await tx`SELECT id, code, title FROM projects WHERE archived_at IS NULL AND status NOT IN ('annule') ORDER BY code LIMIT 300`;
+    // Tous les projets actifs : aucun projet ne doit être impossible à choisir dans le périmètre
+    const projects = await tx`SELECT id, code, title FROM projects WHERE archived_at IS NULL AND status NOT IN ('annule') ORDER BY code`;
     return {
       entities: entities.map((e) => ({ value: String(e.id), label: `${e.code} — ${e.name}` })),
       countries: countries.map((c) => String(c.country)),

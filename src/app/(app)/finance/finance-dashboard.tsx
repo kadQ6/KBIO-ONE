@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, Legend, MiniBars, Panel, StatTile, type FocusKind } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils";
  * banque et TVA. Aucun double comptage commande/facture/paiement ; jamais d'addition entre devises (devise principale + « autres devises »).
  */
 export async function FinanceDashboard({ entity }: { entity: string | null }) {
+  const ccyRef = await currencyRef(entity);
   const t = await getTranslations();
   const fmt = await getFormatter();
   const timeZone = await getTimeZone();
@@ -66,7 +68,7 @@ export async function FinanceDashboard({ entity }: { entity: string | null }) {
   // Flux
   const flows = data.flows.map((f) => ({ month: String(f.month), dir: String(f.direction), currency: String(f.currency), amount: Number(f.amount), toSameDay: Number(f.to_same_day) }));
   const cur = months[months.length - 1]!, prev = months[months.length - 2]!;
-  const flowMain = mainCurrency(flows.map((f) => ({ currency: f.currency, amount: f.amount })));
+  const flowMain = mainCurrency(flows.map((f) => ({ currency: f.currency, amount: f.amount })), ccyRef);
   const ccy = flowMain.currency;
   const sumFlow = (dir: string, m: string) => flows.filter((f) => f.dir === dir && f.month === m && f.currency === ccy).reduce((s, f) => s + f.amount, 0);
   const sumPrevToDate = (dir: string) => flows.filter((f) => f.dir === dir && f.month === prev && f.currency === ccy).reduce((s, f) => s + f.toSameDay, 0);
@@ -78,8 +80,8 @@ export async function FinanceDashboard({ entity }: { entity: string | null }) {
     project: String(x.project_id), org: String(x.org), daysLate: Number(x.days_late ?? 0), open: Number(x.open) }));
   const recv = open.filter((x) => x.dir === "client");
   const pay = open.filter((x) => x.dir === "fournisseur");
-  const recvMain = mainCurrency(recv.map((x) => ({ currency: x.currency, amount: x.open })));
-  const payMain = mainCurrency(pay.map((x) => ({ currency: x.currency, amount: x.open })));
+  const recvMain = mainCurrency(recv.map((x) => ({ currency: x.currency, amount: x.open })), ccyRef);
+  const payMain = mainCurrency(pay.map((x) => ({ currency: x.currency, amount: x.open })), ccyRef);
   const recvTotal = recv.filter((x) => x.currency === recvMain.currency).reduce((s, x) => s + x.open, 0);
   const payTotal = pay.filter((x) => x.currency === payMain.currency).reduce((s, x) => s + x.open, 0);
   const payLate = pay.filter((x) => x.due !== null && x.due < today);
@@ -91,7 +93,7 @@ export async function FinanceDashboard({ entity }: { entity: string | null }) {
 
   // Banque
   const bank = data.bank.map((a) => ({ id: String(a.id), name: String(a.name), currency: String(a.currency), balance: Number(a.balance), pending: Number(a.pending) }));
-  const bankMain = mainCurrency(bank.map((a) => ({ currency: a.currency, amount: Math.abs(a.balance) }))).currency ?? bank[0]?.currency ?? null;
+  const bankMain = mainCurrency(bank.map((a) => ({ currency: a.currency, amount: Math.abs(a.balance) })), ccyRef).currency ?? bank[0]?.currency ?? null;
   const bankBalance = bank.filter((a) => a.currency === bankMain).reduce((s, a) => s + a.balance, 0);
   const bankOthers = [...new Set(bank.filter((a) => a.currency !== bankMain).map((a) => a.currency))];
   const pending = bank.reduce((s, a) => s + a.pending, 0);

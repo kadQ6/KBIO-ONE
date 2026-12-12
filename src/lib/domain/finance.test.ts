@@ -35,6 +35,24 @@ describe("projectFinance", () => {
     expect(f.overBudget).toBe(false);
   });
 
+  it("audit : base TTC du taux d'encaissement, commandes non facturées TTC, notes à rembourser", () => {
+    const f = projectFinance({
+      ...base,
+      // 10 × 100 HT à 20 % = 1 200 TTC commandés, tout reçu ; facturé 500 HT / 600 TTC → reste 600 TTC à facturer (reçu non facturé inclus)
+      pos: [{ id: "po1", status: "recue", fx_rate: 1, lines: [{ quantity: 10, received_qty: 10, unit_price: 100, tax_pct: 20 }] }],
+      invoices: [
+        inv({ id: "s1", direction: "fournisseur", po_id: "po1", amount_ht: 500, amount_ttc: 600 }),
+        inv({ id: "c1", amount_ht: 1000, amount_ttc: 1200 }),
+        inv({ id: "a1", kind: "avoir", amount_ht: 100, amount_ttc: 120 }),
+      ],
+      expenses: [{ status: "approuvee", amount_ttc: 60, tax_amount: 10, fx_rate: 1 }, { status: "remboursee", amount_ttc: 30, tax_amount: 0, fx_rate: 1 }],
+    });
+    expect(f.invoicedTtc.toString()).toBe("1080"); // 1 200 − 120 TTC
+    expect(f.invoiced.toString()).toBe("900");
+    expect(f.uninvoicedTtc.toString()).toBe("600");
+    expect(f.expensesToReimburse.toString()).toBe("60");
+  });
+
   it("facture supérieure à la commande : l'engagé suit le facturé", () => {
     const f = projectFinance({
       ...base,

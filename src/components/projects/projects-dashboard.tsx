@@ -42,7 +42,7 @@ export async function ProjectsDashboard({ scope = {} }: { scope?: DashScope } = 
              coalesce(ms_agg.late_ms, 0) AS late_ms, ms_agg.next_due::text AS next_due, coalesce(rs.blocking, 0) AS blocking, coalesce(rk.crit_risks, 0) AS crit_risks
       FROM projects p
       LEFT JOIN ms_agg ON ms_agg.project_id = p.id LEFT JOIN rs ON rs.project_id = p.id LEFT JOIN rk ON rk.project_id = p.id
-      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') AND ${inScope} ORDER BY p.code LIMIT 500`;
+      WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') AND ${inScope} ORDER BY p.code LIMIT 5000`;
     const milestones = await tx`
       WITH m AS MATERIALIZED (SELECT id, title, due_date, project_id FROM milestones
         WHERE status NOT IN ('atteint','annule') AND due_date < ${horizon}::date)
@@ -50,11 +50,11 @@ export async function ProjectsDashboard({ scope = {} }: { scope?: DashScope } = 
       WHERE p.archived_at IS NULL AND p.status IN ('preparation','actif','suspendu') AND ${inScope} ORDER BY m.due_date LIMIT 2000`;
     const reservations = await tx`
       WITH r AS MATERIALIZED (SELECT id, title, created_at, project_id FROM reservations WHERE status <> 'levee' AND is_blocking)
-      SELECT r.id, r.title, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
+      SELECT r.id, r.title, p.id AS project_id, p.code, (count(*) OVER ())::int AS total FROM r JOIN projects p ON p.id = r.project_id
       WHERE p.archived_at IS NULL AND ${inScope} ORDER BY r.created_at LIMIT 10`;
     const risks = await tx`
       WITH r AS MATERIALIZED (SELECT id, title, criticity, created_at, project_id FROM risks WHERE status <> 'clos' AND criticity >= 15)
-      SELECT r.id, r.title, r.criticity, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
+      SELECT r.id, r.title, r.criticity, p.id AS project_id, p.code, (count(*) OVER ())::int AS total FROM r JOIN projects p ON p.id = r.project_id
       WHERE p.archived_at IS NULL AND p.status NOT IN ('cloture_final','annule') AND ${inScope} ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`;
     // Hors périmètre : toutes les actions visibles ; avec périmètre : celles des projets retenus seulement
     const [actions] = await tx`
@@ -139,9 +139,9 @@ export async function ProjectsDashboard({ scope = {} }: { scope?: DashScope } = 
             <ol className="space-y-2">{focus.map((f) => <FocusItem key={f.key} kind={f.kind} title={f.title} sub={f.sub} href={f.href} cta={f.cta} />)}</ol>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            {data.reservations.length > 0 && <Chip href="/projects?view=risques" label={t("today.alertKind.reservation")} count={data.reservations.length} tone="danger" />}
+            {data.reservations.length > 0 && <Chip href="/projects?view=risques" label={t("today.alertKind.reservation")} count={Number(data.reservations[0]?.total ?? 0)} tone="danger" />}
             {lateMs.length > 0 && <Chip href="/projects/planning" label={t("today.alertKind.milestone")} count={lateMs.length} tone="danger" />}
-            {data.risks.length > 0 && <Chip href="/projects?view=risques" label={t("today.alertKind.risk")} count={data.risks.length} tone="danger" />}
+            {data.risks.length > 0 && <Chip href="/projects?view=risques" label={t("today.alertKind.risk")} count={Number(data.risks[0]?.total ?? 0)} tone="danger" />}
             {noNext.length > 0 && <Chip href="/projects?view=liste&status=actif" label={t("projectsDash.noNextMilestone")} count={noNext.length} tone="warn" />}
           </div>
         </Panel>

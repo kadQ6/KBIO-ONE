@@ -73,6 +73,8 @@ const KNOWN_DB_ERRORS: [RegExp, string][] = [
   [/Autorisation d'envoi de données requise/, "ai.err.consentRequired"],
   [/Emplacement hors du site/, "bio.err.location"],
   [/rapproché en banque/, "finance.err.paymentReconciled"],
+  [/Devise du projet verrouillée/, "finance.err.currencyLocked"],
+  [/Avoir supérieur au montant restant/, "finance.err.creditExceeds"],
   [/déjà affecté aux factures|tiers, sens, devise et entité non modifiables/, "finance.err.paymentAllocated"],
   [/Transition non autorisée|Demande close/, "gmao.err.transition"],
   [/hors de la base GMAO|autre base GMAO/, "gmao.err.otherBase"],

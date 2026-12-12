@@ -29,6 +29,9 @@ import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("business");
 type SP = { view?: string; q?: string; stage?: string; entity?: string; status?: string; page?: string; new?: string; layout?: string };
+/** Cartes du kanban (au-delà : signalé) ; cartes « gagnées » affichées (le total reste exact). */
+const KANBAN_MAX = 500;
+const WON_SHOWN = 50;
 const VIEWS = ["tableau", "pipeline", "prospects", "consultations", "relances", "offres"] as const;
 /** Anciennes adresses conservées (favoris, liens). Les taux de change sont dans Achats › Taux de change. */
 const LEGACY: Record<string, (typeof VIEWS)[number]> = { opportunities: "pipeline", tenders: "prospects" };
@@ -57,38 +60,41 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, canEdit ? ["entities", "organizations", "users", "opportunities"] : ["entities"]);
     if (view === "pipeline") {
-      const pipeline = await tx<{ currency: string; total: string; weighted: string; n: number }[]>`
-        SELECT currency, sum(estimated_amount)::text AS total, sum(estimated_amount * coalesce(probability, 0) / 100)::text AS weighted, count(*)::int AS n
-        FROM opportunities WHERE archived_at IS NULL AND stage = ANY(${OPEN_STAGES}::app.opportunity_stage[]) AND estimated_amount IS NOT NULL
-        GROUP BY currency ORDER BY currency`;
+      // Mêmes filtres pour les totaux et pour les cartes (texte, entité, pays, période) : les indicateurs décrivent ce qui est affiché
+      const oFilt = (withPeriod: boolean) => tx`${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
+        AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`} AND ${sc.country ? tx`o.country = ${sc.country}` : tx`true`}
+        AND ${withPeriod && since ? tx`o.created_at >= ${since}::date` : tx`true`}`;
+      const pipeline = await tx<{ currency: string; total: string; weighted: string; n: number; priced: number }[]>`
+        SELECT o.currency, coalesce(sum(o.estimated_amount), 0)::text AS total, coalesce(sum(o.estimated_amount * coalesce(o.probability, 0) / 100), 0)::text AS weighted,
+          count(*)::int AS n, count(o.estimated_amount)::int AS priced
+        FROM opportunities o WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[]) AND ${oFilt(true)}
+        GROUP BY o.currency ORDER BY o.currency`;
       if (kanban) {
         // Kanban : toutes les opportunités ouvertes (filtres texte et entité appliqués), sans pagination
         const rows = await tx`
           SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount::float8 AS amount, o.probability, o.next_action,
                  o.next_action_date::text AS next_date, o.go_decision, c.name AS client_name, le.code AS entity_code
           FROM opportunities o JOIN legal_entities le ON le.id = o.legal_entity_id LEFT JOIN organizations c ON c.id = o.client_org_id
-          WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])
-            AND ${tsq ? tx`o.search @@ to_tsquery('simple', ${tsq})` : tx`true`}
-            AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
-            AND ${sc.country ? tx`o.country = ${sc.country}` : tx`true`} AND ${since ? tx`o.created_at >= ${since}::date` : tx`true`}
-          ORDER BY o.next_action_date NULLS LAST, o.updated_at DESC LIMIT 300`;
+          WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[]) AND ${oFilt(true)}
+          ORDER BY o.next_action_date NULLS LAST, o.updated_at DESC LIMIT ${KANBAN_MAX}`;
         // Colonne « Gagnée » et indicateurs de l'année : gains, taux de transformation (gagnées / closes), relances en retard
         const won = await tx`
           SELECT o.id, o.title, o.currency, o.estimated_amount::float8 AS amount, o.project_id, p.code AS project_code, c.name AS client_name, le.code AS entity_code
           FROM opportunities o JOIN legal_entities le ON le.id = o.legal_entity_id LEFT JOIN organizations c ON c.id = o.client_org_id LEFT JOIN projects p ON p.id = o.project_id
           WHERE o.archived_at IS NULL AND o.stage = 'gagne'
             AND EXISTS (SELECT 1 FROM opportunity_stage_history h WHERE h.opportunity_id = o.id AND h.to_stage = 'gagne' AND h.changed_at >= date_trunc('year', now()))
-            AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
-          ORDER BY o.updated_at DESC LIMIT 50`;
+            AND ${oFilt(false)}
+          ORDER BY o.updated_at DESC`;
+        // Tuile = nombre réel de gains ; colonne limitée à WON_SHOWN cartes avec mention « N autres »
         const [stats] = await tx`
           SELECT count(*) FILTER (WHERE x.to_stage = 'gagne')::int AS won, count(*)::int AS closed,
                  (SELECT count(*)::int FROM opportunities o WHERE o.archived_at IS NULL AND o.stage = ANY(${OPEN_STAGES}::app.opportunity_stage[])
-                    AND o.next_action_date < current_date AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}) AS late
+                    AND o.next_action_date < current_date AND ${oFilt(true)}) AS late
           FROM (SELECT DISTINCT ON (h.opportunity_id) h.opportunity_id, h.to_stage FROM opportunity_stage_history h JOIN opportunities o ON o.id = h.opportunity_id
                 WHERE h.to_stage IN ('gagne','perdu','abandonne') AND h.changed_at >= date_trunc('year', now()) AND o.archived_at IS NULL
-                  AND ${entity ? tx`o.legal_entity_id = ${entity}` : tx`true`}
+                  AND ${oFilt(false)}
                 ORDER BY h.opportunity_id, h.changed_at DESC) x`;
-        return { options, pipeline, rows, won, stats };
+        return { options, pipeline, rows, won: won.slice(0, WON_SHOWN), wonTotal: won.length, stats };
       }
       const rows = await tx`
         SELECT o.id, o.title, o.stage::text AS stage, o.currency, o.estimated_amount, o.probability, o.deadline, o.next_action, o.next_action_date,
@@ -204,17 +210,26 @@ export default async function BusinessPage({ searchParams }: { searchParams: Pro
                 );
                 const totals = data.pipeline.map((p) => money(p.total, p.currency)).join(" · ") || "—";
                 const weighted = data.pipeline.map((p) => money(p.weighted, p.currency)).join(" · ") || "—";
-                const openCount = data.pipeline.reduce((n, p) => n + Number(p.n), 0);
+                const wonTotal = Number((data as { wonTotal?: number }).wonTotal ?? won.length);
                 const closed = Number(st?.closed ?? 0), wonN = Number(st?.won ?? 0);
                 const rate = closed > 0 ? Math.round((wonN / closed) * 100) : null;
                 return (
                   <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    {tile(t("business.kanban.kpi.total"), totals, t("business.kanban.kpi.totalSub", { count: openCount }))}
+                    {tile(t("business.kanban.kpi.total"), totals, t("business.kanban.kpi.totalSub", { count: data.pipeline.reduce((n, p) => n + Number((p as { priced?: number }).priced ?? p.n), 0) }))}
                     {tile(t("business.kanban.kpi.weighted"), weighted, t("business.kanban.kpi.weightedSub"))}
-                    {tile(t("business.kanban.kpi.won", { year: today.slice(0, 4) }), String(won.length), rate === null ? t("business.kanban.kpi.noRate") : t("business.kanban.kpi.rate", { rate }))}
+                    {tile(t("business.kanban.kpi.won", { year: today.slice(0, 4) }), String(wonTotal), rate === null ? t("business.kanban.kpi.noRate") : t("business.kanban.kpi.rate", { rate }))}
                     {tile(t("business.kanban.kpi.late"), String(st?.late ?? 0), t("business.kanban.kpi.lateSub"), (st?.late ?? 0) > 0 ? "text-danger" : undefined)}
                   </div>
                 );
+              })()}
+              {(() => {
+                const openCount = data.pipeline.reduce((n, p) => n + Number(p.n), 0);
+                const wonTotal = Number((data as { wonTotal?: number }).wonTotal ?? 0);
+                const notes = [
+                  data.rows.length < openCount ? t("business.kanban.truncated", { shown: data.rows.length, n: openCount }) : null,
+                  wonTotal > WON_SHOWN ? t("business.kanban.wonTruncated", { shown: WON_SHOWN, n: wonTotal }) : null,
+                ].filter(Boolean);
+                return notes.length ? <p role="status" className="mb-2 text-xs text-warn">{notes.join(" · ")}</p> : null;
               })()}
               {data.rows.length === 0 && ((data as { won?: unknown[] }).won ?? []).length === 0 ? <EmptyState title={sp.q || entity ? t("resources.emptyFiltered") : t("business.emptyOpportunities")} /> : (
                 <OpportunityKanban stages={OPEN_STAGES} today={today} canEdit={canEdit}

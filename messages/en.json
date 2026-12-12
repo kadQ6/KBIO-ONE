@@ -60,7 +60,6 @@
     "locked": "Too many attempts. Try again in 15 minutes.",
     "inviteTitle": "Join {tenant}",
     "inviteIntro": "You are invited as {role} ({email}).",
-    "inviteExistingUser": "An account already exists for this address: enter your current password.",
     "fullName": "Full name",
     "choosePassword": "Choose a password (min. 12 characters, letters and digits)",
     "accept": "Accept invitation",
@@ -99,7 +98,9 @@
       "off": "Off",
       "reset": "Reset",
       "resetConfirm": "Reset this member's two-factor authentication? Their sessions will be closed; they will have to turn it on again."
-    }
+    },
+    "inviteHint": "If you already have a K'BIO ONE account with this address, enter your current password (the name is ignored). Otherwise enter your name and choose a password (12+ characters, letters and digits).",
+    "invitePassword": "Password"
   },
   "errors": {
     "generic": "Something went wrong. Please retry.",
@@ -115,7 +116,8 @@
     },
     "invitation": {
       "invalid": "Invalid or expired invitation.",
-      "wrongPassword": "Wrong password for this existing account."
+      "wrongPassword": "Incorrect password.",
+      "locked": "Too many attempts: try again in 15 minutes."
     },
     "retry": "Retry",
     "backHome": "Back to home",
@@ -167,7 +169,8 @@
     "breadcrumb": "Breadcrumb",
     "pagination": "Pagination",
     "entity": "Entity",
-    "inviteLink": "Invitation link"
+    "inviteLink": "Invitation link",
+    "shownOf": "First {shown} shown out of {n}: use search or the project filter."
   },
   "pending": {
     "title": "{module} module",
@@ -1331,7 +1334,9 @@
       "offsite_failed": "Server backup: the off-site copy failed",
       "stale": "Server backup: no success for over 36 h",
       "missing": "Server backup: status not found"
-    }
+    },
+    "more": "… and {n} more: see the full list",
+    "watchTruncated": "Health assessed on the first {n} active projects (beyond: see Projects)."
   },
   "search": {
     "title": "Search",
@@ -1515,7 +1520,9 @@
         "noRate": "no opportunity closed this year",
         "late": "Overdue follow-ups",
         "lateSub": "next action overdue"
-      }
+      },
+      "truncated": "{shown} cards shown out of {n} open opportunities: refine filters or switch to list.",
+      "wonTruncated": "Won: latest {shown} shown out of {n} (list view, stage “Won”, for all)"
     },
     "views": {
       "pipeline": "Pipeline",
@@ -1796,7 +1803,9 @@
       "currencyMismatch": "Payment and invoice must be in the same currency.",
       "inconsistent": "Inconsistent documents (counterparty, direction, currency or project).",
       "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
-      "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations."
+      "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations.",
+      "currencyLocked": "The project currency can no longer change: financial documents are attached to it (their exchange rates target this currency).",
+      "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT)."
     },
     "vat": {
       "title": "Recoverable VAT",
@@ -1840,7 +1849,7 @@
     "direction": {
       "title": "Management indicators",
       "currency": "Currency shown",
-      "collectedPct": "{pct}% of invoiced",
+      "collectedPct": "{pct}% of invoiced (incl. VAT)",
       "treasuryHint": "Project receipts − disbursements",
       "pipeline": "Weighted pipeline",
       "noPipeline": "No priced opportunity",
@@ -1856,7 +1865,7 @@
       "noDue": "No due date"
     },
     "chart": {
-      "title": "Invoiced and collected per month — {currency} (last 6 months, incl. VAT)",
+      "title": "Invoiced and collected per month — {currency} (last 6 months, incl. VAT, net of credit notes)",
       "invoiced": "Invoiced",
       "collected": "Collected",
       "max": "Scale: {amount} at the top",

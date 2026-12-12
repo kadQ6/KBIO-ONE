@@ -69,9 +69,11 @@ export async function loadHrBalance(tx: Tx, from: string, to: string) {
     SELECT pr.id AS project_id, pr.code AS project_code, pr.title AS project_title, pr.currency AS project_currency, p.id AS person_id, p.full_name, p.count_in_finance,
       (sum(a.percent) / 100)::numeric(10,2)::text AS fte_months, a.currency, coalesce(sum(a.cost), 0)::numeric(18,2)::text AS cost,
       count(*) FILTER (WHERE a.currency IS NULL)::int AS unpriced,
+      -- Notes de frais : une seule fois par projet × personne (sur la première ligne de devise de coût), jamais répétées
+      CASE WHEN row_number() OVER (PARTITION BY pr.id, p.id ORDER BY a.currency NULLS LAST) = 1 THEN
       (SELECT coalesce(sum((e.amount_ttc - e.tax_amount) * e.fx_rate), 0)::numeric(18,2)::text FROM expenses e
         WHERE e.project_id = pr.id AND e.status IN ('approuvee','remboursee') AND e.spent_on BETWEEN ${from} AND (${to}::date + interval '1 month' - interval '1 day')::date
-          AND (e.person_id = p.id OR (e.person_id IS NULL AND p.user_id IS NOT NULL AND e.employee_id = p.user_id))) AS expenses
+          AND (e.person_id = p.id OR (e.person_id IS NULL AND p.user_id IS NOT NULL AND e.employee_id = p.user_id))) ELSE '0.00' END AS expenses
     FROM a JOIN projects pr ON pr.id = a.project_id JOIN hr_people p ON p.id = a.person_id
     GROUP BY pr.id, p.id, a.currency ORDER BY pr.code, p.full_name`;
 }

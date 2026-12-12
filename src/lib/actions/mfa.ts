@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { adminResetMfa, beginEnrollment, confirmEnrollment, disableMfa, mfaAvailable, regenerateRecovery } from "@/lib/auth/mfa";
+import { adminResetMfa, beginEnrollment, confirmEnrollment, disableMfa, mfaAvailable, mfaRequiredAnywhere, regenerateRecovery } from "@/lib/auth/mfa";
 import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/auth/session";
 import { mapError, type ActionState } from "./result";
@@ -40,7 +40,7 @@ export async function confirmMfaAction(_: ActionState, form: FormData): Promise<
 export async function disableMfaAction(_: ActionState, form: FormData): Promise<ActionState> {
   try {
     const u = await me();
-    if (u.mfaRequired) return { error: "auth.mfa.requiredNoDisable" };
+    if (u.mfaRequired || (await mfaRequiredAnywhere(u.userId))) return { error: "auth.mfa.requiredNoDisable" };
     const c = code.safeParse(form.get("code"));
     if (!c.success || !(await disableMfa(u.userId, c.data))) return { error: "auth.mfa.invalid" };
     revalidatePath("/account/security");
@@ -64,7 +64,7 @@ export async function adminResetMfaAction(userId: string): Promise<ActionState> 
     const u = await me();
     if (!can(u.role, "members.manage") || (u.mfaRequired && !u.mfaEnabled)) return { error: "errors.forbidden" };
     if (userId === u.userId) return { error: "auth.mfa.selfReset" };
-    if (!(await adminResetMfa(u.tenantId, z.uuid().parse(userId)))) return { error: "errors.forbidden" };
+    if (!(await adminResetMfa(u.userId, u.tenantId, z.uuid().parse(userId)))) return { error: "errors.forbidden" };
     revalidatePath("/settings/members");
     return { ok: true };
   } catch (e) { return mapError(e); }

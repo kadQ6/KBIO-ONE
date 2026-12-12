@@ -60,11 +60,16 @@ describe("ancienneté et concentration", () => {
 
 describe("besoin de financement, hors budget, RH", () => {
   it("besoin = −(trésorerie + créances − dettes − engagements non encourus)", () => {
-    const n = financingNeed({ treasury: "-1000", receivableOpen: "200", payableOpen: "300", committed: "5000", incurred: "4000", remainingToInvoice: "1500" }, "EUR");
-    expect(n.position.toString()).toBe("-2100");
-    expect(n.need.toString()).toBe("2100");
+    // Commande reçue mais non facturée (1 200 TTC) : décaissement à venir compté (l'ancien calcul l'oubliait)
+    const z = { expensesToReimburse: "0", hrCommitted: "0", hrIncurred: "0" };
+    const n = financingNeed({ treasury: "-1000", receivableOpen: "200", payableOpen: "300", uninvoicedTtc: "1200", remainingToInvoice: "1500", ...z }, "EUR");
+    expect(n.position.toString()).toBe("-2300");
+    expect(n.need.toString()).toBe("2300");
     expect(n.coveredByBilling).toBe(false);
-    expect(financingNeed({ treasury: "500", receivableOpen: "0", payableOpen: "0", committed: "0", incurred: "0", remainingToInvoice: "0" }, "EUR").need.toString()).toBe("0");
+    // Notes à rembourser et RH des mois à venir (engagé − encouru) s'ajoutent
+    const m = financingNeed({ treasury: "0", receivableOpen: "0", payableOpen: "0", uninvoicedTtc: "0", remainingToInvoice: "0", expensesToReimburse: "100", hrCommitted: "900", hrIncurred: "600" }, "EUR");
+    expect(m.need.toString()).toBe("400");
+    expect(financingNeed({ treasury: "500", receivableOpen: "0", payableOpen: "0", uninvoicedTtc: "0", remainingToInvoice: "0", ...z }, "EUR").need.toString()).toBe("0");
   });
   it("relève les commandes sans budget validé et les dépassements par catégorie", () => {
     const r = offBudget([

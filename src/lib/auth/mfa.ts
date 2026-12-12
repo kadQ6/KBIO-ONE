@@ -2,6 +2,9 @@ import "server-only";
 import { withSystem, type Tx } from "@/lib/db";
 import { decryptSecret, encryptSecret, secretKey } from "@/lib/crypto";
 import { generateToken, hashToken } from "./crypto";
+import { applyInvitation } from "./login";
+import { mfaRequiredFor } from "./mfa-policy";
+import { isRole, type Role } from "./permissions";
 import { hashRecovery, newRecoveryCodes, newTotpSecret, otpauthUri, verifyTotp } from "./totp";
 
 /**
@@ -16,6 +19,12 @@ export const ISSUER = "K'BIO ONE";
 export function mfaAvailable(): boolean { return secretKey() !== null; }
 
 export { mfaRequiredFor } from "./mfa-policy";
+
+/** Le second facteur est global au compte : il reste obligatoire si l'un des rôles actifs du compte l'exige, quel que soit l'espace courant. */
+export async function mfaRequiredAnywhere(userId: string): Promise<boolean> {
+  const rows = await withSystem((tx) => tx`SELECT role FROM memberships WHERE user_id = ${userId} AND is_active`, "auth");
+  return rows.some((r) => isRole(String(r.role)) && mfaRequiredFor(r.role as Role));
+}
 
 async function checkFactor(tx: Tx, userId: string, code: string): Promise<boolean> {
   const [m] = await tx`SELECT secret_enc, last_step, recovery_hashes FROM user_mfa WHERE user_id = ${userId} AND enabled_at IS NOT NULL FOR UPDATE`;
@@ -40,12 +49,12 @@ export async function mfaEnabled(tx: Tx, userId: string): Promise<boolean> {
 }
 
 /** Après un mot de passe valide : défi à usage unique (5 min). */
-export async function startChallenge(userId: string, tenantId: string | null): Promise<string> {
+export async function startChallenge(userId: string, tenantId: string | null, invitationId: string | null = null): Promise<string> {
   const token = generateToken();
   await withSystem(async (tx) => {
     await tx`DELETE FROM mfa_challenges WHERE user_id = ${userId} OR expires_at < now()`;
-    await tx`INSERT INTO mfa_challenges (token_hash, user_id, tenant_id, expires_at)
-      VALUES (${hashToken(token)}, ${userId}, ${tenantId}, now() + make_interval(mins => ${CHALLENGE_TTL_MIN}))`;
+    await tx`INSERT INTO mfa_challenges (token_hash, user_id, tenant_id, invitation_id, expires_at)
+      VALUES (${hashToken(token)}, ${userId}, ${tenantId}, ${invitationId}, now() + make_interval(mins => ${CHALLENGE_TTL_MIN}))`;
   }, "auth");
   return token;
 }
@@ -54,7 +63,7 @@ export type ChallengeResult = { ok: true; userId: string; tenantId: string | nul
 
 export async function completeChallenge(token: string, code: string, ip: string | null): Promise<ChallengeResult> {
   return withSystem(async (tx) => {
-    const [c] = await tx`SELECT c.id, c.user_id, c.tenant_id, c.attempts, c.expires_at > now() AS live, u.email
+    const [c] = await tx`SELECT c.id, c.user_id, c.tenant_id, c.invitation_id, c.attempts, c.expires_at > now() AS live, u.email
       FROM mfa_challenges c JOIN users u ON u.id = c.user_id AND u.is_active WHERE c.token_hash = ${hashToken(token)} FOR UPDATE OF c`;
     if (!c || !c.live || Number(c.attempts) >= MAX_ATTEMPTS) {
       if (c) await tx`DELETE FROM mfa_challenges WHERE id = ${c.id}`;
@@ -68,6 +77,8 @@ export async function completeChallenge(token: string, code: string, ip: string 
       return { ok: false, error: "invalid" } as const;
     }
     await tx`DELETE FROM mfa_challenges WHERE id = ${c.id}`;
+    // Invitation acceptée par un compte protégé : l'adhésion n'est créée qu'après le second facteur
+    if (c.invitation_id && !(await applyInvitation(tx, String(c.invitation_id), String(c.user_id)))) return { ok: false, error: "expired" } as const;
     return { ok: true, userId: String(c.user_id), tenantId: (c.tenant_id as string | null) ?? null };
   }, "auth");
 }
@@ -126,11 +137,19 @@ export async function regenerateRecovery(userId: string, code: string): Promise<
   });
 }
 
-/** Réinitialisation par un administrateur (téléphone perdu) : membre du même espace uniquement ; sessions du membre fermées. */
-export async function adminResetMfa(tenantId: string, targetUserId: string): Promise<boolean> {
+/**
+ * Réinitialisation par un administrateur (téléphone perdu). Le second facteur est global au compte : l'administrateur doit
+ * être administrateur actif de TOUS les espaces auxquels le membre appartient (sinon l'administrateur d'un espace
+ * pourrait affaiblir un compte d'un autre espace). Sessions du membre fermées.
+ */
+export async function adminResetMfa(adminUserId: string, tenantId: string, targetUserId: string): Promise<boolean> {
   return withSystem(async (tx) => {
-    const [m] = await tx`SELECT 1 FROM memberships WHERE tenant_id = ${tenantId} AND user_id = ${targetUserId}`;
+    const [m] = await tx`SELECT 1 FROM memberships WHERE tenant_id = ${tenantId} AND user_id = ${targetUserId} AND is_active`;
     if (!m) return false;
+    const [foreign] = await tx`
+      SELECT 1 FROM memberships t WHERE t.user_id = ${targetUserId}
+        AND NOT EXISTS (SELECT 1 FROM memberships a WHERE a.tenant_id = t.tenant_id AND a.user_id = ${adminUserId} AND a.is_active AND a.role = 'admin')`;
+    if (foreign) return false;
     await tx`DELETE FROM user_mfa WHERE user_id = ${targetUserId}`;
     await tx`DELETE FROM sessions WHERE user_id = ${targetUserId}`;
     return true;

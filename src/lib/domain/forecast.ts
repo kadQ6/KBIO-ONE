@@ -116,15 +116,20 @@ export function receivablesConcentration(items: { orgId: string; org: string; op
 }
 
 /** Indicateurs projet nécessaires au besoin de financement (sous-ensemble de `projectFinance`). */
-export interface ProjectCashInput { treasury: Num; receivableOpen: Num; payableOpen: Num; committed: Num; incurred: Num; remainingToInvoice: Num }
+export interface ProjectCashInput {
+  treasury: Num; receivableOpen: Num; payableOpen: Num; remainingToInvoice: Num;
+  uninvoicedTtc: Num; expensesToReimburse: Num; hrCommitted: Num; hrIncurred: Num;
+}
 
 /**
- * Besoin de financement d'un projet (ordre de grandeur, devise projet) :
- * position = trésorerie projet (encaissé − décaissé) + créances ouvertes − dettes fournisseurs ouvertes − engagements non encore encourus.
- * Besoin = max(0, −position). Le reste à facturer est indiqué à part (il couvrira le besoin une fois facturé et encaissé).
+ * Besoin de financement d'un projet (ordre de grandeur, devise projet, flux de trésorerie TTC) :
+ * position = trésorerie projet (encaissé − décaissé) + créances ouvertes − dettes fournisseurs ouvertes
+ *            − commandes non encore facturées (TTC, reçues ou non) − notes de frais à rembourser − coûts RH des mois à venir.
+ * Besoin = max(0, −position). Le reste à facturer (HT) est indiqué à part : il couvrira le besoin une fois facturé et encaissé.
  */
 export function financingNeed(p: ProjectCashInput, currency: string) {
-  const pending = Decimal.max(D(p.committed).minus(p.incurred), 0);
+  const hrPending = Decimal.max(D(p.hrCommitted).minus(p.hrIncurred), 0);
+  const pending = D(p.uninvoicedTtc).plus(p.expensesToReimburse).plus(hrPending);
   const position = D(p.treasury).plus(p.receivableOpen).minus(p.payableOpen).minus(pending);
   const need = position.isNegative() ? position.neg() : D(0);
   const r = (v: Decimal) => roundMoney(v, currency);

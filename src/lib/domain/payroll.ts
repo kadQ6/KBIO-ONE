@@ -1,4 +1,4 @@
-import { D, type Num } from "@/lib/domain/money";
+import { D, roundMoney, type Num } from "@/lib/domain/money";
 import type Decimal from "decimal.js";
 
 export interface PayrollCostLine { personId: string; month: string; currency: string; cost: Num }
@@ -24,7 +24,8 @@ export function splitPayrollByProject(lines: PayrollCostLine[], allocs: MonthAll
     const mine = allocs.filter((a) => a.personId === l.personId && a.month.slice(0, 7) === l.month.slice(0, 7));
     let used = D(0);
     for (const a of mine) {
-      const part = cost.mul(D(a.percent)).div(100).toDecimalPlaces(2);
+      // Arrondi selon la devise (DJF : sans décimale) ; le reste revient au « hors projet », le total est conservé
+      const part = roundMoney(cost.mul(D(a.percent)).div(100), l.currency);
       used = used.plus(part);
       add(l.personId, a.projectId, l.currency, part);
     }

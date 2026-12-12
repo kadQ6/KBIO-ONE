@@ -53,8 +53,13 @@ describe("tableau de bord Aujourd'hui", () => {
     expect(trendPct(114, 100)).toBe(14);
     expect(trendPct(50, 0)).toBeNull();
     expect([1, 30, 31, 60, 61, 90, 91].map(agingBucket)).toEqual([0, 0, 1, 1, 2, 2, 3]);
-    expect(mainCurrency([{ currency: "EUR", amount: 10 }, { currency: "DJF", amount: 5000 }, { currency: "EUR", amount: 1 }]))
-      .toEqual({ currency: "DJF", others: ["EUR"] });
+    const rows = [{ currency: "EUR", amount: 6200 }, { currency: "DJF", amount: 69200 }, { currency: "EUR", amount: 1 }];
+    // Sans référence : jamais le plus gros montant brut ; la devise la plus fréquente
+    expect(mainCurrency(rows)).toEqual({ currency: "EUR", others: ["DJF"] });
+    // Devise préférée de l'entité
+    expect(mainCurrency(rows, { preferred: "DJF", toRef: { DJF: 1 } })).toEqual({ currency: "DJF", others: ["EUR"] });
+    // Taux connus pour toutes les devises : comparaison des montants convertis (69 200 DJF ≈ 365 €)
+    expect(mainCurrency(rows, { preferred: "DJF", toRef: { DJF: 1, EUR: 190 } })).toEqual({ currency: "EUR", others: ["DJF"] });
     expect(mainCurrency([])).toEqual({ currency: null, others: [] });
   });
 });

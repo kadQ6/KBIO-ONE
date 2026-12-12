@@ -29,7 +29,7 @@ export interface FinInvoice {
   /** Total affecté (devise facture) */ allocated: Num;
   /** Avoirs validés imputés (TTC, devise facture) */ credited: Num;
 }
-export interface FinPo { id: string; status: string; fx_rate: Num; lines: { quantity: Num; received_qty: Num; unit_price: Num }[] }
+export interface FinPo { id: string; status: string; fx_rate: Num; lines: { quantity: Num; received_qty: Num; unit_price: Num; tax_pct?: Num | null }[] }
 export interface FinExpense { status: string; amount_ttc: Num; tax_amount: Num; fx_rate: Num }
 export interface FinAllocation { direction: "client" | "fournisseur"; amount_project: Num }
 export interface FinanceInput {
@@ -57,14 +57,19 @@ export function projectFinance(input: FinanceInput) {
   const contracted = sum(input.contracts.map((c) => D(c)));
   const invoiced = sum(valid.filter((i) => i.direction === "client").map(htProj));
 
-  let committed = D(0), incurred = D(0);
+  let committed = D(0), incurred = D(0), uninvoicedTtc = D(0);
   for (const po of input.pos) {
     if (po.status === "demande" || po.status === "annulee") continue;
     const value = sum(po.lines.map((l) => D(l.quantity).mul(l.unit_price))).mul(po.fx_rate);
     const received = sum(po.lines.map((l) => D(l.received_qty).mul(l.unit_price))).mul(po.fx_rate);
-    const billed = sum(valid.filter((i) => i.direction === "fournisseur" && i.po_id === po.id).map(htProj));
+    const poInvoices = valid.filter((i) => i.direction === "fournisseur" && i.po_id === po.id);
+    const billed = sum(poInvoices.map(htProj));
     committed = committed.plus(Decimal.max(value, billed));
     incurred = incurred.plus(Decimal.max(received, billed));
+    // Décaissement encore à venir hors dettes : commande TTC non encore facturée (reçue ou non)
+    const valueTtc = sum(po.lines.map((l) => D(l.quantity).mul(l.unit_price).mul(D(1).plus(D(l.tax_pct ?? 0).div(100))))).mul(po.fx_rate);
+    const billedTtc = sum(poInvoices.map((i) => D(i.amount_ttc).mul(i.fx_rate).mul(sign(i))));
+    uninvoicedTtc = uninvoicedTtc.plus(Decimal.max(valueTtc.minus(billedTtc), 0));
   }
   const outsidePo = sum(valid.filter((i) => i.direction === "fournisseur" && !i.po_id).map(htProj));
   const okExpenses = input.expenses.filter((e) => e.status === "approuvee" || e.status === "remboursee");
@@ -73,6 +78,8 @@ export function projectFinance(input: FinanceInput) {
   committed = committed.plus(outsidePo).plus(expensesHt).plus(hrCommitted);
   incurred = incurred.plus(outsidePo).plus(expensesHt).plus(hrIncurred);
 
+  const invoicedTtc = sum(valid.filter((i) => i.direction === "client").map((i) => D(i.amount_ttc).mul(i.fx_rate).mul(sign(i))));
+  const expensesToReimburse = sum(input.expenses.filter((e) => e.status === "approuvee").map((e) => D(e.amount_ttc).mul(e.fx_rate)));
   const collected = sum(input.allocations.filter((a) => a.direction === "client").map((a) => D(a.amount_project)));
   const disbursed = sum(input.allocations.filter((a) => a.direction === "fournisseur").map((a) => D(a.amount_project)))
     .plus(sum(input.expenses.filter((e) => e.status === "remboursee").map((e) => D(e.amount_ttc).mul(e.fx_rate))));
@@ -98,6 +105,12 @@ export function projectFinance(input: FinanceInput) {
     margin: margin ? r(margin) : null, marginRate: margin && !revenue.isZero() ? margin.div(revenue) : null,
     overBudget: budget ? committed.gt(budget) : false,
     hrCommitted: r(hrCommitted), hrIncurred: r(hrIncurred),
+    /** Facturé client TTC (base du taux d'encaissement : l'encaissé est TTC) */
+    invoicedTtc: r(invoicedTtc),
+    /** Commandes TTC non encore facturées par les fournisseurs (décaissements à venir, hors dettes ouvertes) */
+    uninvoicedTtc: r(uninvoicedTtc),
+    /** Notes de frais approuvées non remboursées (TTC) */
+    expensesToReimburse: r(expensesToReimburse),
   };
 }
 export type ProjectFinance = ReturnType<typeof projectFinance>;

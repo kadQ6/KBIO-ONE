@@ -11,7 +11,7 @@ describe("fiche organisation", () => {
       { stage: "perdu", currency: "EUR", estimated_amount: "5", probability: 10 },
       { stage: "abandonne", currency: null, estimated_amount: null, probability: null },
     ]);
-    expect(s).toEqual({ open: 3, won: 1, lost: 2, weighted: [{ currency: "DJF", amount: "0.00" }, { currency: "EUR", amount: "30000.10" }] });
+    expect(s).toEqual({ open: 3, won: 1, lost: 2, weighted: [{ currency: "DJF", amount: "0" }, { currency: "EUR", amount: "30000.10" }] });
   });
 
   it("pièces ouvertes : soldées ignorées, retard selon la date du jour", () => {
@@ -22,7 +22,7 @@ describe("fiche organisation", () => {
       { direction: "fournisseur", currency: "DJF", open: "5000", due_date: null },
     ], "2026-12-10");
     expect(s.receivable).toEqual({ count: 2, total: [{ currency: "EUR", amount: "100.30" }], late: 1, lateTotal: [{ currency: "EUR", amount: "100.10" }] });
-    expect(s.payable).toEqual({ count: 1, total: [{ currency: "DJF", amount: "5000.00" }], late: 0, lateTotal: [] });
+    expect(s.payable).toEqual({ count: 1, total: [{ currency: "DJF", amount: "5000" }], late: 0, lateTotal: [] });
   });
 
   it("somme par devise sans mélange", () => {

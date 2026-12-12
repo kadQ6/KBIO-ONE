@@ -58,8 +58,9 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const t = await getTranslations();
   const fmt = await getFormatter();
-  const sc = await scopedFilters(sp, ["entity", "project", "period"] as const);
-  const f = { ...parseGridFilters({ ...sp, periode: sc.period ?? undefined }), entity: sc.entity, project: sc.project };
+  // Mêmes dimensions que le tableau de bord Achats (entité, pays, projet) + période
+  const sc = await scopedFilters(sp, ["entity", "country", "project", "period"] as const);
+  const f = { ...parseGridFilters({ ...sp, periode: sc.period ?? undefined }), entity: sc.entity, project: sc.project, country: sc.country };
   const canEdit = can(user.role, "purchases.edit");
   if (sp.view === "factures") redirect("/finance?view=fournisseurs");
   const view: View | "tableau" = sp.view === "lignes" ? "commandes" : (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "tableau";
@@ -84,11 +85,16 @@ export default async function PurchasesPage({ searchParams }: { searchParams: Pr
   const like = f.q ? `%${f.q.replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
   const data = await dbAsCurrentUser(async (tx) => {
     const options = await loadOptions(tx, ["entities"]);
-    const projects = view === "commandes" ? await tx`SELECT id, code FROM projects WHERE archived_at IS NULL AND status NOT IN ('annule') ORDER BY code LIMIT 300` : [];
+    // Tous les projets actifs (plus de coupure à 300 : un projet doit toujours pouvoir être choisi)
+    const projects = view === "commandes" ? await tx`SELECT id, code FROM projects WHERE archived_at IS NULL AND status NOT IN ('annule') ORDER BY code` : [];
     const rows = view === "commandes" ? await loadPurchaseLines(tx, f) : [];
+    // Tuiles : même périmètre que la liste affichée (entité, projet ; projets archivés exclus)
+    const poScope = tx`po.project_id IN (SELECT p.id FROM projects p WHERE p.archived_at IS NULL
+      AND ${f.entity ? tx`p.legal_entity_id = ${f.entity}` : tx`true`} AND ${f.project ? tx`p.id = ${f.project}` : tx`true`}
+      AND ${f.country ? tx`p.country = ${f.country}` : tx`true`})`;
     const kpi = (await tx`SELECT
-        (SELECT count(*)::int FROM purchase_orders WHERE status = 'demande') AS to_approve,
-        (SELECT count(*)::int FROM purchase_orders WHERE status IN ('approuvee','envoyee','recue_partielle')) AS open_orders,
+        (SELECT count(*)::int FROM purchase_orders po WHERE po.status = 'demande' AND ${poScope}) AS to_approve,
+        (SELECT count(*)::int FROM purchase_orders po WHERE po.status IN ('approuvee','envoyee','recue_partielle') AND ${poScope}) AS open_orders,
         (SELECT json_build_object('base', base_currency, 'quote', quote_currency, 'rate', rate::float8, 'date', rate_date::text) FROM fx_rates
            WHERE (base_currency, quote_currency) IN (('EUR','DJF'), ('DJF','EUR')) ORDER BY rate_date DESC, created_at DESC LIMIT 1) AS fx`)[0]!;
     // Comparateur : consultations ayant reçu des devis (droits Business), puis devis de la consultation choisie

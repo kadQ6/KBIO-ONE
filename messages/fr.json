@@ -60,7 +60,6 @@
     "locked": "Trop de tentatives. Réessayez dans 15 minutes.",
     "inviteTitle": "Rejoindre {tenant}",
     "inviteIntro": "Vous êtes invité(e) en tant que {role} ({email}).",
-    "inviteExistingUser": "Un compte existe déjà pour cette adresse : saisissez votre mot de passe actuel.",
     "fullName": "Nom complet",
     "choosePassword": "Choisissez un mot de passe (12 caractères min., lettres et chiffres)",
     "accept": "Accepter l'invitation",
@@ -99,7 +98,9 @@
       "off": "Inactive",
       "reset": "Réinitialiser",
       "resetConfirm": "Réinitialiser la double authentification de ce membre ? Ses sessions seront fermées ; il devra la réactiver."
-    }
+    },
+    "inviteHint": "Vous avez déjà un compte K'BIO ONE avec cette adresse : saisissez votre mot de passe actuel (le nom est ignoré). Sinon : indiquez votre nom et choisissez un mot de passe (12 caractères min., lettres et chiffres).",
+    "invitePassword": "Mot de passe"
   },
   "errors": {
     "generic": "Une erreur est survenue. Réessayez.",
@@ -115,7 +116,8 @@
     },
     "invitation": {
       "invalid": "Invitation invalide ou expirée.",
-      "wrongPassword": "Mot de passe incorrect pour ce compte existant."
+      "wrongPassword": "Mot de passe incorrect.",
+      "locked": "Trop d'essais : réessayez dans 15 minutes."
     },
     "retry": "Réessayer",
     "backHome": "Retour à l'accueil",
@@ -167,7 +169,8 @@
     "breadcrumb": "Fil d'Ariane",
     "pagination": "Pagination",
     "entity": "Entité",
-    "inviteLink": "Lien d'invitation"
+    "inviteLink": "Lien d'invitation",
+    "shownOf": "{shown} premiers affichés sur {n} : utilisez la recherche ou le filtre projet."
   },
   "pending": {
     "title": "Module {module}",
@@ -1331,7 +1334,9 @@
       "offsite_failed": "Sauvegarde serveur : la copie hors serveur a échoué",
       "stale": "Sauvegarde serveur : aucune réussite depuis plus de 36 h",
       "missing": "Sauvegarde serveur : état introuvable"
-    }
+    },
+    "more": "… et {n} autre(s) : voir la liste complète",
+    "watchTruncated": "Santé évaluée sur les {n} premiers projets actifs (au-delà : voir Projets)."
   },
   "search": {
     "title": "Recherche",
@@ -1515,7 +1520,9 @@
         "noRate": "aucune opportunité close cette année",
         "late": "Relances en retard",
         "lateSub": "prochaine action dépassée"
-      }
+      },
+      "truncated": "{shown} cartes affichées sur {n} opportunités ouvertes : affinez les filtres ou passez en liste.",
+      "wonTruncated": "Gagnées : {shown} plus récentes affichées sur {n} (vue liste, étape « Gagnée », pour toutes)"
     },
     "views": {
       "pipeline": "Pipeline",
@@ -1796,7 +1803,9 @@
       "currencyMismatch": "Le paiement et la facture doivent être dans la même devise.",
       "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet).",
       "paymentReconciled": "Paiement rapproché en banque : annulez d'abord le rapprochement.",
-      "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté."
+      "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté.",
+      "currencyLocked": "La devise du projet ne peut plus changer : des pièces financières y sont rattachées (leurs taux de change sont calculés vers cette devise).",
+      "creditExceeds": "L'avoir dépasse le montant restant de la facture d'origine (HT ou TVA)."
     },
     "vat": {
       "title": "TVA récupérable",
@@ -1840,7 +1849,7 @@
     "direction": {
       "title": "Indicateurs direction",
       "currency": "Devise affichée",
-      "collectedPct": "{pct} % du facturé",
+      "collectedPct": "{pct} % du facturé TTC",
       "treasuryHint": "Encaissé − décaissé des projets",
       "pipeline": "Pipeline pondéré",
       "noPipeline": "Aucune opportunité chiffrée",
@@ -1856,7 +1865,7 @@
       "noDue": "Sans échéance"
     },
     "chart": {
-      "title": "Facturé et encaissé par mois — {currency} (6 derniers mois, TTC)",
+      "title": "Facturé et encaissé par mois — {currency} (6 derniers mois, TTC, avoirs déduits)",
       "invoiced": "Facturé",
       "collected": "Encaissé",
       "max": "Échelle : {amount} au plus haut",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { DataTable } from "@/components/list/data-table";
 import { FocusItem, Panel, Ring, StatTile } from "@/components/today/dashboard";
@@ -22,6 +23,7 @@ const addTo = (m: Money, ccy: string, v: number) => m.set(ccy, (m.get(ccy) ?? 0)
  * Données sensibles : admin, direction, finance (RLS). Les versements mensuels restent dans l'onglet « Versements ».
  */
 export async function PayrollOverview({ entity, mode, from, to }: { entity: string | null; mode: Exclude<PayrollMode, "versements">; from: string; to: string }) {
+  const ccyRef = await currencyRef(entity);
   const t = await getTranslations();
   const fmt = await getFormatter();
   const fromDay = `${from}-01`, toDay = `${to}-01`;
@@ -114,7 +116,7 @@ export async function PayrollOverview({ entity, mode, from, to }: { entity: stri
   const staffTotal = new Map<string, number>(); for (const e of emps.values()) for (const [c, v] of e.cost) addTo(staffTotal, c, v);
   const extTotal = new Map<string, number>(); for (const e of exts.values()) for (const [c, v] of e.ht) addTo(extTotal, c, v);
   const extOpen = new Map<string, number>(); for (const e of exts.values()) for (const [c, v] of e.open) addTo(extOpen, c, v);
-  const { currency: ccy } = mainCurrency([...staffTotal, ...extTotal].map(([currency, amount]) => ({ currency, amount })));
+  const { currency: ccy } = mainCurrency([...staffTotal, ...extTotal].map(([currency, amount]) => ({ currency, amount })), ccyRef);
   const allocated = shares.filter((s) => s.projectId && s.currency === ccy).reduce((a, s) => a + s.amount.toNumber(), 0);
   const staffMain = ccy ? staffTotal.get(ccy) ?? 0 : 0;
   const projName = (k: string) => (k ? `${projectOf.get(k)?.code ?? "?"}` : t("finance.payroll.offProject"));

@@ -91,6 +91,15 @@ if [ ! -f "$SITE" ]; then
   systemctl reload nginx
 fi
 
+# 4 bis. Durcissement du site existant (ce fichier uniquement) : version nginx masquée, IP client fiable (X-Real-IP)
+if ! grep -q "server_tokens off" "$SITE" || ! grep -q "X-Real-IP" "$SITE"; then
+  cp "$SITE" "$SITE.avant-durcissement"
+  grep -q "server_tokens off" "$SITE" || sed -i 's/^\(\s*\)client_max_body_size 25m;/\1client_max_body_size 25m;\n\1server_tokens off;/' "$SITE"
+  grep -q "X-Real-IP" "$SITE" || sed -i 's/^\(\s*\)proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;/\1proxy_set_header X-Real-IP $remote_addr;\n\1proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;/' "$SITE"
+  if nginx -t; then systemctl reload nginx; rm -f "$SITE.avant-durcissement"; echo "Site nginx durci."
+  else cp "$SITE.avant-durcissement" "$SITE"; rm -f "$SITE.avant-durcissement"; echo "Durcissement nginx refusé par nginx -t : fichier restauré."; fi
+fi
+
 # 5. Certificat HTTPS (Let's Encrypt) pour ce seul nom
 if ! grep -q "ssl_certificate" "$SITE"; then
   command -v certbot >/dev/null || apt-get install -y certbot python3-certbot-nginx

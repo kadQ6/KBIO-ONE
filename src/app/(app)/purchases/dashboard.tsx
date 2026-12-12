@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Chip, FocusItem, MiniBars, Panel, StatTile, type FocusKind } from "@/components/today/dashboard";
 import { can } from "@/lib/auth/permissions";
@@ -24,6 +25,7 @@ type PO = { id: string; reference: string; status: string; project_id: string; c
  */
 /** scope : périmètre global (entité, pays, projet de la commande). */
 export async function PurchasesDashboard({ role, scope = {} }: { role: Role; scope?: { entity?: string | null; country?: string | null; project?: string | null } }) {
+  const ccyRef = await currencyRef(scope.entity ?? null);
   const t = await getTranslations();
   const fmt = await getFormatter();
   const today = await serverToday();
@@ -81,7 +83,7 @@ export async function PurchasesDashboard({ role, scope = {} }: { role: Role; sco
 
   // Engagé = commandes approuvées ou au-delà (hors demandes et annulées), à la date de commande
   const committed = pos.filter((p) => p.status !== "demande");
-  const engagedMain = mainCurrency(committed.filter((p) => p.day >= mb.sixStart).map((p) => ({ currency: p.currency, amount: p.amount })));
+  const engagedMain = mainCurrency(committed.filter((p) => p.day >= mb.sixStart).map((p) => ({ currency: p.currency, amount: p.amount })), ccyRef);
   const cur = engagedMain.currency;
   const engagedOf = (m: string) => committed.filter((p) => p.currency === cur && p.day.slice(0, 7) === m).reduce((s, p) => s + p.amount, 0);
   const curMonth = months[months.length - 1]!;
@@ -111,7 +113,7 @@ export async function PurchasesDashboard({ role, scope = {} }: { role: Role; sco
 
   // Principaux fournisseurs (12 mois, engagé, devise principale)
   const year = committed.filter((p) => p.day >= yearAgo);
-  const yearMain = mainCurrency(year.map((p) => ({ currency: p.currency, amount: p.amount })));
+  const yearMain = mainCurrency(year.map((p) => ({ currency: p.currency, amount: p.amount })), ccyRef);
   const bySupplier = new Map<string, { name: string; amount: number; n: number }>();
   for (const p of year.filter((x) => x.currency === yearMain.currency)) {
     const s = bySupplier.get(p.supplier_id) ?? { name: p.supplier, amount: 0, n: 0 };

@@ -4,6 +4,8 @@ import { Panel, StatTile } from "@/components/today/dashboard";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { AGING_BUCKETS, HORIZONS, cashForecast, financingNeed, hrForecast, offBudget, receivablesAging, receivablesConcentration, type ForecastFlow } from "@/lib/domain/forecast";
 import { loadFinance } from "@/lib/queries/finance";
+import { currencyRef } from "@/lib/queries/currency-ref";
+import { mainCurrency } from "@/lib/domain/today";
 import { serverToday } from "@/lib/time/server";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +17,7 @@ const MAX_PROJECTS = 2000;
  * marge finale estimée, coûts RH à venir, engagements hors budget. Pilotage de gestion uniquement (pas de comptabilité réglementaire).
  */
 export async function ForecastView({ entity, showHr }: { entity: string | null; showHr: boolean }) {
+  const ccyRef = await currencyRef(entity);
   const t = await getTranslations("forecast");
   const tf = await getTranslations();
   const fmt = await getFormatter();
@@ -39,8 +42,8 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
       showHr ? tx`SELECT r.currency, coalesce(r.due_date, (r.period + interval '1 month - 1 day')::date)::text AS due,
           (r.amount - coalesce((SELECT sum(amount) FROM payroll_payments WHERE run_id = r.id), 0))::text AS rest
         FROM payroll_runs r WHERE ${entPay}` : Promise.resolve([]),
-      // Commandes engagées : reste à facturer (HT, devise commande), sans échéance connue
-      tx`SELECT po.currency, (sum(l.quantity * l.unit_price) - coalesce((SELECT sum(CASE WHEN i.kind = 'avoir' THEN -i.amount_ht ELSE i.amount_ht END)
+      // Commandes engagées : reste à facturer TTC (décaissement à venir, devise commande), sans échéance connue
+      tx`SELECT po.currency, (sum(l.quantity * l.unit_price * (1 + coalesce(l.tax_pct, 0) / 100)) - coalesce((SELECT sum(CASE WHEN i.kind = 'avoir' THEN -i.amount_ttc ELSE i.amount_ttc END)
             FROM invoices i WHERE i.po_id = po.id AND i.status = 'validee'), 0))::text AS rest
         FROM purchase_orders po JOIN po_lines l ON l.po_id = po.id JOIN projects p ON p.id = po.project_id
         WHERE po.status NOT IN ('demande','annulee') AND ${entProj} GROUP BY po.id`,
@@ -79,7 +82,9 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
     ...data.pos.filter((p) => Number(p.rest) > 0).map((p) => ({ kind: "fournisseur" as const, currency: String(p.currency), amount: -Number(p.rest), due: null })),
   ];
   const cash = cashForecast(today, data.bank.map((b) => ({ currency: String(b.currency), amount: String(b.balance) })), flows);
-  const main = cash[0];
+  // Devise principale : référence de l'entité ou montants convertis, jamais des montants bruts de devises différentes
+  const mainCcy = mainCurrency(cash.map((c) => ({ currency: c.currency, amount: c.opening.abs().plus(c.inflows[30].abs()).plus(c.outflows[30].abs()).toNumber() || 1 })), ccyRef).currency;
+  const main = cash.find((c) => c.currency === mainCcy) ?? cash[0];
 
   // 2. Besoin de financement et 4. marge finale, par projet (devise projet)
   const projRows = data.projects.map((p) => {
@@ -96,7 +101,7 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
   // 3. Créances : ancienneté (toutes devises) et concentration (devise principale)
   const recv = openItems.filter((x) => x.dir === "client");
   const aging = receivablesAging(today, recv);
-  const recvCcy = aging[0]?.currency ?? null;
+  const recvCcy = mainCurrency(aging.map((a) => ({ currency: a.currency, amount: a.total.toNumber() })), ccyRef).currency;
   const conc = recvCcy ? receivablesConcentration(recv.filter((x) => x.currency === recvCcy)) : null;
 
   // 5. RH à venir (rôles habilités)
@@ -151,6 +156,7 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
               </tbody>
             </table>
           )}
+          {needs.length > 10 && <p className="mt-1 text-xs text-muted">{tf("today.more", { n: needs.length - 10 })}</p>}
           <p className="mt-2 text-xs text-muted">{t("need.method")}</p>
         </Panel>
 
@@ -171,6 +177,7 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
                 ))}
               </tbody>
             </table>
+            {margins.length > 10 && <p className="mt-1 text-xs text-muted">{tf("today.more", { n: margins.length - 10 })}</p>}
           </>}
           <p className="mt-2 text-xs text-muted">{showHr ? t("margin.method") : t("margin.methodNoHr")}</p>
         </Panel>
@@ -231,7 +238,7 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
         )}
 
         <Panel id="hors-budget" title={t("off.title")} className={hr ? undefined : "lg:col-span-2"}>
-          {off.length === 0 ? <p className="text-sm text-muted">{t("off.none")}</p> : (
+          {off.length === 0 ? <p className="text-sm text-muted">{t("off.none")}</p> : (<>
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-muted"><th className="py-1">{t("project")}</th><th className="py-1">{t("off.category")}</th><th className="py-1 text-right">{t("off.committed")}</th><th className="py-1 text-right">{t("off.over")}</th></tr></thead>
               <tbody className="divide-y divide-border">
@@ -248,7 +255,8 @@ export async function ForecastView({ entity, showHr }: { entity: string | null; 
                 })}
               </tbody>
             </table>
-          )}
+          {off.length > 15 && <p className="mt-1 text-xs text-muted">{tf("today.more", { n: off.length - 15 })}</p>}
+          </>)}
         </Panel>
       </div>
     </div>

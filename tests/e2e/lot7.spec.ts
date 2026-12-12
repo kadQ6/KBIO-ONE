@@ -31,6 +31,17 @@ test.describe("recette 7 — sécurité, accessibilité, isolation", () => {
     const h = res.headers();
     expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
     expect(h["content-security-policy"]).toContain("object-src 'none'");
+    // Audit 2026-12-12 : scripts autorisés par nonce uniquement (plus de 'unsafe-inline'), nonce différent à chaque requête
+    const scriptSrc = /script-src ([^;]+)/.exec(h["content-security-policy"] ?? "")?.[1] ?? "";
+    expect(scriptSrc).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
+    expect(scriptSrc).not.toContain("unsafe-inline");
+    expect((await request.get("/login")).headers()["content-security-policy"]).not.toBe(h["content-security-policy"]);
+    // La page s'hydrate sans violation CSP
+    const violations: string[] = [];
+    page.on("console", (m) => { if (/Content Security Policy|CSP/i.test(m.text())) violations.push(m.text()); });
+    await page.goto("/login");
+    await page.waitForLoadState("networkidle");
+    expect(violations).toEqual([]);
     expect(h["x-frame-options"]).toBe("DENY");
     expect(h["x-content-type-options"]).toBe("nosniff");
     expect(h["referrer-policy"]).toBeTruthy();

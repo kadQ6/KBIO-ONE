@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { currencyRef } from "@/lib/queries/currency-ref";
 import { Suspense } from "react";
 import { getFormatter, getTimeZone, getTranslations } from "next-intl/server";
 import { CreateRecordButton } from "@/components/records/record-panel";
@@ -35,7 +36,11 @@ function Section({ id, title, count, children }: { id?: string; title: string; c
   );
 }
 
+/** Projets évalués par « Santé des projets » (au-delà : mention à l'écran). */
+const WATCH_MAX = 2000;
+
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ newAction?: string; vue?: string; cal?: string; jour?: string }> }) {
+  const ccyRef = await currencyRef(null);
   const user = await requireUser();
   const sp = await searchParams;
   const view = sp.vue === "tout" ? "tout" : "tableau";
@@ -63,14 +68,16 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       // CTE matérialisées : filtrer d'abord, puis joindre les projets (évite d'évaluer le contrôle RLS pour chaque couple ligne × projet)
       tx`WITH m AS MATERIALIZED (SELECT id, title, due_date, status, project_id FROM milestones
            WHERE status NOT IN ('atteint','annule') AND due_date <= current_date + 14)
-         SELECT m.id, m.title, m.due_date::text, m.status, p.id AS project_id, p.code FROM m JOIN projects p ON p.id = m.project_id
-         WHERE p.status IN ('preparation','actif','suspendu') ORDER BY m.due_date LIMIT 30`,
+         SELECT m.id, m.title, m.due_date::text, m.status, p.id AS project_id, p.code,
+           (count(*) FILTER (WHERE m.due_date < current_date) OVER ())::int AS late_total
+         FROM m JOIN projects p ON p.id = m.project_id
+         WHERE p.status IN ('preparation','actif','suspendu') AND p.archived_at IS NULL ORDER BY m.due_date LIMIT 30`,
       tx`WITH r AS MATERIALIZED (SELECT id, title, criticity, mitigation, created_at, project_id FROM risks WHERE status <> 'clos' AND criticity >= 15)
-         SELECT r.id, r.title, r.criticity, r.mitigation, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
-         WHERE p.status NOT IN ('cloture_final','annule') ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`,
+         SELECT r.id, r.title, r.criticity, r.mitigation, p.id AS project_id, p.code, (count(*) OVER ())::int AS total FROM r JOIN projects p ON p.id = r.project_id
+         WHERE p.status NOT IN ('cloture_final','annule') AND p.archived_at IS NULL ORDER BY r.criticity DESC, r.created_at DESC LIMIT 10`,
       tx`WITH r AS MATERIALIZED (SELECT id, title, created_at, project_id FROM reservations WHERE status <> 'levee' AND is_blocking)
-         SELECT r.id, r.title, r.created_at, p.id AS project_id, p.code FROM r JOIN projects p ON p.id = r.project_id
-         ORDER BY r.created_at LIMIT 10`,
+         SELECT r.id, r.title, r.created_at, p.id AS project_id, p.code, (count(*) OVER ())::int AS total FROM r JOIN projects p ON p.id = r.project_id
+         WHERE p.archived_at IS NULL ORDER BY r.created_at LIMIT 10`,
       tx`SELECT p.id, p.code, p.title, p.status,
            (SELECT count(*)::int FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule') AND m.due_date < current_date) AS late_ms,
            (SELECT count(*)::int FROM reservations r WHERE r.project_id = p.id AND r.status <> 'levee' AND r.is_blocking) AS blocking,
@@ -79,7 +86,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
          FROM projects p
          LEFT JOIN LATERAL (SELECT m.title, m.due_date FROM milestones m WHERE m.project_id = p.id AND m.status NOT IN ('atteint','annule')
            ORDER BY m.due_date NULLS LAST LIMIT 1) nm ON true
-         WHERE p.status IN ('actif','suspendu','preparation') AND p.archived_at IS NULL ORDER BY p.code LIMIT 100`,
+         WHERE p.status IN ('actif','suspendu','preparation') AND p.archived_at IS NULL ORDER BY p.code LIMIT ${WATCH_MAX + 1}`,
       loadOptions(tx, ["users", "projects"]),
     ]);
     // Ma semaine : actions faites depuis lundi (et la semaine précédente) ; ouvertes à échéance d'ici dimanche
@@ -120,7 +127,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         SELECT r.id, 'rfq', r.title, r.due_date, r.opportunity_id FROM rfqs r
           WHERE r.status = 'envoyee' AND r.due_date <= current_date + 14
       ) x ORDER BY due, title LIMIT 30` : [];
-    const goNoGo = businessView ? await tx`SELECT o.id, o.title, o.deadline::text FROM opportunities o
+    const goNoGo = businessView ? await tx`SELECT o.id, o.title, o.deadline::text, (count(*) OVER ())::int AS total FROM opportunities o
       WHERE o.archived_at IS NULL AND o.stage = 'go_nogo' AND o.go_decision IS NULL ORDER BY o.deadline NULLS LAST LIMIT 10` : [];
     // Pipeline pondéré : montant estimé × probabilité (probabilité absente = 0), par étape et devise
     const pipeline = businessView ? await tx`SELECT stage::text AS stage, currency, count(*)::int AS n,
@@ -128,8 +135,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         count(*) FILTER (WHERE created_at >= ${mb.monthStart}::date)::int AS new_n,
         count(*) FILTER (WHERE probability IS NULL)::int AS no_prob
       FROM opportunities WHERE archived_at IS NULL AND stage::text IN ${tx(OPEN_STAGES as string[])} GROUP BY 1, 2` : [];
-    const toApprove = can(user.role, "purchases.approve") ? await tx`SELECT po.id, po.reference, po.project_id, p.code, o.name AS supplier FROM purchase_orders po
-      JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id WHERE po.status = 'demande' ORDER BY po.created_at LIMIT 10` : [];
+    const toApprove = can(user.role, "purchases.approve") ? await tx`SELECT po.id, po.reference, po.project_id, p.code, o.name AS supplier, (count(*) OVER ())::int AS total FROM purchase_orders po
+      JOIN projects p ON p.id = po.project_id JOIN organizations o ON o.id = po.supplier_org_id WHERE po.status = 'demande' AND p.archived_at IS NULL ORDER BY po.created_at LIMIT 10` : [];
     const bio = can(user.role, "biomedical.view");
     const plansDue = bio ? await tx`SELECT mp.id, mp.label, mp.next_due_on::text, e.id AS equipment_id, e.code FROM maintenance_plans mp JOIN equipment e ON e.id = mp.equipment_id
       WHERE mp.active AND mp.next_due_on <= current_date + 13 AND e.archived_at IS NULL ORDER BY mp.next_due_on LIMIT 30` : [];
@@ -154,7 +161,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   const priorities = prioritize(data.actions as unknown as (R & { status: string; priority: number; due_date: string | null })[], today);
   type WatchRow = { id: string; code: string; title: string; status: string; late_ms: number; blocking: number; crit_risks: number; next_ms_title: string | null; next_ms_due: string | null };
-  const portfolio = (data.watch as unknown as WatchRow[]).map((p) => {
+  // Santé des projets : jusqu'à WATCH_MAX projets évalués (au-delà : signalé, jamais coupé en silence)
+  const watchTruncated = data.watch.length > WATCH_MAX;
+  const portfolio = (data.watch.slice(0, WATCH_MAX) as unknown as WatchRow[]).map((p) => {
     const reasons: string[] = [];
     if (p.status === "suspendu") reasons.push(t("projectStatus.suspendu"));
     if (Number(p.blocking) > 0) reasons.push(t("today.reason.projectBlocking", { count: Number(p.blocking) }));
@@ -180,6 +189,17 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const money = (amount: number, currency: string) => fmt.number(amount, { style: "currency", currency, maximumFractionDigits: 0 });
   const compact = (amount: number, currency: string) => fmt.number(amount, { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 });
   const lateMilestones = data.milestones.filter((m) => daysBetween(today, String(m.due_date)) < 0);
+  // Totaux exacts (les listes sont limitées à l'affichage ; les compteurs ne le sont pas)
+  const total = (rows: readonly Record<string, unknown>[], k = "total") => Number(rows[0]?.[k] ?? 0);
+  const totals = { reservations: total(data.reservations), risks: total(data.risks), lateMilestones: total(data.milestones, "late_total"),
+    toApprove: total(data.toApprove), goNoGo: total(data.goNoGo) };
+  const moreAlerts: { key: string; kind: string; href: string; label: string; tone: "neutral" }[] = [
+    totals.reservations > data.reservations.length ? { key: "more-r", kind: "reservation", href: "/projects?view=risques", label: t("today.more", { n: totals.reservations - data.reservations.length }), tone: "neutral" as const } : null,
+    totals.risks > data.risks.length ? { key: "more-k", kind: "risk", href: "/projects?view=risques", label: t("today.more", { n: totals.risks - data.risks.length }), tone: "neutral" as const } : null,
+    totals.lateMilestones > lateMilestones.length ? { key: "more-m", kind: "milestone", href: "/projects/planning", label: t("today.more", { n: totals.lateMilestones - lateMilestones.length }), tone: "neutral" as const } : null,
+    totals.toApprove > data.toApprove.length ? { key: "more-po", kind: "po", href: "/purchases?view=commandes&status=demande", label: t("today.more", { n: totals.toApprove - data.toApprove.length }), tone: "neutral" as const } : null,
+    totals.goNoGo > data.goNoGo.length ? { key: "more-go", kind: "business", href: "/business?view=pipeline&layout=list&stage=go_nogo", label: t("today.more", { n: totals.goNoGo - data.goNoGo.length }), tone: "neutral" as const } : null,
+  ].filter((x): x is NonNullable<typeof x> => x !== null);
 
   // Alertes : une seule liste, triée par gravité (réserves bloquantes, risques critiques, jalons dépassés, créances, TVA, commercial, maintenance, messagerie)
   type AlertRow = { key: string; kind: string; href: string; code?: string; label: string; detail?: string; tone: "danger" | "warn" | "neutral"; risk?: number };
@@ -202,6 +222,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     ...data.plansDue.map((m) => ({ key: `p-${m.id}`, kind: "maintenance", href: `/biomedical/equipment/${m.equipment_id}`, code: String(m.code), label: String(m.label), tone: "warn" as const, detail: d(m.next_due_on) })),
     ...(data.inbox && Number(data.inbox.todo) > 0 ? [{ key: "inbox", kind: "inbox", href: "/inbox", label: t("today.inboxTodo", { n: Number(data.inbox.todo) }), tone: "neutral" as const }] : []),
     ...(data.inbox?.conn_error ? [{ key: "mail", kind: "inbox", href: "/inbox/connection", label: t("today.mailError"), tone: "danger" as const }] : []),
+    ...moreAlerts,
   ];
 
   const header = (description: React.ReactNode) => (
@@ -286,6 +307,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             </Suspense>
 
             <Section id="portefeuille" title={t("today.portfolio")} count={portfolio.length}>
+              {watchTruncated && <p role="status" className="mb-2 text-xs text-warn">{t("today.watchTruncated", { n: WATCH_MAX })}</p>}
               {portfolio.length === 0 ? <p className="text-sm text-muted">{t("today.portfolioEmpty")}</p> : (
                 <ul className="divide-y divide-border text-sm">
                   {portfolio.map((p) => (
@@ -365,7 +387,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   ];
   const focus = candidates.slice(0, 3);
   const lateActions = priorities.filter(isLate).length;
-  const urgent = data.reservations.length + data.suspended.length + lateActions + lateMilestones.length + decisions.length;
+  const urgent = totals.reservations + data.suspended.length + lateActions + Math.max(totals.lateMilestones, lateMilestones.length)
+    + decisions.length - data.toApprove.length - data.goNoGo.length + totals.toApprove + totals.goNoGo;
   const summary = candidates.length === 0 ? t("today.dash.summaryNone")
     : t("today.dash.summary", { n: candidates.length, urgent });
 
@@ -376,7 +399,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   // Encaissements : devise principale ; jamais d'addition entre devises
   const cashRows = data.cash.map((c) => ({ month: String(c.month), currency: String(c.currency), amount: Number(c.amount), toSameDay: Number(c.to_same_day ?? 0) }));
   const curMonth = months[months.length - 1]!, prevMonth = months[months.length - 2]!;
-  const cashMain = mainCurrency(cashRows.map((c) => ({ currency: c.currency, amount: c.amount })));
+  const cashMain = mainCurrency(cashRows.map((c) => ({ currency: c.currency, amount: c.amount })), ccyRef);
   const cashCur = cashMain.currency;
   const cashOf = (m: string) => cashRows.filter((c) => c.month === m && c.currency === cashCur).reduce((s, c) => s + c.amount, 0);
   const cashNow = cashOf(curMonth);
@@ -386,7 +409,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   // Pipeline pondéré
   const pipeRows = data.pipeline.map((p) => ({ stage: String(p.stage), currency: String(p.currency), n: Number(p.n), weighted: Number(p.weighted), newN: Number(p.new_n), noProb: Number(p.no_prob) }));
-  const pipeMain = mainCurrency(pipeRows.map((p) => ({ currency: p.currency, amount: p.weighted }))).currency ?? pipeRows[0]?.currency ?? null;
+  const pipeMain = mainCurrency(pipeRows.map((p) => ({ currency: p.currency, amount: p.weighted })), ccyRef).currency ?? pipeRows[0]?.currency ?? null;
   const pipeNoProb = pipeRows.reduce((s, p) => s + p.noProb, 0);
   const pipeOpen = pipeRows.reduce((s, p) => s + p.n, 0), pipeNew = pipeRows.reduce((s, p) => s + p.newN, 0);
   const pipeOthers = [...new Set(pipeRows.filter((p) => p.currency !== pipeMain && p.weighted > 0).map((p) => p.currency))];
@@ -398,8 +421,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
   // Créances échues par ancienneté (devise principale)
   const aging = data.overdueAll.map((i) => ({ currency: String(i.currency), amount: Number(i.open), bucket: agingBucket(Number(i.days_late)) }));
-  const agingCur = mainCurrency(aging).currency;
-  const agingOthers = mainCurrency(aging).others;
+  const agingCur = mainCurrency(aging, ccyRef).currency;
+  const agingOthers = mainCurrency(aging, ccyRef).others;
   const buckets = [0, 1, 2, 3].map((b) => ({ b, amount: aging.filter((a) => a.currency === agingCur && a.bucket === b).reduce((s, a) => s + a.amount, 0),
     n: aging.filter((a) => a.currency === agingCur && a.bucket === b).length }));
   const agingTotal = buckets.reduce((s, b) => s + b.amount, 0);
@@ -472,6 +495,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </Panel>
 
         <Panel id="portefeuille" title={t("today.portfolio")} className="lg:col-span-2" link={{ href: "/today?vue=tout#portefeuille", label: t("common.seeAll") }}>
+          {watchTruncated && <p role="status" className="mb-2 text-xs text-warn">{t("today.watchTruncated", { n: WATCH_MAX })}</p>}
           {portfolio.length === 0 ? <p className="text-sm text-muted">{t("today.portfolioEmpty")}</p> : <>
             <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {portfolio.slice(0, portfolio.length > SHOWN ? SHOWN - 1 : SHOWN).map((p) => (

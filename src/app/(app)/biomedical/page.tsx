@@ -53,7 +53,8 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
 
   // Périmètre global : projet → base du parc (paramètre « base »), pays → pays du site ; seulement sur la vue Parc
   // Interventions / qualification : entité, pays, projet, période (date de début) ; maintenance : pays et projet de l'équipement
-  const sc = view === "parc" ? await scopedFilters({ ...sp, ...("base" in sp ? { project: sp.base } : {}) }, ["entity", "country", "project"] as const)
+  const sc = view === "tableau" ? await scopedFilters(sp, ["entity", "country", "project"] as const)
+    : view === "parc" ? await scopedFilters({ ...sp, ...("base" in sp ? { project: sp.base } : {}) }, ["entity", "country", "project"] as const)
     : view === "interventions" || view === "qualification" ? await scopedFilters(sp, ["entity", "country", "project", "period"] as const)
     : view === "maintenance" ? await scopedFilters(sp, ["entity", "country", "project"] as const) : null;
   const since = periodStart(sc && "period" in sc ? (sc.period as string | null) : null, today);
@@ -128,7 +129,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
         tabs={(Object.keys(GROUPS) as Group[]).map((g) => ({ key: g, label: g === "tableau" ? t("biomedicalDash.tab") : t(`bio.groups.${g}`), href: g === "tableau" ? "/biomedical" : `/biomedical?view=${GROUPS[g][0]}` }))}
         {...(group === "tableau" ? {} : { sub: { current: view, tabs: GROUPS[group].map((v) => ({ key: v, label: t(`bio.views.${v}`), href: `/biomedical?view=${v}` })) } })} />
 
-      {view === "tableau" && <BioDashboard role={user.role} />}
+      {view === "tableau" && <><ScopeNote applied={sc?.applied ?? []} /><BioDashboard role={user.role} scope={{ entity: sc?.entity, country: sc?.country, project: sc?.project }} /></>}
 
       {view === "bases" && (() => {
         const b = (data as { bases?: Awaited<ReturnType<typeof loadBases>> }).bases!;
