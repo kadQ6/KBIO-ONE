@@ -1659,7 +1659,7 @@
       "tva": "TVA à récupérer",
       "tresorerie": "Vue d'ensemble",
       "paie": "Paie",
-      "previsionnel": "Prévisionnel"
+      "previsionnel": "Projection contractuelle"
     },
     "kpi": {
       "contracted": "Contractualisé HT",
@@ -1832,7 +1832,7 @@
       "inconsistent": "Pièces incohérentes (tiers, sens, devise ou projet).",
       "paymentReconciled": "Paiement rapproché en banque : annulez d'abord le rapprochement.",
       "paymentAllocated": "Paiement affecté à des factures : tiers, sens, devise et entité non modifiables, montant au moins égal au total affecté.",
-      "currencyLocked": "La devise du projet ne peut plus changer : des pièces financières y sont rattachées (leurs taux de change sont calculés vers cette devise).",
+      "currencyLocked": "La devise du projet ne peut plus changer : des montants y sont rattachés (pièces financières, coûts et budget GMAO, taux horaires, coûts de stock ou valeurs d'acquisition du parc).",
       "creditExceeds": "L'avoir dépasse le montant restant de la facture d'origine (HT ou TVA).",
       "receiptFleet": "Réception rattachée à des équipements du parc : quantité ou suppression impossible tant qu'ils y sont rattachés."
     },
@@ -1906,7 +1906,7 @@
       "rentabilite": "Rentabilité",
       "tresorerieHint": "Trésorerie = argent réellement encaissé et décaissé. La marge est suivie à part, dans Rentabilité.",
       "rentabiliteHint": "Rentabilité = contrats, engagements et marge prévisionnelle, indépendamment des dates d'encaissement.",
-      "previsionnel": "Prévisionnel"
+      "previsionnel": "Projection contractuelle"
     },
     "payroll": {
       "title": "Paie",
@@ -4628,13 +4628,13 @@
     }
   },
   "forecast": {
-    "title": "Prévisionnel",
-    "disclaimer": "Prévisionnel de gestion, calculé à partir des pièces enregistrées (factures validées, commandes, notes de frais, paie, banque). Il ne remplace ni la comptabilité réglementaire ni les états de l'expert-comptable.",
+    "title": "Projection contractuelle",
+    "disclaimer": "Projection contractuelle : uniquement les pièces déjà engagées et enregistrées (factures validées, commandes, notes de frais, paie, banque). Hors opportunités commerciales, hors scénarios et hypothèses. Ce n'est ni un budget prévisionnel ni la comptabilité réglementaire ou les états de l'expert-comptable.",
     "truncated": "Plus de {n} projets : les indicateurs par projet sont partiels.",
     "project": "Projet",
     "currency": "Devise",
     "cash": {
-      "title": "Trésorerie prévisionnelle 30 / 60 / 90 jours",
+      "title": "Trésorerie projetée (pièces engagées) à 30 / 60 / 90 jours",
       "none": "Aucun compte bancaire ni pièce ouverte : rien à projeter.",
       "today": "Banque aujourd'hui",
       "todaySub": "Soldes des comptes actifs (devise principale)",
@@ -4684,7 +4684,7 @@
       "sub": "{n, plural, one {# client} other {# clients}} · {total} ouverts"
     },
     "hr": {
-      "title": "Coûts RH prévisionnels",
+      "title": "Coûts RH projetés (engagements en cours)",
       "none": "Aucune affectation chiffrée sur les trois prochains mois.",
       "total": "Total",
       "method": "Affectations aux projets × coût employeur, en devise projet (mois en cours et deux suivants). Coûts refacturés par facture fournisseur exclus."

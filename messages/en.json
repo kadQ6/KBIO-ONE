@@ -1659,7 +1659,7 @@
       "tva": "VAT to recover",
       "tresorerie": "Overview",
       "paie": "Payroll",
-      "previsionnel": "Forecast"
+      "previsionnel": "Contractual projection"
     },
     "kpi": {
       "contracted": "Contracted (excl. VAT)",
@@ -1832,7 +1832,7 @@
       "inconsistent": "Inconsistent documents (counterparty, direction, currency or project).",
       "paymentReconciled": "Payment reconciled with the bank: undo the reconciliation first.",
       "paymentAllocated": "Payment allocated to invoices: party, direction, currency and entity are locked; amount must cover allocations.",
-      "currencyLocked": "The project currency can no longer change: financial documents are attached to it (their exchange rates target this currency).",
+      "currencyLocked": "The project currency can no longer change: amounts are attached to it (financial documents, GMAO costs and budget, hourly rates, stock costs or fleet acquisition values).",
       "creditExceeds": "The credit note exceeds the remaining amount of the original invoice (net or VAT).",
       "receiptFleet": "Receipt linked to fleet equipment: quantity change or deletion impossible while they are linked."
     },
@@ -1906,7 +1906,7 @@
       "rentabilite": "Profitability",
       "tresorerieHint": "Cash = money actually received and paid out. Margin is tracked separately, under Profitability.",
       "rentabiliteHint": "Profitability = contracts, commitments and forecast margin, regardless of payment dates.",
-      "previsionnel": "Forecast"
+      "previsionnel": "Contractual projection"
     },
     "payroll": {
       "title": "Payroll",
@@ -4628,13 +4628,13 @@
     }
   },
   "forecast": {
-    "title": "Forecast",
-    "disclaimer": "Management forecast computed from recorded documents (validated invoices, orders, expense notes, payroll, bank). It does not replace statutory accounting or the chartered accountant's statements.",
+    "title": "Contractual projection",
+    "disclaimer": "Contractual projection: only documents already committed and recorded (validated invoices, orders, expense notes, payroll, bank). Excludes sales opportunities, scenarios and assumptions. It is neither a forecast budget nor statutory accounting or the chartered accountant's statements.",
     "truncated": "More than {n} projects: per-project indicators are partial.",
     "project": "Project",
     "currency": "Currency",
     "cash": {
-      "title": "Cash forecast 30 / 60 / 90 days",
+      "title": "Projected cash (committed documents) at 30 / 60 / 90 days",
       "none": "No bank account or open document: nothing to project.",
       "today": "Bank today",
       "todaySub": "Active account balances (main currency)",
@@ -4684,7 +4684,7 @@
       "sub": "{n, plural, one {# customer} other {# customers}} · {total} open"
     },
     "hr": {
-      "title": "Forecast HR costs",
+      "title": "Projected HR costs (current commitments)",
       "none": "No costed assignment over the next three months.",
       "total": "Total",
       "method": "Project assignments × employer cost, in project currency (current month and next two). Costs re-invoiced through supplier invoices excluded."

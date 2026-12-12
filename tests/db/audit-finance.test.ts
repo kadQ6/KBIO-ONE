@@ -101,6 +101,31 @@ describe("audit calculs : intégrité garantie par la base", () => {
     await asSystem((tx) => tx`UPDATE projects SET currency = 'DJF' WHERE id = ${empty}`);
   });
 
+  it("audit 2026-12 : devise du projet verrouillée par toute dépendance monétaire (GMAO, stock, parc), dépendances nommées (0054)", async () => {
+    const mk = async () => {
+      const id = randomUUID();
+      await asSystem((tx) => tx`INSERT INTO projects (id, tenant_id, code, title, legal_entity_id, project_type, currency)
+        VALUES (${id}, ${f.tenantA}, ${"KFR-2026-" + Math.floor(Math.random() * 9000 + 1000)}, '[FICTIF] Devise', ${f.entityA}, 'vente', 'EUR')`);
+      return id;
+    };
+    const change = (id: string) => asUser(f.users.adminA, f.tenantA, (tx) => tx`UPDATE projects SET currency = 'DJF' WHERE id = ${id}`);
+    const cases: [string, (p: string) => Promise<unknown>][] = [
+      ["coûts de maintenance", (p) => asSystem((tx) => tx`INSERT INTO maintenance_costs (tenant_id, project_id, incurred_on, category, label, amount) VALUES (${f.tenantA}, ${p}, '2026-06-01', 'pieces', 'Pièce', 10)`)],
+      ["budget GMAO", (p) => asSystem((tx) => tx`INSERT INTO gmao_budget_lines (tenant_id, project_id, year, category, amount) VALUES (${f.tenantA}, ${p}, 2026, 'pieces', 100)`)],
+      ["taux horaires GMAO", (p) => asSystem((tx) => tx`INSERT INTO gmao_settings (tenant_id, project_id, hourly_rate) VALUES (${f.tenantA}, ${p}, 45)`)],
+      ["valeurs d'acquisition du parc", (p) => asSystem((tx) => tx`INSERT INTO equipment (tenant_id, designation, project_id, status, acquisition_value) VALUES (${f.tenantA}, '[FICTIF] Parc', ${p}, 'en_service', 500)`)],
+    ];
+    for (const [label, add] of cases) {
+      const p = await mk();
+      await add(p);
+      await expect(change(p), label).rejects.toThrow(new RegExp(`Devise du projet verrouillée.*${label}`));
+    }
+    // Valeur d'acquisition dans une autre devise : ne dépend pas de la devise du projet
+    const p = await mk();
+    await asSystem((tx) => tx`INSERT INTO equipment (tenant_id, designation, project_id, status, acquisition_value, acquisition_currency) VALUES (${f.tenantA}, '[FICTIF] USD', ${p}, 'en_service', 500, 'USD')`);
+    await change(p);
+  });
+
   it("engagé : la ventilation mensuelle totalise exactement l'engagé de la synthèse (commande sans date incluse)", async () => {
     const fin = (await asSystem((tx) => loadFinance(tx, [project]))).get(project)!;
     const months = await asSystem((tx) => loadMonthly(tx, project));
