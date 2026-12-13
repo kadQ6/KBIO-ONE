@@ -46,7 +46,7 @@ npm run dev          # http://localhost:3000
 Voir `.env.example`. Aucun secret dans le dépôt.
 
 ## Déploiement
-Voir `docs/DEPLOYMENT.md` (Vercel UE + PostgreSQL managé UE ; variables, tâches planifiées `vercel.json`, sauvegarde/restauration, blocages). Aucun déploiement production sans validation.
+Voir `docs/DEPLOYMENT.md` (VPS Hostinger auto-hébergé avec Docker Compose, `deploy/` ; variables, tâches planifiées (service `cron`), sauvegarde/restauration, supervision). Aucun déploiement production sans validation.
 
 Messagerie : `CONNECTOR_SECRET_KEY` requis ; synchronisation planifiée via `/api/cron/mail` (`CRON_SECRET`). Ne jamais définir `MAIL_ALLOW_INSECURE_LOCALHOST` ni `ANTHROPIC_BASE_URL` en production.
 
