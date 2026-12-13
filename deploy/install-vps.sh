@@ -72,7 +72,10 @@ else
 fi
 echo -n "Démarrage"
 for _ in $(seq 90); do curl -fsS http://127.0.0.1:41380/api/health >/dev/null 2>&1 && break; echo -n "."; sleep 2; done; echo
-curl -fsS http://127.0.0.1:41380/api/health || { echo "L'application ne répond pas : docker compose logs migrate app"; exit 1; }
+body=$(curl -fsS http://127.0.0.1:41380/api/health) || { echo "L'application ne répond pas : docker compose logs migrate app"; exit 1; }
+echo "$body"
+# Audit 2026-12 : la base doit avoir toutes les migrations du code en service
+printf '%s' "$body" | grep -q '"up_to_date":true' || { echo "Base en retard sur le code (migrations.up_to_date ≠ true) : docker compose logs migrate"; exit 1; }
 echo
 
 # 3 bis. Sauvegarde nocturne (03:20 UTC, 14 jours gardés dans /var/backups/kbio-one) ; fichier propre à K'BIO ONE

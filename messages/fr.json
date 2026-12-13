@@ -2203,6 +2203,7 @@
       "noHistory": "Aucune étape enregistrée.",
       "readOnly": "Lecture seule.",
       "humanDecision": "Décision humaine : vous êtes habilité(e) à autoriser l'exploitation. Aucune réserve bloquante ne doit être ouverte.",
+      "reauthHelp": "Réautorisation après levée d'une réserve sur un équipement critique : décision humaine habilitée, commentaire motivé obligatoire.",
       "notHabilitated": "Autorisation réservée à une personne habilitée (direction, administration ou chef du projet de rattachement).",
       "needSite": "Renseignez d'abord le site d'affectation de l'équipement (Modifier).",
       "evidence": {
@@ -2248,7 +2249,8 @@
         "autorise_indisponible": "Autorisé à l'exploitation mais techniquement indisponible : ne pas utiliser en clinique tant que l'état technique n'est pas revenu « En service ».",
         "en_service_non_autorise": "Marqué « En service » sans autorisation d'exploitation : déploiement à terminer ou état technique à corriger.",
         "autorisation_non_verifiee": "Techniquement disponible, mais aucune autorisation d'exploitation clinique n'a été vérifiée (parc historique) : ne pas considérer comme autorisé tant qu'une autorisation n'est pas tracée.",
-        "reserve_bloquante": "Réserve bloquante ouverte : verdict d'exploitation suspendu jusqu'à sa levée."
+        "reserve_bloquante": "Réserve bloquante ouverte : verdict d'exploitation suspendu jusqu'à sa levée.",
+        "reautorisation_requise": "Équipement critique : réserve levée, mais l'exploitation reste suspendue jusqu'à une nouvelle autorisation motivée d'une personne habilitée."
       },
       "notVerified": "Non vérifiée",
       "notVerifiedShort": "Autorisation non vérifiée"
@@ -4789,6 +4791,7 @@
     "origin": "Origine",
     "originValue": "Commande {ref}, ligne {line}",
     "receivedOn": "reçu le {date}",
-    "noReceipt": "Réception non identifiée"
+    "noReceipt": "Réception non identifiée",
+    "archived": "archivé"
   }
 }

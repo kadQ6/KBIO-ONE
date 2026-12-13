@@ -90,7 +90,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   Le script clone le dépôt dans `/opt/kbio-one`, génère les secrets sur le serveur (`deploy/.env`, jamais affichés), demande l'administrateur et la première entité, construit et démarre, ajoute le site nginx (`nginx -t` avant rechargement, retrait automatique en cas d'erreur), obtient le certificat Let's Encrypt et affiche le lien d'invitation administrateur.
 - Mise à jour : relancer la même commande. Quand l'application est déjà installée, elle passe par `deploy/update-vps.sh` (lot D, 2026-12-11) :
   sauvegarde complète d'abord (mise à jour annulée si elle échoue), image en service gardée sous `kbio-one:prev-<commit>` (3 dernières),
-  construction pendant que l'ancienne version tourne, démarrage, contrôle `/api/health` pendant 3 min. En cas d'échec : migrations ajoutées
+  construction pendant que l'ancienne version tourne, démarrage, contrôle `/api/health` pendant 3 min (200 et `migrations.up_to_date = true`, sinon retour arrière). En cas d'échec : migrations ajoutées
   annulées (`.down.sql`), code et image précédents remis, redémarrage ; si ce retour échoue, le script affiche la sauvegarde à restaurer
   (jamais de restauration automatique). Dernière version réussie : `deploy/.deployed-commit`.
 - Comptes de base (lot D) : le service ponctuel `migrate` (`deploy/migrate.sh`) est le seul à recevoir le mot de passe propriétaire ; il applique
@@ -116,7 +116,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   (`known_hosts_file`), dossier `kbio-one-sauvegardes` hors `public_html`. Seules les copies `kbio-one-*.tar.gpg` de plus de 30 jours sont supprimées.
   Relire une copie : `rclone copy kbio-offsite:kbio-one/<nom>.tar.gpg . && gpg --batch --passphrase-file /root/.kbio-offsite.pass -d <nom>.tar.gpg | tar -xf -`.
 - Supervision externe (2026-12-11) : `.github/workflows/supervision.yml`, exécuté par GitHub toutes les heures (minute 23 ; décalages possibles) :
-  `/api/health` (200 et `status: ok`, 3 essais), `/login` (200), certificat HTTPS valable plus de 14 jours. Échec ⇒ exécution en échec
+  `/api/health` (200 et `status: ok`, 3 essais ; `migrations.up_to_date` ≠ false), `/login` (200), certificat HTTPS valable plus de 14 jours. Échec ⇒ exécution en échec
   ⇒ e-mail GitHub (réglage : github.com → Settings → Notifications → Actions → e-mail, « échecs seulement »). Lancement manuel et test
   d'alerte : onglet Actions → Supervision → « Run workflow » (champ adresse). GitHub suspend les tâches planifiées d'un dépôt public
   sans activité pendant 60 jours : réactiver depuis l'onglet Actions si besoin.
@@ -135,7 +135,7 @@ Vérifié ici (sans Docker) : téléchargement, déchiffrement, extraction, empr
 La supervision par GitHub Actions n'est pas fiable : une seule exécution planifiée en ~19 h au lieu d'une par heure (GitHub ne garantit pas les tâches planifiées). Supervision recommandée, sur une machine distincte et sans coût : la tâche planifiée de l'hébergement web Hostinger (déjà utilisé pour la copie hors serveur).
 1. Copier le script sur l'hébergement : `scp -i /root/.ssh/kbio_offsite -P <port> /opt/kbio-one/deploy/supervision-externe.sh <compte>@<hôte>:kbio-supervision.sh` (mêmes paramètres que la copie hors serveur).
 2. hPanel → Sites web → Avancé → Tâches Cron : commande `bash $HOME/kbio-supervision.sh`, toutes les 10 minutes, e-mail de sortie vers l'adresse d'alerte.
-3. Le script n'écrit rien tant que tout va bien ; panne ⇒ e-mail (rappel toutes les 60 min), puis e-mail de rétablissement. Contrôles : `/api/health` (3 essais), `/login`, certificat > 14 jours.
+3. Le script n'écrit rien tant que tout va bien ; panne ⇒ e-mail (rappel toutes les 60 min), puis e-mail de rétablissement. Contrôles : `/api/health` (3 essais, migrations à jour), `/login`, certificat > 14 jours.
 4. Test d'alerte : exécuter une fois `KBIO_SUP_URL=https://one.kbio-conseil.com.invalid bash $HOME/kbio-supervision.sh` (doit écrire une alerte), puis `rm $HOME/.kbio-supervision.state`.
 La supervision GitHub reste en complément.
 

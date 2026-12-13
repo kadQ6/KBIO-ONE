@@ -15,6 +15,15 @@ export function roundMoney(v: Num, ccy: string): Decimal {
   return D(v).toDecimalPlaces(currencyDecimals(ccy));
 }
 
+/**
+ * Valeur d'acquisition d'une unité issue d'une commande : PU HT × taux figé de la commande, arrondie selon la devise du projet.
+ * Taux absent = 1 (commande déjà en devise du projet).
+ */
+export function acquisitionFromOrder(unitPrice: Num, fxRate: Num | null | undefined, projectCurrency: string): string {
+  const v = roundMoney(D(unitPrice).mul(D(fxRate ?? 1)), projectCurrency);
+  return v.toFixed(currencyDecimals(projectCurrency));
+}
+
 export interface FxRate { base_currency: string; quote_currency: string; rate: string | number; rate_date: string; source: string }
 
 /**

@@ -145,6 +145,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     // Autorisations d'exploitation suspendues par une réserve bloquante (à traiter par une personne habilitée)
     const suspended = bio ? await tx`SELECT i.id, i.code, i.title, i.suspended_at, r.title AS reason FROM interventions i
       LEFT JOIN reservations r ON r.id = i.suspended_reservation_id WHERE i.authorization_status = 'suspendue' ORDER BY i.suspended_at DESC LIMIT 10` : [];
+    // Audit 2026-12 (0057) : équipements critiques dont la réserve est levée, en attente de réautorisation humaine
+    const held = bio ? await tx`SELECT e.id, e.code, e.designation FROM equipment e
+      WHERE e.clinical_hold_reservation_id IS NOT NULL AND e.archived_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee')
+      ORDER BY e.clinical_hold_at DESC LIMIT 10` : [];
     const inbox = can(user.role, "inbox.use") ? (await tx`SELECT
         (SELECT count(*)::int FROM inbox_items WHERE owner_id = ${user.userId} AND status = 'a_traiter') AS todo,
         (SELECT status FROM connections WHERE provider = 'mail' AND user_id = ${user.userId}) AS conn_status,
@@ -152,7 +157,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
            AND last_error_at > coalesce(last_success_at, '-infinity')) AS conn_error`)[0] : null;
     const openOverdue = overdueAll.filter((x) => Number(x.open) > 0);
     return {
-      ai: (await aiStatus(tx)).ok, inbox, toValidate, suspended, actions, milestones, risks, reservations, watch, options, favorites, dayItems, goNoGo, vatLate, toApprove,
+      ai: (await aiStatus(tx)).ok, inbox, toValidate, suspended, held, actions, milestones, risks, reservations, watch, options, favorites, dayItems, goNoGo, vatLate, toApprove,
       plansDue: plansDue.filter((m) => String(m.next_due_on) < today), plansSoon: plansDue.filter((m) => String(m.next_due_on) >= today),
       overdue: openOverdue.slice(0, 10), overdueAll: openOverdue, week, cash, pipeline,
       bizDue: bizDue.filter((b) => String(b.due) <= addDays(today, 14)).slice(0, 10), bizAll: bizDue,
@@ -180,6 +185,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     ...data.toApprove.map((po) => ({ key: `po-${po.id}`, kind: "po", href: `/purchases/orders/${po.id}`, code: String(po.code), label: `${po.reference} · ${po.supplier}` })),
     ...data.goNoGo.map((o) => ({ key: `go-${o.id}`, kind: "gonogo", href: `/business/opportunities/${o.id}`, code: "", label: String(o.title) })),
     ...data.suspended.map((i) => ({ key: `au-${i.id}`, kind: "authorization", href: `/biomedical/interventions/${i.id}`, code: String(i.code), label: String(i.title) })),
+    ...data.held.map((e) => ({ key: `ra-${e.id}`, kind: "authorization", href: `/biomedical/equipment/${e.id}#cycle-de-vie`, code: String(e.code), label: String(e.designation) })),
     ...data.toValidate.map((i) => ({ key: `iv-${i.id}`, kind: "intervention", href: `/biomedical/interventions/${i.id}`, code: String(i.code), label: String(i.title) })),
   ];
   const when = (iso: string) => {
@@ -364,6 +370,8 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       sub: `${r.code} · ${t("today.alertKind.reservation")}` })),
     ...data.suspended.map((i) => ({ key: `au-${i.id}`, kind: "authorization" as const, title: String(i.title), href: `/biomedical/interventions/${i.id}`, cta: t("today.dash.cta.handle"),
       sub: `${i.code} · ${t("today.decisionKind.authorization")}` })),
+    ...data.held.map((e) => ({ key: `ra-${e.id}`, kind: "authorization" as const, title: String(e.designation), href: `/biomedical/equipment/${e.id}#cycle-de-vie`, cta: t("today.dash.cta.handle"),
+      sub: `${e.code} · ${t("today.decisionKind.authorization")}` })),
     ...priorities.filter(isLate).map(actionFocus),
     ...lateMilestones.map((m) => ({ key: `m-${m.id}`, kind: "milestone" as const, title: String(m.title), href: `/projects/${m.project_id}?tab=planning`, cta: t("common.open"),
       sub: `${m.code} · ${when(String(m.due_date))}` })),
@@ -387,7 +395,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   ];
   const focus = candidates.slice(0, 3);
   const lateActions = priorities.filter(isLate).length;
-  const urgent = totals.reservations + data.suspended.length + lateActions + Math.max(totals.lateMilestones, lateMilestones.length)
+  const urgent = totals.reservations + data.suspended.length + data.held.length + lateActions + Math.max(totals.lateMilestones, lateMilestones.length)
     + decisions.length - data.toApprove.length - data.goNoGo.length + totals.toApprove + totals.goNoGo;
   const summary = candidates.length === 0 ? t("today.dash.summaryNone")
     : t("today.dash.summary", { n: candidates.length, urgent });

@@ -93,4 +93,37 @@ describe("cycle de vie équipement", () => {
     expect((await A(f.users.adminB, (tx) => tx`SELECT id FROM equipment_lifecycle_events WHERE equipment_id = ${eq}`)).length).toBe(0);
     expect((await sql`SELECT count(*)::int AS n FROM equipment_lifecycle_events WHERE equipment_id = ${eq}`)[0]!.n).toBe(10);
   });
+
+  it("équipement critique : la levée d'une réserve bloquante ne rétablit pas l'autorisation, réautorisation humaine motivée (0057)", async () => {
+    const hold = async () => (await sql`SELECT clinical_hold_reservation_id AS r FROM equipment WHERE id = ${eq}`)[0]!.r as string | null;
+    const reserve = async () => {
+      const r = randomUUID();
+      await A(f.users.techA, (tx) => tx`INSERT INTO reservations (id, tenant_id, project_id, equipment_id, title, is_blocking) VALUES (${r}, ${f.tenantA}, ${project}, ${eq}, '[FICTIF] Alarme défaillante', true)`);
+      return r;
+    };
+    const lift = (r: string) => A(cdp, (tx) => tx`UPDATE reservations SET status = 'levee', lift_evidence = '[FICTIF] Carte remplacée, essai OK' WHERE id = ${r}`);
+    // Non critique (moyenne) : comportement inchangé, aucune suspension posée
+    const r0 = await reserve();
+    expect(await hold()).toBeNull();
+    await lift(r0);
+    await expect(step(cdp, "autorise", { note: "x" })).rejects.toThrow(/étape non autorisée/);
+    // Critique : suspension posée par la réserve, conservée après levée
+    await asSystem((tx) => tx`UPDATE equipment SET criticality = 'vitale' WHERE id = ${eq}`);
+    const r1 = await reserve();
+    expect(await hold()).toBe(r1);
+    await expect(step(cdp, "autorise", { note: "x" })).rejects.toThrow(/réserve bloquante/);
+    await lift(r1);
+    expect(await hold()).toBe(r1);
+    // Jamais retirée à la main
+    await expect(A(f.users.adminA, (tx) => tx`UPDATE equipment SET clinical_hold_reservation_id = NULL, clinical_hold_at = NULL WHERE id = ${eq}`)).rejects.toThrow(/Suspension clinique/);
+    // Réautorisation : habilitée et motivée
+    await expect(step(f.users.techA, "autorise", { note: "x" })).rejects.toThrow(/personnes habilitées/);
+    await expect(step(cdp, "autorise")).rejects.toThrow(/décision motivée requise/);
+    await step(cdp, "autorise", { note: "Réserve levée, essais fonctionnels conformes : remise en exploitation [FICTIF]" });
+    expect(await hold()).toBeNull();
+    const [ev] = await sql`SELECT from_stage, decided_by FROM equipment_lifecycle_events WHERE equipment_id = ${eq} ORDER BY created_at DESC LIMIT 1`;
+    expect(ev).toMatchObject({ from_stage: "autorise", decided_by: cdp });
+    // Sans suspension, « Autorisé » → « Autorisé » reste interdit
+    await expect(step(cdp, "autorise", { note: "x" })).rejects.toThrow(/étape non autorisée/);
+  });
 });

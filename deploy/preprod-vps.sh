@@ -81,5 +81,7 @@ if [ "$MODE" != "--copie-prod" ] && [ "$EMPTY" = t ]; then
 fi
 dc up -d app
 for _ in $(seq 90); do curl -fsS http://127.0.0.1:41381/api/health >/dev/null 2>&1 && break; sleep 2; done
-curl -fsS http://127.0.0.1:41381/api/health && echo
+body=$(curl -fsS http://127.0.0.1:41381/api/health) && echo "$body"
+# Audit 2026-12 : la base doit avoir toutes les migrations du code en service
+printf '%s' "$body" | grep -q '"up_to_date":true' || { echo "Préproduction : base en retard sur le code (migrations.up_to_date ≠ true)"; exit 1; }
 echo "Préproduction prête : tunnel « ssh -L 41381:127.0.0.1:41381 root@<vps> » puis http://localhost:41381"
