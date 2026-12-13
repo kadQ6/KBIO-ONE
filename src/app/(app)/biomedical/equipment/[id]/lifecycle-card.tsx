@@ -20,14 +20,14 @@ export async function loadLifecycle(tx: Tx, id: string) {
   return { events, habilitated: !!h?.ok, evidence: { installation: ev("installation"), mes: ev("mes"), formation: ev("formation") } };
 }
 
-export async function LifecycleCard({ id, stage, status, blocked, hasSite, data, canEdit, today }: {
-  id: string; stage: LifecycleStage | null; status: string; blocked: boolean; hasSite: boolean; data: Awaited<ReturnType<typeof loadLifecycle>>; canEdit: boolean; today: string;
+export async function LifecycleCard({ id, stage, status, blocked, held = false, hasSite, data, canEdit, today }: {
+  id: string; stage: LifecycleStage | null; status: string; blocked: boolean; held?: boolean; hasSite: boolean; data: Awaited<ReturnType<typeof loadLifecycle>>; canEdit: boolean; today: string;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
   const cur = stageIndex(stage);
-  const next = nextStages(stage);
-  const ax = equipmentAxes(stage, status, blocked);
+  const next = nextStages(stage, held);
+  const ax = equipmentAxes(stage, status, blocked, held);
   return (
     <Card id="cycle-de-vie" className="mt-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -57,7 +57,7 @@ export async function LifecycleCard({ id, stage, status, blocked, hasSite, data,
       </ol>
       <div className="grid gap-4 lg:grid-cols-2">
         <div>
-          {canEdit && next.length > 0 ? <LifecycleForm key={stage ?? "none"} equipmentId={id} next={next} today={today} evidence={data.evidence} habilitated={data.habilitated} hasSite={hasSite} />
+          {canEdit && next.length > 0 ? <LifecycleForm key={`${stage ?? "none"}-${held}`} reauth={held && stage === "autorise"} equipmentId={id} next={next} today={today} evidence={data.evidence} habilitated={data.habilitated} hasSite={hasSite} />
             : !canEdit ? <p className="text-sm text-muted">{t("bio.lifecycle.readOnly")}</p> : null}
         </div>
         <div>

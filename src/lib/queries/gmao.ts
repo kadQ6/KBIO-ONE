@@ -60,7 +60,8 @@ export async function loadParc(tx: Tx, f: { base?: string | null; q?: string | n
   return tx`SELECT e.id, e.code, e.designation, e.family, e.manufacturer, e.model, e.serial_number, e.status, e.criticality, e.warranty_end, e.lifecycle_stage,
       s.name AS site_name, l.name AS location_name, p.code AS project_code, e.project_id,
       (SELECT min(next_due_on) FROM maintenance_plans mp WHERE mp.equipment_id = e.id AND mp.active) AS next_due,
-      EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked
+      EXISTS (SELECT 1 FROM reservations r WHERE r.equipment_id = e.id AND r.is_blocking AND r.status <> 'levee') AS blocked,
+      e.clinical_hold_reservation_id IS NOT NULL AS held
     FROM equipment e LEFT JOIN sites s ON s.id = e.site_id LEFT JOIN locations l ON l.id = e.location_id LEFT JOIN projects p ON p.id = e.project_id
     WHERE e.archived_at IS NULL
       AND ${f.base === "none" ? tx`e.project_id IS NULL` : f.base ? tx`e.project_id = ${f.base}` : tx`true`}

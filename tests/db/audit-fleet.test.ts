@@ -47,9 +47,21 @@ describe("audit 2026-12 : parc et achats", () => {
     // Réception ramenée sous le nombre d'équipements rattachés, ou supprimée : refusé
     await expect(A(f.users.adminA, (tx) => tx`UPDATE receipts SET quantity = 1 WHERE id = ${r2}`)).rejects.toThrow(/équipement\(s\) au parc rattaché\(s\)/);
     await expect(A(f.users.adminA, (tx) => tx`DELETE FROM receipts WHERE id = ${r1}`)).rejects.toThrow(/equipment_receipt_fk/);
-    // Archiver libère la place ; la date de réception reste lisible depuis l'équipement
+    // La date de réception reste lisible depuis l'équipement
     const [row] = await asSystem((tx) => tx`SELECT r.received_on::text AS d FROM equipment e JOIN receipts r ON r.id = e.receipt_id WHERE e.id = ${e1!.id}`);
     expect(row!.d).toBe("2026-09-30");
+  });
+
+  it("(9) l'archivage ne libère pas l'unité reçue : pas de nouvelle entrée au parc à sa place ; réactivation sans nouvelle place (0056)", async () => {
+    const [e] = await asSystem((tx) => tx`SELECT id FROM equipment WHERE receipt_id = ${r1}`);
+    await A(f.users.adminA, (tx) => tx`UPDATE equipment SET archived_at = now() WHERE id = ${e!.id}`);
+    await expect(addEq(r1)).rejects.toThrow(/unités reçues sur la (ligne de commande|réception) \(archivés compris\)/);
+    await expect(addEq(null)).rejects.toThrow(/unités reçues sur la ligne de commande \(archivés compris\)/);
+    // Une unité déjà archivée ne peut pas non plus être insérée au-delà du plafond
+    await expect(addEq(r1, { archived_at: new Date() })).rejects.toThrow(/archivés compris/);
+    // La réception ne descend pas sous ses équipements archivés
+    await expect(A(f.users.adminA, (tx) => tx`UPDATE receipts SET quantity = 0 WHERE id = ${r1}`)).rejects.toThrow(/archivés compris/);
+    await A(f.users.adminA, (tx) => tx`UPDATE equipment SET archived_at = NULL WHERE id = ${e!.id}`);
   });
 
   it("(7) un équipement archivé n'est pas recréé : même fabricant + modèle + n° de série refusé, réactivation possible", async () => {

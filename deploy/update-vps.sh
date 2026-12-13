@@ -19,8 +19,19 @@ echo "Mise à jour ${PREV:0:12} → ${NEW:0:12}"
 # Commit inscrit dans l'image (affiché par /api/health et Paramètres › Version)
 export GIT_SHA="$NEW"
 
+# Santé + schéma à jour (audit 2026-12) : /api/health répond 200 même si la base est en retard sur le code,
+# on exige donc aussi migrations.up_to_date = true. « lenient » (retour arrière vers une version antérieure au champ) :
+# seul un « false » explicite est refusé.
 wait_health() {
-  for _ in $(seq 90); do curl -fsS "$HEALTH" >/dev/null 2>&1 && return 0; sleep 2; done
+  local mode="${1:-strict}" body=""
+  for _ in $(seq 90); do
+    if body=$(curl -fsS "$HEALTH" 2>/dev/null); then
+      printf '%s' "$body" | grep -q '"up_to_date":true' && return 0
+      [ "$mode" = lenient ] && ! printf '%s' "$body" | grep -q '"up_to_date":false' && return 0
+    fi
+    sleep 2
+  done
+  echo "Santé non conforme : ${body:-aucune réponse} (migrations.up_to_date doit valoir true)"
   return 1
 }
 applied() { docker compose exec -T db psql -U kbio_owner -d kbio -Atc "SELECT name FROM schema_migrations ORDER BY name" 2>/dev/null || true; }
@@ -62,7 +73,7 @@ if docker image inspect "kbio-one:prev-${PREV:0:12}" >/dev/null 2>&1; then docke
 # Quelques essais : le port de l'ancien conteneur peut être libéré avec un léger retard
 STARTED=0
 for _ in 1 2 3; do docker compose up -d --no-build --remove-orphans && { STARTED=1; break; }; sleep 5; done
-if [ "$ROLLBACK_OK" = 1 ] && [ "$STARTED" = 1 ] && wait_health; then
+if [ "$ROLLBACK_OK" = 1 ] && [ "$STARTED" = 1 ] && wait_health lenient; then
   echo "Retour arrière terminé : version ${PREV:0:12} en service ($ADDED migration(s) annulée(s))."
 else
   echo "Retour arrière INCOMPLET. Restauration de la base depuis la sauvegarde d'avant mise à jour :"

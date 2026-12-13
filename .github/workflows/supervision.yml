@@ -3,6 +3,7 @@
 # coût maîtrisé si le dépôt devient privé (~720 min/mois). Pour une détection en quelques minutes : supervision externe
 # dédiée (voir docs/DEPLOYMENT.md). Contrôles, en lecture seule :
 #   - /api/health renvoie 200 et "status":"ok" (base et stockage), 3 essais espacés de 20 s avant de conclure à une panne ;
+#   - migrations.up_to_date ≠ false (base alignée sur le code en service) ;
 #   - /login renvoie 200 ;
 #   - le certificat HTTPS expire dans plus de 14 jours (renouvellement Let's Encrypt automatique bloqué sinon).
 # En cas d'échec, l'exécution échoue et GitHub envoie un e-mail (Paramètres GitHub → Notifications → Actions).
@@ -39,6 +40,15 @@ jobs:
             echo "Essai $i : HTTP ${code:-aucune réponse} ${json}"; [ "$i" -lt 3 ] && sleep 20
           done
           echo "::error title=K'BIO ONE indisponible::/api/health ne répond pas correctement après 3 essais"; exit 1
+      - name: Migrations à jour (migrations.up_to_date)
+        run: |
+          # Audit 2026-12 : /api/health répond 200 même si la base est en retard sur le code ; contrôle explicite
+          json=$(curl -sS --max-time 15 "$BASE_URL/api/health" || true)
+          if printf '%s' "$json" | grep -q '"up_to_date":false'; then
+            echo "::error title=Base en retard sur le code::$(printf '%s' "$json" | grep -o '"migrations":{[^}]*}')"; exit 1
+          fi
+          printf '%s' "$json" | grep -q '"up_to_date":true' || echo "::warning title=Migrations non contrôlables::version en service antérieure au champ migrations.up_to_date"
+          echo "OK"
       - name: Page de connexion (/login)
         run: |
           code=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code}' "$BASE_URL/login" || true)

@@ -2203,6 +2203,7 @@
       "noHistory": "No step recorded.",
       "readOnly": "Read only.",
       "humanDecision": "Human decision: you are authorised to approve clinical operation. No blocking reservation may be open.",
+      "reauthHelp": "Re-authorization after a reservation was lifted on critical equipment: authorized human decision, justification required.",
       "notHabilitated": "Authorisation reserved to an authorised person (management, administration or the project manager).",
       "needSite": "First set the equipment's assigned site (Edit).",
       "evidence": {
@@ -2248,7 +2249,8 @@
         "autorise_indisponible": "Authorized for use but technically unavailable: do not use clinically until the technical state is back to “In service”.",
         "en_service_non_autorise": "Marked “In service” without a use authorization: finish deployment or correct the technical state.",
         "autorisation_non_verifiee": "Technically available, but no clinical use authorization has been verified (legacy fleet): do not treat as authorized until an authorization is recorded.",
-        "reserve_bloquante": "Blocking reservation open: use verdict suspended until it is lifted."
+        "reserve_bloquante": "Blocking reservation open: use verdict suspended until it is lifted.",
+        "reautorisation_requise": "Critical equipment: reservation lifted, but use stays suspended until a new, justified authorization by an authorized person."
       },
       "notVerified": "Not verified",
       "notVerifiedShort": "Authorization not verified"
@@ -4789,6 +4791,7 @@
     "origin": "Origin",
     "originValue": "Order {ref}, line {line}",
     "receivedOn": "received {date}",
-    "noReceipt": "Receipt not identified"
+    "noReceipt": "Receipt not identified",
+    "archived": "archived"
   }
 }

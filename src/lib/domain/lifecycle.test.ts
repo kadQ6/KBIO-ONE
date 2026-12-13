@@ -42,7 +42,17 @@ describe("trois axes : déploiement, état technique, autorisation clinique", ()
     const { equipmentAxes } = await import("./lifecycle");
     expect(equipmentAxes("autorise", "en_service", true)).toEqual({ deployment: "termine", clinical: "suspendu", usable: "non", issues: ["reserve_bloquante"] });
     expect(equipmentAxes(null, "en_service", true)).toMatchObject({ usable: "non", issues: ["reserve_bloquante", "autorisation_non_verifiee"] });
-    // Réserve levée → verdict rétabli sans aucune écriture
+    // Équipement non critique : réserve levée → verdict rétabli sans aucune écriture
     expect(equipmentAxes("autorise", "en_service", false)).toMatchObject({ clinical: "autorise", usable: "oui" });
+  });
+
+  it("audit 2026-12 (0057) : équipement critique, réserve levée → suspendu jusqu'à réautorisation humaine", async () => {
+    const { equipmentAxes, isCritical } = await import("./lifecycle");
+    expect(equipmentAxes("autorise", "en_service", false, true)).toEqual({ deployment: "termine", clinical: "suspendu", usable: "non", issues: ["reautorisation_requise"] });
+    // Réserve encore ouverte : c'est elle qui est signalée
+    expect(equipmentAxes("autorise", "en_service", true, true)).toMatchObject({ clinical: "suspendu", issues: ["reserve_bloquante"] });
+    expect(nextStages("autorise", true)).toEqual(["autorise", "en_maintenance"]);
+    expect(nextStages("en_maintenance", true)).toEqual(["autorise"]);
+    expect([isCritical("vitale"), isCritical("haute"), isCritical("moyenne"), isCritical(null)]).toEqual([true, true, false, false]);
   });
 });

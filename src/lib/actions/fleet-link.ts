@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
+import { acquisitionFromOrder } from "@/lib/domain/money";
 import { mapError, type ActionState } from "./result";
 
 /**
@@ -15,20 +16,23 @@ export async function addReceivedToFleetAction(poLineId: string): Promise<Action
     await requireCapability("biomedical.edit");
     const id = z.uuid().parse(poLineId);
     const n = await dbAsCurrentUser(async (tx, u) => {
-      const [l] = await tx`SELECT l.id, l.designation, l.reference, round(l.unit_price * po.fx_rate, 2)::text AS value,
+      const [l] = await tx`SELECT l.id, l.designation, l.reference, l.unit_price::text AS unit_price, po.fx_rate::text AS fx_rate,
           po.project_id, p.currency AS project_currency, po.ordered_on::text AS ordered_on, po.reference AS po_ref
         FROM po_lines l JOIN purchase_orders po ON po.id = l.po_id JOIN projects p ON p.id = po.project_id WHERE l.id = ${id}`;
       if (!l) throw Object.assign(new Error("line"), { code: "FLEET_LINE" });
+      // Audit 2026-12 : arrondi selon les règles monétaires centralisées (0 décimale en DJF, XOF…), jamais 2 décimales en dur
+      const value = acquisitionFromOrder(l.unit_price as string, l.fx_rate as string | null, String(l.project_currency));
+      // Audit 2026-12 : un équipement archivé garde sa place sur la réception (l'archivage ne libère aucune unité reçue)
       // Places libres par réception, dans l'ordre chronologique
       const receipts = await tx`SELECT r.id, r.received_on::text AS received_on,
-          floor(r.quantity)::int - (SELECT count(*)::int FROM equipment e WHERE e.receipt_id = r.id AND e.archived_at IS NULL) AS free
+          floor(r.quantity)::int - (SELECT count(*)::int FROM equipment e WHERE e.receipt_id = r.id) AS free
         FROM receipts r WHERE r.po_line_id = ${id} ORDER BY r.received_on, r.created_at, r.id`;
       let budget = 50, created = 0;
       for (const r of receipts) {
         for (let i = 0; i < Number(r.free) && budget > 0; i++, budget--) {
           const [e] = await tx`INSERT INTO equipment (tenant_id, designation, model, project_id, acquisition_value, acquisition_currency, acquisition_basis,
               status, po_line_id, receipt_id, notes)
-            VALUES (${u.tenantId}, ${String(l.designation).slice(0, 300)}, ${(l.reference as string | null)?.slice(0, 200) ?? null}, ${l.project_id}, ${l.value},
+            VALUES (${u.tenantId}, ${String(l.designation).slice(0, 300)}, ${(l.reference as string | null)?.slice(0, 200) ?? null}, ${l.project_id}, ${value},
               ${l.project_currency}, 'commande_ht', 'en_stock', ${id}, ${r.id}, ${`Commande ${String(l.po_ref)} — réception du ${String(r.received_on)}`}) RETURNING id`;
           if (l.ordered_on) await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
             VALUES (${u.tenantId}, ${e!.id}, 'commande', ${l.ordered_on}, ${u.userId})`;

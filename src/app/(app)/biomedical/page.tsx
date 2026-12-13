@@ -176,7 +176,7 @@ export default async function BiomedicalPage({ searchParams }: { searchParams: P
                 {r.blocked ? <Badge tone="danger">{t("bio.equipment.blocked")}</Badge> : null}
                 {(() => {
                   // Autorisation clinique et déploiement affichés séparément de l'état technique (0045) ; parc historique = autorisation non vérifiée
-                  const ax = equipmentAxes((r.lifecycle_stage as LifecycleStage | null) ?? null, String(r.status), !!r.blocked);
+                  const ax = equipmentAxes((r.lifecycle_stage as LifecycleStage | null) ?? null, String(r.status), !!r.blocked, !!r.held);
                   const issues = <>{ax.issues.length > 0 && <span title={ax.issues.map((k) => t(`bio.axes.issue.${k}`)).join(" ")}><Badge tone="warn">{t("bio.axes.inconsistent")}</Badge></span>}</>;
                   if (!r.lifecycle_stage) return ax.usable === "non_verifie" ? <span title={t("bio.axes.issue.autorisation_non_verifiee")}><Badge tone="warn">{t("bio.axes.notVerifiedShort")}</Badge></span> : null;
                   return <>

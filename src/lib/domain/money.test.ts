@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findRate, parseLooseNumber, roundMoney } from "./money";
+import { acquisitionFromOrder, findRate, parseLooseNumber, roundMoney } from "./money";
 
 describe("parseLooseNumber", () => {
   it.each([
@@ -38,5 +38,15 @@ describe("findRate", () => {
   it("arrondi selon la devise", () => {
     expect(roundMoney("1234.567", "EUR").toString()).toBe("1234.57");
     expect(roundMoney("1234.567", "DJF").toString()).toBe("1235");
+  });
+});
+
+describe("acquisitionFromOrder (audit 2026-12)", () => {
+  it("PU × taux figé, arrondi selon la devise du projet (règles centralisées)", () => {
+    expect(acquisitionFromOrder("1000.6", "1", "DJF")).toBe("1001");
+    expect(acquisitionFromOrder("100", "177.721", "DJF")).toBe("17772");
+    expect(acquisitionFromOrder("99.995", "1", "EUR")).toBe("100.00");
+    expect(acquisitionFromOrder("10.005", null, "USD")).toBe("10.01");
+    expect(acquisitionFromOrder("1500", "655.957", "XOF")).toBe("983936");
   });
 });

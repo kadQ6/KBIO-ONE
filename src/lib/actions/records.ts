@@ -6,6 +6,7 @@ import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
 import type { Tx } from "@/lib/db";
 import type { ProjectType } from "@/lib/domain/enums";
 import { resolveFx } from "@/lib/queries/fx";
+import { currencyDecimals, roundMoney } from "@/lib/domain/money";
 import { PROJECT_TEMPLATES } from "@/lib/domain/projects";
 import { RECORD_DEFS, formDataToRecord, type RecordKind } from "@/lib/records/defs";
 import { mapError, zodFieldErrors, type ActionState } from "./result";
@@ -38,6 +39,20 @@ async function applyFx(tx: Tx, kind: RecordKind, data: Row, editId: string | nul
     if (cur && cur.currency === data.currency && (cur.d ?? null) === (data[col] ?? null)) return; // taux conservé
   }
   Object.assign(data, await resolveFx(tx, String(data.currency), String(p.currency), day));
+}
+
+/**
+ * Audit 2026-12 : valeur d'acquisition saisie arrondie selon les règles monétaires centralisées (devise saisie, sinon celle du projet).
+ * Sans devise connue, la base refuse la valeur (app.equipment_acquisition_defaults).
+ */
+async function roundAcquisition(tx: Tx, data: Row) {
+  if (data.acquisition_value === null || data.acquisition_value === undefined) return;
+  let ccy = data.acquisition_currency as string | null;
+  if (!ccy && data.project_id) {
+    const [p] = await tx`SELECT currency FROM projects WHERE id = ${data.project_id as string}`;
+    ccy = (p?.currency as string | undefined) ?? null;
+  }
+  if (ccy) data.acquisition_value = roundMoney(String(data.acquisition_value), ccy).toFixed(currencyDecimals(ccy));
 }
 
 /** Paiement corrigé : taux des affectations recalculés à la (nouvelle) date de paiement. */
@@ -100,6 +115,7 @@ export async function saveRecordAction(kind: RecordKind, _prev: ActionState, for
         return;
       }
       await applyFx(tx, kind, data, editId);
+      if (kind === "equipment") await roundAcquisition(tx, data);
       if (typeof id === "string" && id) {
         const res = await tx`UPDATE ${tx(def.table)} SET ${tx(data)} WHERE id = ${id} AND version = ${version}`;
         if (res.count === 0) throw new Error("VERSION_CONFLICT");

@@ -11,7 +11,9 @@ import { submitKeepingValues } from "@/lib/form";
 const lbl = "block space-y-1 text-sm";
 
 /** Étape suivante du cycle de vie : date, commentaire, preuve (intervention validée) selon l'étape. */
-export function LifecycleForm({ equipmentId, next, today, evidence, habilitated, hasSite }: {
+export function LifecycleForm({ equipmentId, next, today, evidence, habilitated, hasSite, reauth = false }: {
+  /** Suspension clinique (0057) : la réautorisation exige un commentaire motivé */
+  reauth?: boolean;
   equipmentId: string; next: LifecycleStage[]; today: string; habilitated: boolean; hasSite: boolean;
   evidence: Record<"installation" | "mes" | "formation", { value: string; label: string }[]>;
 }) {
@@ -19,6 +21,7 @@ export function LifecycleForm({ equipmentId, next, today, evidence, habilitated,
   const [stage, setStage] = useState<LifecycleStage>(next[0]!);
   const [state, action, pending] = useActionState(recordLifecycleStepAction.bind(null, equipmentId), undefined);
   const req = stageRequirement(stage);
+  const noteRequired = req === "note" || (reauth && stage === "autorise");
   const opts = req === "installation" || req === "mes" || req === "formation" ? evidence[req] : null;
   const blocked = (req === "habilitation" && !habilitated) || (req === "site" && !hasSite) || (opts !== null && opts.length === 0);
   return (
@@ -38,8 +41,9 @@ export function LifecycleForm({ equipmentId, next, today, evidence, habilitated,
             <option value="">—</option>{opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </Select></label>
       )}
-      <label className={lbl}><span className="font-medium">{t("bio.lifecycle.note")}{req === "note" ? " *" : ""}</span>
-        <Textarea id="lifecycle-note" name="note" rows={2} maxLength={2000} required={req === "note"} /></label>
+      <label className={lbl}><span className="font-medium">{t("bio.lifecycle.note")}{noteRequired ? " *" : ""}</span>
+        <Textarea id="lifecycle-note" name="note" rows={2} maxLength={2000} required={noteRequired} /></label>
+      {reauth && stage === "autorise" && <p className="text-xs text-muted">{t("bio.lifecycle.reauthHelp")}</p>}
       {req === "habilitation" && <p className="text-xs text-muted">{t(habilitated ? "bio.lifecycle.humanDecision" : "bio.lifecycle.notHabilitated")}</p>}
       {req === "site" && !hasSite && <p className="text-xs text-muted">{t("bio.lifecycle.needSite")}</p>}
       {opts !== null && opts.length === 0 && <p className="text-xs text-muted">{t(`bio.lifecycle.noEvidence.${req}`)}</p>}
