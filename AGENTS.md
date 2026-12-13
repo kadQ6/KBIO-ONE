@@ -22,7 +22,7 @@ Principes : un référentiel commun ; une information saisie une fois ; projet c
 ## 2. Stack proposée (choix initial modifiable par ADR)
 - Next.js App Router + TypeScript strict, React, Tailwind CSS, shadcn/ui ; composants accessibles.
 - PostgreSQL (Supabase recommandé), migrations SQL versionnées, RLS, Auth et Storage privé. Choisir une seule stratégie d'accès aux données cohérente avec RLS ; aucun secret serveur côté client.
-- Déploiement cible Vercel ; dev local documenté, staging distinct, CI lint/typecheck/tests/build.
+- Déploiement : VPS Hostinger auto-hébergé (Docker Compose, `deploy/`) ; Vercel abandonné (2026-12-13) ; dev local documenté, staging distinct, CI lint/typecheck/tests/build.
 - Zod pour validation ; React Hook Form ; tableaux filtrables/paginés ; exports XLSX via bibliothèque adaptée, PDF côté serveur.
 - PWA mobile ; IndexedDB pour brouillons/interventions hors ligne, synchronisation explicite, idempotence et gestion des conflits.
 - Jobs durables pour imports, OCR/extraction documentaire, synchronisations, rapports et alertes ; retries/backoff, quotas, journal d'erreurs. Ne pas dépendre d'une requête HTTP longue.

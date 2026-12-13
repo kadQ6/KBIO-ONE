@@ -14,4 +14,5 @@ Supabase Auth n'a pas pu être exécuté localement (images Docker bloquées par
 
 ## Conséquences
 - Les tests d'isolation (`tests/db`) tournent contre un vrai PostgreSQL.
-- Hébergement cible : Vercel (région UE) + PostgreSQL managé UE (Supabase ou autre).
+- Hébergement cible initial : Vercel (région UE) + PostgreSQL managé UE (Supabase ou autre).
+- Révision 2026-12-13 : hébergement réel sur VPS Hostinger (Docker Compose : application, PostgreSQL 16, tâches planifiées) ; Vercel abandonné, projet déconnecté du dépôt et `vercel.json` retiré.

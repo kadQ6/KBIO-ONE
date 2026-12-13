@@ -1,18 +1,20 @@
 # Déploiement, exploitation et intégrations
 
-> Aucun déploiement production sans validation explicite. Rien de ce document n'a encore été exécuté sur une infrastructure réelle
-> (accès Vercel / PostgreSQL / stockage non fournis).
+> Aucun déploiement production sans validation explicite.
+> **Hébergement en service : VPS Hostinger, auto-hébergé avec Docker (§ 8).** Vercel n'est plus utilisé (2026-12-13) : le projet Vercel
+> a été déconnecté du dépôt et `vercel.json` retiré. Les § 1 à 3 décrivent les étapes génériques (base, variables, amorçage) ; sur le VPS,
+> le script d'installation du § 8 les exécute.
 
 ## 1. Prérequis
 | Élément | Choix cible | État |
 |---|---|---|
-| Hébergement | Vercel, région UE (`vercel.json` : `cdg1`) | ⛔ accès non fourni |
-| Base | PostgreSQL ≥ 15 managé UE (Neon, Supabase, Scaleway…) avec `citext`, `unaccent` | ⛔ non fournie |
+| Hébergement | VPS Hostinger, Docker Compose (`deploy/docker-compose.yml`), voir § 8 | ✅ en service (one.kbio-conseil.com) |
+| Base | PostgreSQL 16 dans Docker sur le VPS (volume `kbio-one_db_data`) ; une base managée (≥ 15, `citext`, `unaccent`) reste possible | ✅ en service |
 | Pièces / originaux | Stockage objet S3 ou compatible (`STORAGE_DRIVER=s3`) | ✅ adaptateur prêt (testé contre un serveur S3 local) ; ⛔ bucket et identifiants non fournis |
 | Messagerie | Hostinger IMAP/SMTP (par utilisateur, dans l'application) | ✅ prêt, non testé sur le serveur réel |
 | IA | Anthropic Claude (`ANTHROPIC_API_KEY`) | ✅ prêt, désactivé par défaut, non testé contre l'API réelle |
 
-## 2. Variables (Vercel → Settings → Environment Variables)
+## 2. Variables (VPS : `deploy/.env`, généré par `install-vps.sh`)
 Obligatoires : `DATABASE_URL` (de préférence le rôle applicatif `kbio_app`, voir ci-dessous ; l'application bascule en `app_authenticated` sous RLS, ou `kbio_system` pour les tâches système), `APP_URL`,
 `CONNECTOR_SECRET_KEY` (`openssl rand -base64 32`), `CRON_SECRET` (`openssl rand -hex 32`).
 Stockage : `STORAGE_DRIVER=s3`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` ; pour un fournisseur compatible `S3_ENDPOINT` (+ `S3_FORCE_PATH_STYLE=1` si requis) ; optionnels `S3_PREFIX`, `S3_SSE=AES256`.
@@ -41,10 +43,10 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
    (`--allow-additional-tenant` pour un espace supplémentaire), si l'identifiant est pris, et, en production (`NODE_ENV=production` ou `APP_URL` en https),
    si des données [FICTIF] sont présentes ou si l'adresse est une adresse de démonstration. Opération journalisée (audit, source `bootstrap`).
    Les autres entités et membres se créent ensuite dans Paramètres.
-4. Déployer (`vercel deploy` → vérifier → `vercel deploy --prod` après accord).
+4. Déployer après accord : sur le VPS, `bash /root/kbio-install.sh` (installation ou mise à jour, § 8).
 5. Vérifier : `GET /api/health` → `{"status":"ok","db":"ok"}` ; en-têtes (`curl -I`) : CSP, HSTS, X-Frame-Options ; connexion ; 404 réel.
-6. Tâches planifiées (`vercel.json`) : Vercel envoie `Authorization: Bearer $CRON_SECRET`.
-   `maintenance` quotidienne ; `mail` toutes les 15 min (**offre Pro requise** ; en Hobby, une exécution par jour maximum : adapter la fréquence ou utiliser un planificateur externe).
+6. Tâches planifiées : service `cron` de `deploy/docker-compose.yml`, qui appelle l'application avec `Authorization: Bearer $CRON_SECRET` :
+   `/api/cron/mail` toutes les 15 min, `/api/cron/maintenance` environ une fois par jour (toutes les 96 exécutions).
 
 ## 3 bis. Stockage objet
 - Bucket **privé** (accès public bloqué), région UE ; versionnage du bucket recommandé (protection contre l'écrasement/suppression).
@@ -77,7 +79,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
 
 ## 7. Blocages avant production
 1. Bucket S3 (ou compatible) et identifiants : à créer ; puis migrer les pièces de staging avec `storage-sync.ts`.
-2. Accès Vercel et base PostgreSQL de staging.
+2. Préproduction : `deploy/preprod-vps.sh` (§ Préproduction isolée).
 3. Essai réel Hostinger et Anthropic par l'utilisateur (identifiants, coût).
 
 ## 8. Auto-hébergement sur le VPS Hostinger (one.kbio-conseil.com)
