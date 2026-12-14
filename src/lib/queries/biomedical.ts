@@ -10,7 +10,7 @@ export async function loadIntervention(tx: Tx, id: string) {
     LEFT JOIN sites s ON s.id = i.site_id LEFT JOIN users lu ON lu.id = i.lead_id LEFT JOIN users vu ON vu.id = i.validated_by
     LEFT JOIN users au ON au.id = i.authorized_by WHERE i.id = ${id}`;
   if (!itv) return null;
-  const [equipment, measurements, attendees, reservations, signatures, photos, reports, parts, workers, checklists, checkItems, tools, partReservations] = await Promise.all([
+  const [equipment, measurements, attendees, reservations, signatures, photos, documents, reports, parts, workers, checklists, checkItems, tools, partReservations] = await Promise.all([
     tx`SELECT ie.id, ie.result, ie.notes, e.id AS equipment_id, e.code, e.designation, e.manufacturer, e.model, e.serial_number
        FROM intervention_equipment ie JOIN equipment e ON e.id = ie.equipment_id WHERE ie.intervention_id = ${id} ORDER BY e.code`,
     tx`SELECT m.*, e.code AS equipment_code FROM measurements m LEFT JOIN equipment e ON e.id = m.equipment_id WHERE m.intervention_id = ${id} ORDER BY m.measured_at, m.label`,
@@ -21,6 +21,8 @@ export async function loadIntervention(tx: Tx, id: string) {
     tx`SELECT id, signer_name, signer_role, image_png, sha256, signed_at FROM signatures WHERE intervention_id = ${id} ORDER BY signed_at`,
     tx`SELECT ph.id, ph.caption, d.id AS document_id, d.filename, d.mime_type, d.storage_key FROM intervention_photos ph JOIN documents d ON d.id = ph.document_id
        WHERE ph.intervention_id = ${id} ORDER BY ph.created_at`,
+    tx`SELECT x.id, x.caption, d.id AS document_id, d.filename FROM intervention_documents x JOIN documents d ON d.id = x.document_id
+       WHERE x.intervention_id = ${id} ORDER BY x.created_at`,
     tx`SELECT r.report_no, r.intervention_status, r.created_at, r.document_id, u.full_name AS author FROM intervention_reports r LEFT JOIN users u ON u.id = r.created_by
        WHERE r.intervention_id = ${id} ORDER BY r.report_no DESC`,
     tx`SELECT sm.quantity, sm.moved_on, p.reference, p.designation, p.unit FROM stock_movements sm JOIN parts p ON p.id = sm.part_id
@@ -35,6 +37,6 @@ export async function loadIntervention(tx: Tx, id: string) {
     tx`SELECT r.id, r.status, r.quantity::float AS quantity, r.consumed::float AS consumed, r.needed_on, r.note, p.reference, p.designation, p.unit
        FROM part_reservations r JOIN parts p ON p.id = r.part_id WHERE r.intervention_id = ${id} ORDER BY (r.status <> 'active'), p.reference`,
   ]);
-  return { itv, equipment, measurements, attendees, reservations, signatures, photos, reports, parts, workers, checklists, checkItems, tools, partReservations };
+  return { itv, equipment, measurements, attendees, reservations, signatures, photos, documents, reports, parts, workers, checklists, checkItems, tools, partReservations };
 }
 export type InterventionDetail = NonNullable<Awaited<ReturnType<typeof loadIntervention>>>;

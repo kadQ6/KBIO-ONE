@@ -2093,6 +2093,8 @@
       "reservationTitle": "Reservation title",
       "photos": "Photos",
       "addPhoto": "Add photo",
+      "documents": "Documents (PDF)",
+      "addDocument": "Add PDF",
       "caption": "Caption",
       "signatures": "Signatures",
       "sign": "Sign",
@@ -2182,6 +2184,7 @@
       "resultRequired": "Enter the technical result before completing.",
       "unknownCode": "Unknown equipment code.",
       "badImage": "Image expected (JPEG, PNG or WebP, 10 MB max).",
+      "badPdf": "PDF expected (20 MB max).",
       "archivedDuplicate": "This equipment already exists in the archived fleet: reactivate it instead of recreating it.",
       "acquisitionCurrency": "Acquisition value currency required for equipment without a project."
     },

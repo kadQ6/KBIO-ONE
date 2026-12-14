@@ -4,7 +4,7 @@ import { isoDay } from "@/lib/utils";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import {
-  AddEquipmentByCode, AddSignature, AuthorizePanel, BioDelete, GenerateReport, InterventionStatusButtons, PhotoUpload,
+  AddEquipmentByCode, AddSignature, AuthorizePanel, BioDelete, DocumentUpload, GenerateReport, InterventionStatusButtons, PhotoUpload,
 } from "@/components/biomedical/bio-client";
 import { ChecklistItemForm, GmaoDelete, ReleaseReservation, StartChecklist } from "@/components/gmao/gmao-client";
 import { DataTable } from "@/components/list/data-table";
@@ -274,6 +274,21 @@ export default async function InterventionPage({ params }: { params: Promise<{ i
               <a href={`/documents/${p.document_id}?inline=1`} target="_blank" rel="noopener noreferrer"><img src={`/documents/${p.document_id}?inline=1`} alt={String(p.caption ?? p.filename)} className="h-28 w-40 rounded border border-border object-cover" /></a>
               <figcaption className="flex items-center justify-between gap-1 text-xs text-muted"><span className="truncate">{String(p.caption ?? "")}</span>{canEdit && <BioDelete kind="photo" id={String(p.id)} />}</figcaption>
             </figure>))}</div>
+        )}
+      </section>
+
+      <section id="documents" className="mb-6 scroll-mt-20">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">{t("bio.itv.documents")}</h2>
+          {canEdit && <DocumentUpload interventionId={id} />}
+        </div>
+        {data.documents.length === 0 ? <p className="text-sm text-muted">—</p> : (
+          <ul className="space-y-1 text-sm">{data.documents.map((d) => (
+            <li key={String(d.id)} className="flex flex-wrap items-center gap-2">
+              <a href={`/documents/${d.document_id}?inline=1`} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">{String(d.caption || d.filename)}</a>
+              {d.caption ? <span className="text-xs text-muted">{String(d.filename)}</span> : null}
+              {canEdit && <BioDelete kind="document" id={String(d.id)} />}
+            </li>))}</ul>
         )}
       </section>
 

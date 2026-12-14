@@ -17,6 +17,9 @@ const securityHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["postgres"],
+  // Téléversements par Server Action (photos 10 Mo, PDF et imports 20 Mo : MAX_UPLOAD_BYTES) : la limite par défaut (1 Mo)
+  // refusait tout fichier plus gros. 21 Mo laissent la marge du multipart ; nginx plafonne à 25 Mo (deploy/nginx-*.conf).
+  experimental: { serverActions: { bodySizeLimit: "21mb" } },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

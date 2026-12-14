@@ -231,7 +231,7 @@ export async function linkProjectEquipmentAction(projectId: string, code: string
 }
 
 const DELETABLE = { interventionEquipment: "intervention_equipment", measurement: "measurements", attendee: "training_attendees", photo: "intervention_photos",
-  projectEquipment: "equipment", equipmentDocument: "equipment_documents", plan: "maintenance_plans" } as const;
+  document: "intervention_documents", projectEquipment: "equipment", equipmentDocument: "equipment_documents", plan: "maintenance_plans" } as const;
 
 export async function deleteBioRowAction(kind: keyof typeof DELETABLE, id: string, extra?: string): Promise<ActionState> {
   try {
@@ -326,6 +326,35 @@ export async function uploadInterventionPhotoAction(interventionId: string, form
       const docId = await storeDocument(tx, u.tenantId, buf, name, img.mime, "photo_intervention");
       if (!docId) return false;
       await tx`INSERT INTO intervention_photos (tenant_id, intervention_id, document_id, caption) VALUES (${u.tenantId}, ${i}, ${docId}, ${caption})
+               ON CONFLICT (intervention_id, document_id) DO NOTHING`;
+      return true;
+    });
+    if (!ok) return { error: "errors.forbidden" };
+    revalidateBio(null, i);
+    return { ok: true };
+  } catch (e) {
+    return mapError(e);
+  }
+}
+
+/** Document PDF d'intervention (PV signé, fiche scannée…). Idempotent comme les photos. */
+export async function uploadInterventionDocumentAction(interventionId: string, form: FormData): Promise<ActionState> {
+  try {
+    await requireCapability("biomedical.edit");
+    const i = uuid.parse(interventionId);
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "bio.err.badPdf" };
+    if (file.size > MAX_UPLOAD_BYTES) return { error: "business.import.tooLarge" };
+    const buf = Buffer.from(await file.arrayBuffer());
+    if (detectKind(file.name, buf) !== "pdf") return { error: "bio.err.badPdf" };
+    const caption = z.string().trim().max(300).nullish().parse(form.get("caption")) || null;
+    const ok = await dbAsCurrentUser(async (tx, u) => {
+      const [itv] = await tx`SELECT id FROM interventions WHERE id = ${i}`;
+      if (!itv) return false;
+      const name = `${path.basename(file.name, path.extname(file.name)).slice(0, 200) || "document"}.pdf`;
+      const docId = await storeDocument(tx, u.tenantId, buf, name, "application/pdf", "document_intervention");
+      if (!docId) return false;
+      await tx`INSERT INTO intervention_documents (tenant_id, intervention_id, document_id, caption) VALUES (${u.tenantId}, ${i}, ${docId}, ${caption})
                ON CONFLICT (intervention_id, document_id) DO NOTHING`;
       return true;
     });
