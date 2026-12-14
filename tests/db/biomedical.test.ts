@@ -4,7 +4,7 @@ import type { Tx } from "../../src/lib/db/context";
 import { asSystem, asUser, createFixture, sql, type Fixture } from "./helpers";
 
 let f: Fixture;
-let cdp: string, tech2: string, project: string, eq: string, plan: string;
+let cdp: string, tech2: string, project: string, eq: string, plan: string, pdfDoc: string;
 const itv = randomUUID(), clientUuid = randomUUID();
 const A = <T,>(u: string, fn: (tx: Tx) => Promise<T>) => asUser(u, f.tenantA, fn);
 const PNG = "data:image/png;base64,iVBORw0KGgo=";
@@ -78,6 +78,24 @@ describe("intervention", () => {
       .rejects.toThrow(/row-level security/);
   });
 
+  it("document PDF : lisible par les membres du projet via l'intervention ; ni non-membre ni autre espace", async () => {
+    pdfDoc = randomUUID();
+    const hash = randomUUID().replace(/-/g, "").padEnd(64, "0");
+    // Document sans auteur : seule la règle « rattaché à une intervention visible » peut l'ouvrir au technicien
+    await asSystem((tx) => tx`INSERT INTO documents (id, tenant_id, filename, mime_type, size_bytes, sha256, storage_key, category)
+      VALUES (${pdfDoc}, ${f.tenantA}, 'pv [FICTIF].pdf', 'application/pdf', 10, ${hash}, ${`${f.tenantA}/${hash}`}, 'document_intervention')`);
+    const seeDoc = (u: string, t = f.tenantA) => asUser(u, t, async (tx) => (await tx`SELECT count(*)::int AS n FROM documents WHERE id = ${pdfDoc}`)[0]!.n as number);
+    expect(await seeDoc(f.users.techA)).toBe(0);
+    await expect(A(tech2, (tx) => tx`INSERT INTO intervention_documents (tenant_id, intervention_id, document_id) VALUES (${f.tenantA}, ${itv}, ${pdfDoc})`))
+      .rejects.toThrow(/row-level security/);
+    await A(f.users.techA, (tx) => tx`INSERT INTO intervention_documents (tenant_id, intervention_id, document_id, caption) VALUES (${f.tenantA}, ${itv}, ${pdfDoc}, 'PV signé')`);
+    expect(await seeDoc(f.users.techA)).toBe(1);
+    expect(await seeDoc(tech2)).toBe(0);
+    expect(await seeDoc(f.users.adminB, f.tenantB)).toBe(0);
+    const [r] = await A(tech2, (tx) => tx`SELECT count(*)::int AS n FROM intervention_documents WHERE document_id = ${pdfDoc}`);
+    expect(r!.n).toBe(0);
+  });
+
   it("mesures : critère seulement avec sa source ; conformité calculée", async () => {
     await expect(A(f.users.techA, (tx) => tx`INSERT INTO measurements (tenant_id, intervention_id, label, value, unit, min_value)
       VALUES (${f.tenantA}, ${itv}, 'Pureté O2', 94, '%', 93)`)).rejects.toThrow(/check/i);
@@ -100,6 +118,7 @@ describe("intervention", () => {
     expect(i!.validated_by).toBe(cdp);
     await expect(A(cdp, (tx) => tx`UPDATE interventions SET work_done = 'modifié' WHERE id = ${itv}`)).rejects.toThrow(/non modifiable/);
     await expect(A(f.users.techA, (tx) => tx`INSERT INTO training_attendees (tenant_id, intervention_id, full_name) VALUES (${f.tenantA}, ${itv}, 'X')`)).rejects.toThrow(/non modifiable/);
+    await expect(A(f.users.techA, (tx) => tx`DELETE FROM intervention_documents WHERE document_id = ${pdfDoc}`)).rejects.toThrow(/non modifiable/);
     const [p] = await A(cdp, (tx) => tx`SELECT last_done_on::text, next_due_on::text FROM maintenance_plans WHERE id = ${plan}`);
     expect(p).toEqual({ last_done_on: "2026-11-21", next_due_on: "2027-11-21" });
   });

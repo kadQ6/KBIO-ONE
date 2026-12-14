@@ -2093,6 +2093,8 @@
       "reservationTitle": "Intitulé de la réserve",
       "photos": "Photos",
       "addPhoto": "Ajouter une photo",
+      "documents": "Documents (PDF)",
+      "addDocument": "Ajouter un PDF",
       "caption": "Légende",
       "signatures": "Signatures",
       "sign": "Signer",
@@ -2182,6 +2184,7 @@
       "resultRequired": "Renseignez le résultat technique avant de terminer.",
       "unknownCode": "Code équipement inconnu.",
       "badImage": "Image attendue (JPEG, PNG ou WebP, 10 Mo max).",
+      "badPdf": "PDF attendu (20 Mo max).",
       "archivedDuplicate": "Cet équipement existe déjà au parc archivé : réactivez-le au lieu de le recréer.",
       "acquisitionCurrency": "Devise de la valeur d'acquisition requise pour un équipement sans projet."
     },

@@ -13,7 +13,7 @@ import type { Option } from "@/components/records/record-form";
 import {
   addInterventionEquipmentAction, addSignatureAction, authorizeInterventionAction, confirmEquipmentImportAction, deleteBioRowAction,
   generateReportAction, linkProjectEquipmentAction, previewEquipmentImportAction, setInterventionStatusAction, uploadEquipmentFileAction,
-  uploadInterventionPhotoAction, type EquipmentPreview,
+  uploadInterventionDocumentAction, uploadInterventionPhotoAction, type EquipmentPreview,
 } from "@/lib/actions/biomedical";
 import { EQUIPMENT_FIELDS, SIGNER_ROLES, type EquipmentMapping } from "@/lib/domain/biomedical";
 
@@ -216,6 +216,23 @@ export function PhotoUpload({ interventionId }: { interventionId: string }) {
       <Input type="file" name="file" accept="image/jpeg,image/png,image/webp" capture="environment" required className="h-9 max-w-64" aria-label={t("bio.itv.addPhoto")} />
       <Input name="caption" placeholder={t("bio.itv.caption")} aria-label={t("bio.itv.caption")} className="h-9 w-48" maxLength={300} />
       <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("bio.itv.addPhoto")}</Button>
+      <ActionError state={state} />
+    </form>
+  );
+}
+
+export function DocumentUpload({ interventionId }: { interventionId: string }) {
+  const t = useTranslations();
+  const { pending, state, run } = useRun();
+  const formRef = useRef<HTMLFormElement>(null);
+  return (
+    <form ref={formRef} className="flex flex-wrap items-center gap-2" onSubmit={(e) => {
+      e.preventDefault(); const fd = new FormData(e.currentTarget);
+      run(() => uploadInterventionDocumentAction(interventionId, fd), () => formRef.current?.reset());
+    }}>
+      <Input type="file" name="file" accept="application/pdf,.pdf" required className="h-9 max-w-64" aria-label={t("bio.itv.addDocument")} />
+      <Input name="caption" placeholder={t("bio.itv.caption")} aria-label={t("bio.itv.caption")} className="h-9 w-48" maxLength={300} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>{t("bio.itv.addDocument")}</Button>
       <ActionError state={state} />
     </form>
   );
