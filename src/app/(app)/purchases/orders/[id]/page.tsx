@@ -10,6 +10,7 @@ import { requirePage } from "@/lib/auth/guards";
 import { can } from "@/lib/auth/permissions";
 import { dbAsCurrentUser } from "@/lib/auth/session";
 import { loadOptions } from "@/lib/queries/options";
+import { loadSiteChoices } from "@/lib/queries/clients";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
 import { ThreeWayCard } from "./three-way";
@@ -66,13 +67,13 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       WHERE e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
     // Dossier : paiements rattachés (RLS finances), sites et emplacements pour la destination des lignes
     const payments = seeFinance ? await tx`SELECT id, paid_on::text AS paid_on, amount::text AS amount, method, reference FROM payments WHERE po_id = ${id} ORDER BY paid_on, created_at` : [];
-    const siteOpts = await loadOptions(tx, ["sites"], { projectId: String(po.project_id) });
+    const sites = await loadSiteChoices(tx, String(po.project_id));
     const locations = await tx`SELECT l.id AS value, l.name AS label, l.site_id AS site FROM locations l JOIN sites s ON s.id = l.site_id
       WHERE l.archived_at IS NULL AND s.archived_at IS NULL ORDER BY l.name LIMIT 2000`;
     // Pièces du dossier (devis, BC, factures, preuves de paiement, transport, colisage, BL) : propositions pré-remplies
     const docs = await loadPoDocuments(tx, id, po, { finance: seeFinance, financeEdit: can(user.role, "finance.edit"), edit: can(user.role, "purchases.edit") });
     const ai = await aiStatus(tx);
-    return { po, lines, receipts, invoices, billed, options, invLines, fleet, payments, sites: siteOpts.sites ?? [], locations, docs, ai };
+    return { po, lines, receipts, invoices, billed, options, invLines, fleet, payments, sites, locations, docs, ai };
   });
   if (!data) notFound();
   const { po } = data;
@@ -115,7 +116,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         <div id="commande-lignes" className="scroll-mt-20">
           <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} hideReceive />
         </div>
-        <DestinationTable lines={data.lines as R[]} sites={data.sites} locations={data.locations.map((l) => ({ value: String(l.value), label: String(l.label), site: String(l.site) }))}
+        <DestinationTable lines={data.lines as R[]} sites={data.sites} projectId={String(po.project_id)} locations={data.locations.map((l) => ({ value: String(l.value), label: String(l.label), site: String(l.site) }))}
           canEdit={canEdit && !cancelled} />
       </Section>
 

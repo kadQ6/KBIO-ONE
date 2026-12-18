@@ -993,7 +993,19 @@
       "piece": "Received file",
       "pv": "Report",
       "lien": "External link"
-    }
+    },
+    "clients": "Clients",
+    "clientsHint": "Each client, its projects and the execution sites of each project. A client can have several projects, each with its own sites.",
+    "clientProjects": "{count, plural, =0 {no project} one {# project} other {# projects}}",
+    "clientSites": "{count, plural, =0 {no site} one {# site} other {# sites}}",
+    "noProjectSites": "No execution site linked",
+    "ownSites": "Client sites outside projects",
+    "noClientProject": "No project for this client.",
+    "newClientSite": "Site for this client",
+    "orphanSites": "Sites to assign (no client, no project)",
+    "orphanSitesHint": "Open a site to choose its organisation, or link it to the relevant project above.",
+    "notClientKind": "“Client” type not ticked",
+    "emptyClients": "No client. Tick the “Client” type on an organisation or set it as a project's client."
   },
   "projects": {
     "title": "Projects",
@@ -4840,7 +4852,16 @@
       "site": "Destination site",
       "location": "Location",
       "none": "Destination to be set",
-      "anyLocation": "Whole site"
+      "anyLocation": "Whole site",
+      "groupProject": "Project {code} sites",
+      "groupClient": "Other sites of client {client}",
+      "groupOther": "Client {client}",
+      "groupNone": "Sites with no client or project",
+      "context": "Client: {client} · project {code}. Project sites are listed first.",
+      "noClient": "Project {code} has no client set.",
+      "noProjectSites": "No execution site is linked to this project yet.",
+      "manageSites": "Manage project sites",
+      "clients": "Clients and sites"
     },
     "pay": {
       "amount": "Amount ({currency})",

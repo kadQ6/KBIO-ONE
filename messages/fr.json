@@ -993,7 +993,19 @@
       "piece": "Pièce reçue",
       "pv": "PV",
       "lien": "Lien externe"
-    }
+    },
+    "clients": "Clients",
+    "clientsHint": "Chaque client, ses projets et les sites d'exécution de chaque projet. Un client peut porter plusieurs projets, chacun avec ses sites.",
+    "clientProjects": "{count, plural, =0 {aucun projet} one {# projet} other {# projets}}",
+    "clientSites": "{count, plural, =0 {aucun site} one {# site} other {# sites}}",
+    "noProjectSites": "Aucun site d'exécution associé",
+    "ownSites": "Sites du client hors projet",
+    "noClientProject": "Aucun projet pour ce client.",
+    "newClientSite": "Site pour ce client",
+    "orphanSites": "Sites à rattacher (ni client ni projet)",
+    "orphanSitesHint": "Ouvrez un site pour lui choisir une organisation, ou associez-le au projet concerné ci-dessus.",
+    "notClientKind": "type « Client » non coché",
+    "emptyClients": "Aucun client. Cochez le type « Client » sur une organisation ou désignez-la client d'un projet."
   },
   "projects": {
     "title": "Projets",
@@ -4840,7 +4852,16 @@
       "site": "Site de destination",
       "location": "Emplacement",
       "none": "Destination à définir",
-      "anyLocation": "Tout le site"
+      "anyLocation": "Tout le site",
+      "groupProject": "Sites du projet {code}",
+      "groupClient": "Autres sites du client {client}",
+      "groupOther": "Client {client}",
+      "groupNone": "Sites sans client ni projet",
+      "context": "Client : {client} · projet {code}. Les sites du projet sont proposés en premier.",
+      "noClient": "Projet {code} sans client renseigné.",
+      "noProjectSites": "Aucun site d'exécution n'est encore associé à ce projet.",
+      "manageSites": "Gérer les sites du projet",
+      "clients": "Clients et sites"
     },
     "pay": {
       "amount": "Montant ({currency})",
