@@ -59,7 +59,8 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
     const options = await loadOptions(tx, ["suppliers"]);
     // Interconnexion parc : équipements créés depuis les lignes de cette commande, archivés compris (ils gardent leur unité reçue) (RLS : visibles selon les droits biomédicaux)
     const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage, e.serial_number, e.storage_location, e.delivered_on::text AS delivered_on, e.delivered_to,
-        s.name AS site_name, e.archived_at IS NOT NULL AS archived FROM equipment e LEFT JOIN sites s ON s.id = e.site_id
+        s.name AS site_name, r.received_on::text AS received_on, e.archived_at IS NOT NULL AS archived FROM equipment e LEFT JOIN sites s ON s.id = e.site_id
+      LEFT JOIN receipts r ON r.id = e.receipt_id
       WHERE e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
     // Dossier : paiements rattachés (RLS finances), sites et emplacements pour la destination des lignes
     const payments = seeFinance ? await tx`SELECT id, paid_on::text AS paid_on, amount::text AS amount, method, reference FROM payments WHERE po_id = ${id} ORDER BY paid_on, created_at` : [];
@@ -79,7 +80,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const totalTtc = data.lines.reduce((a, l) => a.plus(D(String(l.quantity)).mul(String(l.unit_price)).mul(D(100).plus(String(l.tax_pct)).div(100))), D(0));
   const fleet: FleetRow[] = data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id), serial: (e.serial_number as string | null) ?? null,
     storage: (e.storage_location as string | null) ?? null, deliveredOn: (e.delivered_on as string | null) ?? null, deliveredTo: (e.delivered_to as string | null) ?? null,
-    stage: (e.lifecycle_stage as string | null) ?? null, site: (e.site_name as string | null) ?? null, archived: !!e.archived }));
+    stage: (e.lifecycle_stage as string | null) ?? null, site: (e.site_name as string | null) ?? null, archived: !!e.archived, receivedOn: (e.received_on as string | null) ?? null }));
   const dossier = dossierSteps({
     status: String(po.status), totalTtc: totalTtc.toFixed(2),
     paid: seeFinance ? data.payments.reduce((a, p) => a.plus(String(p.amount)), D(0)).toFixed(2) : null,

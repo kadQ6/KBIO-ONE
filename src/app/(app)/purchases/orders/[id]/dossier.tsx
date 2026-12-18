@@ -12,7 +12,7 @@ import { DeliverForm, DestinationSelect, PaymentForm, StockForm } from "./dossie
 type R = Record<string, unknown>;
 type Opt = { value: string; label: string };
 export type FleetRow = { id: string; code: string; lineId: string; serial: string | null; storage: string | null; deliveredOn: string | null; deliveredTo: string | null;
-  stage: string | null; site: string | null; archived: boolean };
+  stage: string | null; site: string | null; archived: boolean; receivedOn: string | null };
 
 /** Bandeau des 7 étapes + bouton unique vers l'étape en cours. */
 export async function DossierBar({ steps, current }: { steps: DossierStep[]; current: DossierStepKey | null }) {
@@ -115,7 +115,7 @@ export async function ReceiveBlock({ lines, fleet, receivable, canEdit, canAddFl
   const t = await getTranslations();
   const fmt = await getFormatter();
   return (
-    <table className="w-full text-sm">
+    <table id="commande-parc" className="w-full text-sm">
       <thead><tr className="text-left text-xs text-muted"><th className="py-1">#</th><th className="py-1">{t("fields.designation")}</th>
         <th className="py-1 text-right">{t("finance.po.ordered")}</th><th className="py-1 pr-4 text-right">{t("finance.po.received")}</th><th className="py-1">{t("fleet.inFleet")}</th><th /></tr></thead>
       <tbody className="divide-y divide-border">
@@ -124,13 +124,15 @@ export async function ReceiveBlock({ lines, fleet, receivable, canEdit, canAddFl
           const eqs = fleet.filter((e) => e.lineId === l.id);
           const todo = Math.floor(r) - eqs.length;
           return (
-            <tr key={String(l.id)}>
+            <tr key={String(l.id)} data-line={Number(l.line_no)}>
               <td className="py-1.5 text-xs text-muted">{String(l.line_no)}</td>
               <td className="py-1.5">{String(l.designation)}</td>
               <td className="py-1.5 text-right tabular-nums">{fmt.number(q)}</td>
               <td className={cn("py-1.5 pr-4 text-right tabular-nums", r > 0 && r < q && "text-warn")}>{fmt.number(r)}</td>
               <td className="py-1.5">{eqs.length === 0 ? <span className="text-muted">—</span> : eqs.map((e, i) => (
-                <span key={e.id}>{i > 0 && ", "}<Link href={`/biomedical/equipment/${e.id}`} className="font-mono text-xs text-accent hover:underline">{e.code}</Link></span>))}</td>
+                <span key={e.id} data-receipt={e.receivedOn ?? "aucune"}>{i > 0 && ", "}<Link href={`/biomedical/equipment/${e.id}`} className="font-mono text-xs text-accent hover:underline">{e.code}</Link>
+                  {e.archived ? <span className="text-xs text-muted"> ({t("fleet.archived")})</span> : null}
+                  {e.receivedOn ? <span className="text-xs text-muted"> ({t("fleet.receivedOn", { date: e.receivedOn })})</span> : <> <Badge tone="warn">{t("fleet.noReceipt")}</Badge></>}</span>))}</td>
               <td className="py-1.5 text-right">
                 <span className="inline-flex flex-wrap justify-end gap-1">
                   {canEdit && receivable && r < q && <CreateRecordButton kind="receipt" title={`${t("finance.po.receive")} — ${String(l.designation)}`} label={t("finance.po.receive")}
