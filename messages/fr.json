@@ -4796,5 +4796,102 @@
     "receivedOn": "reçu le {date}",
     "noReceipt": "Réception non identifiée",
     "archived": "archivé"
+  },
+  "dossier": {
+    "title": "Dossier d'achat",
+    "complete": "Dossier terminé",
+    "save": "Enregistrer",
+    "noFleet": "Aucun équipement entré au parc pour l'instant (étape 4).",
+    "step": {
+      "commander": "Commander",
+      "payer": "Payer",
+      "acheminer": "Acheminer",
+      "receptionner": "Réceptionner",
+      "stocker": "Stocker",
+      "livrer": "Livrer sur site",
+      "parc": "Remettre au parc"
+    },
+    "state": {
+      "done": "fait",
+      "partial": "en cours",
+      "todo": "à faire",
+      "hidden": "non visible"
+    },
+    "next": {
+      "commander": "Finaliser et envoyer la commande",
+      "payer": "Enregistrer le paiement",
+      "acheminer": "Renseigner l'acheminement",
+      "receptionner": "Réceptionner",
+      "stocker": "Ranger en stock",
+      "livrer": "Livrer sur site",
+      "parc": "Suivre l'installation"
+    },
+    "help": {
+      "commander": "Lignes, approbation, envoi. Indiquez la destination de chaque ligne : elle suit l'équipement jusqu'au site.",
+      "payer": "Chaque paiement saisi ici crée la ligne de paiement dans Finances, rattachée à cette commande.",
+      "acheminer": "Transport, AWB/BL, date d'arrivée prévue et douane.",
+      "receptionner": "Quantités reçues, puis entrée au parc : chaque unité crée sa fiche équipement dans Parc, sans ressaisie.",
+      "stocker": "N° de série et emplacement magasin, écrits sur la fiche équipement.",
+      "livrer": "Date et réceptionnaire côté site. L'équipement passe à « Affecté » dans son cycle de vie.",
+      "parc": "Installation, mise en service et autorisation se suivent sur la fiche équipement."
+    },
+    "destination": {
+      "title": "Destination par ligne",
+      "site": "Site de destination",
+      "location": "Emplacement",
+      "none": "Destination à définir",
+      "anyLocation": "Tout le site"
+    },
+    "pay": {
+      "amount": "Montant ({currency})",
+      "reference": "Référence",
+      "save": "Enregistrer le paiement",
+      "summary": "Payé : {paid} sur {total} TTC",
+      "rest": "reste {rest}",
+      "inFinance": "Ces paiements apparaissent aussi dans",
+      "financeOnly": "Paiements visibles par les profils finances uniquement."
+    },
+    "ship": {
+      "mode": "Mode",
+      "forwarder": "Transitaire",
+      "tracking": "N° AWB / BL",
+      "customs": "Douane",
+      "shippedOn": "Expédié le",
+      "eta": "Arrivée prévue",
+      "arrivedOn": "Arrivé le",
+      "modes": {
+        "aerien": "Aérien",
+        "maritime": "Maritime",
+        "routier": "Routier",
+        "coursier": "Coursier",
+        "enlevement": "Enlèvement"
+      },
+      "customsStatus": {
+        "sans_objet": "Sans objet",
+        "en_douane": "En douane",
+        "dedouane": "Dédouané"
+      },
+      "notSent": "Disponible une fois la commande envoyée."
+    },
+    "stock": {
+      "serial": "N° de série",
+      "location": "Emplacement magasin",
+      "left": "Sorti du stock le {date}"
+    },
+    "deliver": {
+      "date": "Date de livraison",
+      "to": "Réceptionnaire sur site",
+      "save": "Livrer",
+      "done": "livré le {date} — {to}",
+      "needSite": "Destination à définir (étape 1)"
+    },
+    "parc": {
+      "open": "Fiche équipement"
+    },
+    "err": {
+      "notSent": "Commande non envoyée : acheminement indisponible.",
+      "delivered": "Équipement déjà livré.",
+      "noSite": "Destination à définir sur la ligne de commande (étape 1)."
+    }
   }
 }

@@ -47,8 +47,9 @@ export async function PurchasesTab({ projectId, currency, data, canEdit, canAppr
 type PurchasesData = Awaited<ReturnType<typeof loadPurchases>>;
 
 /** Carte d'une commande : lignes, réceptions, total, reçu, facturé. Partagée entre l'onglet Achats du projet et la fiche commande. */
-export async function PoCard({ po, data, currency, canEdit, canApprove, canSend, linkToSheet = false }: {
+export async function PoCard({ po, data, currency, canEdit, canApprove, canSend, linkToSheet = false, hideReceive = false }: {
   po: R; data: { lines: R[]; receipts: R[]; billed: R[]; options: PurchasesData["options"] }; currency: string; canEdit: boolean; canApprove: boolean; canSend: boolean; linkToSheet?: boolean;
+  /** Dossier d'achat : la réception se fait à l'étape 4, pas dans la carte des lignes. */ hideReceive?: boolean;
 }) {
   const today = await serverToday();
   const t = await getTranslations();
@@ -91,7 +92,7 @@ export async function PoCard({ po, data, currency, canEdit, canApprove, canSend,
             { key: "rec", header: t("finance.po.received"), className: "text-right", render: (l) => <span className={Number(l.received_qty) < Number(l.quantity) && Number(l.received_qty) > 0 ? "text-warn" : undefined}>{fmt.number(Number(l.received_qty))}</span> },
             { key: "pu", header: t("fields.unit_price"), className: "whitespace-nowrap text-right", render: (l) => money(l.unit_price, String(po.currency)) },
             { key: "act", header: "", className: "text-right", render: (l) => <>
-              {canEdit && receivable && Number(l.received_qty) < Number(l.quantity) && (
+              {canEdit && !hideReceive && receivable && Number(l.received_qty) < Number(l.quantity) && (
                 <CreateRecordButton kind="receipt" title={`${t("finance.po.receive")} — ${l.designation}`} label={t("finance.po.receive")} size="sm" variant="ghost"
                   context={{ po_line_id: String(l.id) }} defaults={{ received_on: today, quantity: String(Number(l.quantity) - Number(l.received_qty)) }} />
               )}

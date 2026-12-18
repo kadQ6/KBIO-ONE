@@ -1,6 +1,14 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-12 (audit et corrections : sécurité, calculs, cohérence des données)_
+_Dernière mise à jour : 2026-12-18 (dossier d'achat sur une seule page)_
+
+## Dossier d'achat — 2026-12-18
+- Décision utilisateur : la fiche commande devient un **dossier d'achat** en 7 étapes sur une seule page (Commander → Payer → Acheminer → Réceptionner → Stocker → Livrer sur site → Remettre au parc). Finances et Parc restent à leur place : chaque ligne saisie dans le dossier écrit directement dans leurs tables (aucune ressaisie).
+- Migration `0059_purchase_dossier` (+ down testé) : acheminement sur `purchase_orders` (mode, transitaire, AWB/BL, expédié, ETA, douane, arrivée ; dates cohérentes) ; destination `site_id`/`location_id` sur `po_lines` ; `payments.po_id` + garde (décaissement au fournisseur, devise de la commande, commande approuvée) ; `equipment.storage_location`, `delivered_on`/`delivered_to` (livraison complète exigée).
+- Actions `src/lib/actions/purchase-dossier.ts` : destination par ligne (suit les équipements non livrés), paiement de commande (→ Finances, affectable ensuite à la facture), acheminement, stock (n° de série + emplacement), livraison sur site (site repris de la ligne, cycle de vie → « Affecté »). Entrée au parc : site/emplacement repris de la ligne.
+- Étapes calculées sur les données (`src/lib/domain/purchase-dossier.ts`, testées) ; bandeau unique avec un seul bouton « étape suivante » ; paiement masqué sans droits finances.
+- Tests : unitaires (6) + base (4, dont isolation inter-espace) ; suite complète verte ; parcours vérifié dans le navigateur sur données fictives.
+- Restes : glisser la réception (aujourd'hui panneau latéral) et le PV de réception généré dans l'étape 4 ; liste Achats par étape en cours.
 
 ## État des lots
 | Lot | État | Notes |

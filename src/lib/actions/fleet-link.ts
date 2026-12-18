@@ -16,7 +16,7 @@ export async function addReceivedToFleetAction(poLineId: string): Promise<Action
     await requireCapability("biomedical.edit");
     const id = z.uuid().parse(poLineId);
     const n = await dbAsCurrentUser(async (tx, u) => {
-      const [l] = await tx`SELECT l.id, l.designation, l.reference, l.unit_price::text AS unit_price, po.fx_rate::text AS fx_rate,
+      const [l] = await tx`SELECT l.id, l.designation, l.reference, l.site_id, l.location_id, l.unit_price::text AS unit_price, po.fx_rate::text AS fx_rate,
           po.project_id, p.currency AS project_currency, po.ordered_on::text AS ordered_on, po.reference AS po_ref
         FROM po_lines l JOIN purchase_orders po ON po.id = l.po_id JOIN projects p ON p.id = po.project_id WHERE l.id = ${id}`;
       if (!l) throw Object.assign(new Error("line"), { code: "FLEET_LINE" });
@@ -31,9 +31,10 @@ export async function addReceivedToFleetAction(poLineId: string): Promise<Action
       for (const r of receipts) {
         for (let i = 0; i < Number(r.free) && budget > 0; i++, budget--) {
           const [e] = await tx`INSERT INTO equipment (tenant_id, designation, model, project_id, acquisition_value, acquisition_currency, acquisition_basis,
-              status, po_line_id, receipt_id, notes)
+              status, po_line_id, receipt_id, notes, site_id, location_id)
             VALUES (${u.tenantId}, ${String(l.designation).slice(0, 300)}, ${(l.reference as string | null)?.slice(0, 200) ?? null}, ${l.project_id}, ${value},
-              ${l.project_currency}, 'commande_ht', 'en_stock', ${id}, ${r.id}, ${`Commande ${String(l.po_ref)} — réception du ${String(r.received_on)}`}) RETURNING id`;
+              ${l.project_currency}, 'commande_ht', 'en_stock', ${id}, ${r.id}, ${`Commande ${String(l.po_ref)} — réception du ${String(r.received_on)}`},
+              ${(l.site_id as string | null) ?? null}, ${(l.location_id as string | null) ?? null}) RETURNING id`;
           if (l.ordered_on) await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)
             VALUES (${u.tenantId}, ${e!.id}, 'commande', ${l.ordered_on}, ${u.userId})`;
           await tx`INSERT INTO equipment_lifecycle_events (tenant_id, equipment_id, stage, occurred_on, decided_by)

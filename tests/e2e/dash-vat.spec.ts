@@ -91,7 +91,8 @@ test("TVA d'une commande non encore facturée : remontée dans « TVA pas encore
   await page.locator("dialog[open] button[type=submit]").click();
   await expect(page.locator("dialog[open]")).toHaveCount(0);
   await page.getByRole("button", { name: "Approuver", exact: true }).click();
-  await expect(page.locator("#commande-a-faire").getByText("Envoyer la commande au fournisseur")).toBeVisible({ timeout: 15_000 });
+  // Dossier d'achat (2026-12-18) : approuvée → bouton Approuver retiré, bouton d'envoi proposé
+  await expect(page.getByRole("button", { name: "Approuver", exact: true })).toHaveCount(0, { timeout: 15_000 });
 
   await page.goto("/finance?view=tva");
   const up = page.locator("#tva-amont");
