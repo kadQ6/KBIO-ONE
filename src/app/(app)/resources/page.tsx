@@ -18,6 +18,8 @@ import { ViewTabs } from "@/components/ui/view-tabs";
 import { DataMenu } from "@/components/data-io/data-menu";
 import { dataAccess } from "@/lib/data-io/engine";
 import { LocationsPanel } from "./locations-panel";
+import { ClientsTab } from "./clients-tab";
+import { loadClients } from "@/lib/queries/clients";
 import { HrTab, loadHrTab } from "./hr-tab";
 import { ResourcesDashboard } from "./dashboard";
 import { DocumentsDashboard } from "./documents-dashboard";
@@ -25,7 +27,7 @@ import { serverToday } from "@/lib/time/server";
 import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("resources");
-type Tab = "tableau" | "organizations" | "contacts" | "sites" | "hr" | "documents";
+type Tab = "tableau" | "clients" | "organizations" | "contacts" | "sites" | "hr" | "documents";
 type SP = { tab?: string; q?: string; kind?: string; archived?: string; page?: string; new?: string; month?: string; from?: string; to?: string };
 const monthParam = (v: string | undefined, fallback: string) => (v && /^\d{4}-\d{2}/.test(v) ? `${v.slice(0, 7)}-01` : fallback);
 
@@ -33,7 +35,7 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const user = await requirePage("resources.view");
   const sp = await searchParams;
   const hrView = can(user.role, "hr.view");
-  const tab: Tab = sp.tab === "tableau" ? "tableau" : sp.tab === "contacts" || sp.tab === "sites" || sp.tab === "documents" || (sp.tab === "hr" && hrView) ? sp.tab : sp.tab === "organizations" || sp.q || sp.kind || sp.archived || sp.new ? "organizations" : "tableau";
+  const tab: Tab = sp.tab === "tableau" ? "tableau" : sp.tab === "clients" || sp.tab === "contacts" || sp.tab === "sites" || sp.tab === "documents" || (sp.tab === "hr" && hrView) ? sp.tab : sp.tab === "organizations" || sp.q || sp.kind || sp.archived || sp.new ? "organizations" : "tableau";
   const page = pageParam(sp.page);
   const tsq = sp.q ? toPrefixQuery(sp.q) : null;
   const archived = sp.archived === "1";
@@ -41,14 +43,14 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
   const t = await getTranslations();
   const canEdit = can(user.role, "resources.edit");
   const offset = (page - 1) * PAGE_SIZE;
-  // Trois rubriques : Annuaire (organisations, contacts, sites), Équipes (RH), Documents (pièces de tous les projets visibles)
-  const annuaire: Tab[] = ["organizations", "contacts", "sites"];
+  // Trois rubriques : Annuaire (clients → projets → sites, organisations, contacts, sites), Équipes (RH), Documents (pièces de tous les projets visibles)
+  const annuaire: Tab[] = ["clients", "organizations", "contacts", "sites"];
   const group = tab === "tableau" ? "tableau" : annuaire.includes(tab) ? "annuaire" : tab === "hr" ? "equipes" : "documents";
   const tabNav = (
     <ViewTabs label={t("resources.title")} current={group}
       tabs={[
         { key: "tableau", label: t("resourcesDash.tab"), href: "/resources?tab=tableau" },
-        { key: "annuaire", label: t("resources.groups.annuaire"), href: "/resources?tab=organizations" },
+        { key: "annuaire", label: t("resources.groups.annuaire"), href: "/resources?tab=clients" },
         ...(hrView ? [{ key: "equipes", label: t("resources.groups.equipes"), href: "/resources?tab=hr" }] : []),
         { key: "documents", label: t("resources.groups.documents"), href: "/resources?tab=documents" },
       ]}
@@ -100,6 +102,29 @@ export default async function ResourcesPage({ searchParams }: { searchParams: Pr
           ]} />
         )}
         <Pagination page={page} hasMore={docs.length > PAGE_SIZE} basePath="/resources" params={{ tab: "documents", q: sp.q }} />
+      </>
+    );
+  }
+
+  if (tab === "clients") {
+    const data = await dbAsCurrentUser(async (tx) => {
+      const options = await loadOptions(tx, ["organizations"]);
+      const { clients, orphanSites } = await loadClients(tx, { q: sp.q, archived });
+      const allSites = await tx<{ value: string; label: string; org: string | null }[]>`SELECT s.id AS value, s.name AS label, s.organization_id AS org
+        FROM sites s WHERE s.archived_at IS NULL ORDER BY s.name LIMIT 2000`;
+      return { options, clients, orphanSites, allSites: allSites.map((r) => ({ value: r.value, label: r.label, org: r.org })) };
+    });
+    return (
+      <>
+        <PageHeader title={t("resources.title")} actions={<div className="flex flex-wrap items-center gap-2">
+          {canEdit && <CreateRecordButton kind="site" title={t("resources.newSite")} label={t("resources.newSite")} variant="outline" options={data.options} />}
+          {canEdit && <CreateRecordButton kind="organization" title={t("resources.newOrganization")} label={t("resources.newOrganization")} options={data.options} />}
+        </div>} />
+        {tabNav}
+        <FilterBar action="/resources" q={sp.q} hidden={{ tab }} persistKey="resources.clients"
+          selects={[{ name: "archived", label: t("common.archived"), value: archived ? "1" : "", options: [{ value: "1", label: t("common.yes") }] }]} />
+        <ClientsTab clients={data.clients} orphanSites={archived ? [] : data.orphanSites} allSites={data.allSites} options={data.options}
+          canEdit={canEdit} canLinkSites={can(user.role, "biomedical.validate")} />
       </>
     );
   }

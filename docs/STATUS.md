@@ -1,6 +1,14 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-18 (pièces du dossier d'achat : lecture et application des documents)_
+_Dernière mise à jour : 2026-12-18 (clients → projets → sites ; destination groupée dans le dossier d'achat)_
+
+## Clients, projets et sites d'exécution — 2026-12-18
+- Demande utilisateur : la destination d'une ligne de commande listait tous les sites à plat (sites de Somalie proposés sur une commande HPN). Clarifier client → projets → sites : un client (ex. NOVAIR) peut porter plusieurs projets, chacun avec ses sites d'exécution.
+- Aucun changement de schéma : `projects.client_org_id`, `project_sites` (N:M) et `sites.organization_id` existaient déjà mais n'étaient pas exploités dans ces écrans.
+- Ressources › Annuaire › **Clients** (onglet par défaut de l'annuaire) : chaque client (type « client » ou client d'un projet, signalé s'il manque le type), ses projets avec statut et sites d'exécution, ajout/retrait de site par projet (mêmes droits que la fiche projet), sites du client hors projet, « Site pour ce client » (organisation pré-remplie), sites à rattacher (ni client ni projet). Requête `src/lib/queries/clients.ts` (`loadClients`).
+- Dossier d'achat, destination par ligne : sites groupés (`loadSiteChoices`) — sites du projet, autres sites du client, puis le reste groupé par client ; rappel client/projet, avertissement si le projet n'a aucun site, liens « Gérer les sites du projet » et « Clients et sites ».
+- Tests : base `clients-sites.test.ts` (2, dont isolation inter-espace) ; dossier d'achat vert ; lint/typecheck/build OK ; vérifié à l'écran sur données fictives. 4 échecs MFA préexistants en local (identiques sans ce changement).
+- Restes : en production, associer les sites de Somalie aux projets NOVAIR-SOM / BERTIN-SOM et renseigner l'organisation propriétaire des sites (données) ; étendre le regroupement aux autres sélecteurs de site (interventions, journal).
 
 ## Pièces du dossier d'achat — 2026-12-18
 - Demande utilisateur : injecter devis, BC validés, factures, preuves de virement/paiement, documents du transitaire (LTA/BL, colisage), bons de livraison ; l'application alimente les pages avec les montants, dates, références, numéros, colis et quantités exacts.

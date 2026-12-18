@@ -5,6 +5,7 @@ import { CreateRecordButton } from "@/components/records/record-panel";
 import { Badge, Card } from "@/components/ui/feedback";
 import { D } from "@/lib/domain/money";
 import type { DossierStep, DossierStepKey } from "@/lib/domain/purchase-dossier";
+import type { SiteChoices } from "@/lib/queries/clients";
 import { cn } from "@/lib/utils";
 import { AddToFleetButton } from "./fleet-client";
 import { DeliverForm, DestinationSelect, PaymentForm, StockForm } from "./dossier-client";
@@ -58,19 +59,35 @@ export async function Section({ step, n, state, children, help }: { step: Dossie
   );
 }
 
-/** 1. Destination des lignes (site / emplacement), reprise sur les équipements. */
-export async function DestinationTable({ lines, sites, locations, canEdit }: { lines: R[]; sites: Opt[]; locations: (Opt & { site: string })[]; canEdit: boolean }) {
+/** 1. Destination des lignes (site / emplacement), reprise sur les équipements.
+ * Sites groupés : sites d'exécution du projet, autres sites du client, puis le reste par client. */
+export async function DestinationTable({ lines, sites, locations, canEdit, projectId }: {
+  lines: R[]; sites: SiteChoices; locations: (Opt & { site: string })[]; canEdit: boolean; projectId: string;
+}) {
   const t = await getTranslations("dossier");
   if (lines.length === 0) return null;
+  const groups: { label: string; options: Opt[] }[] = [];
+  const push = (label: string, o: Opt) => { const g = groups.find((x) => x.label === label); if (g) g.options.push(o); else groups.push({ label, options: [o] }); };
+  for (const c of sites.choices) {
+    push(c.group === "project" ? t("destination.groupProject", { code: sites.projectCode })
+      : c.group === "client" ? t("destination.groupClient", { client: sites.clientName ?? "" })
+      : c.groupLabel ? t("destination.groupOther", { client: c.groupLabel }) : t("destination.groupNone"), { value: c.value, label: c.label });
+  }
   return (
     <div className="mt-3">
       <h3 className="mb-1 text-xs font-medium text-muted">{t("destination.title")}</h3>
+      <p className="mb-2 text-xs text-muted">
+        {sites.clientName ? t("destination.context", { client: sites.clientName, code: sites.projectCode }) : t("destination.noClient", { code: sites.projectCode })}
+        {!sites.projectHasSites && <> {t("destination.noProjectSites")} </>}
+        {" "}<Link href={`/projects/${projectId}`} className="text-accent hover:underline">{t("destination.manageSites")}</Link>
+        {" · "}<Link href="/resources?tab=clients" className="text-accent hover:underline">{t("destination.clients")}</Link>
+      </p>
       <ul className="divide-y divide-border text-sm">
         {lines.map((l) => (
           <li key={String(l.id)} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
             <span><span className="mr-2 text-xs text-muted">{String(l.line_no)}</span>{String(l.designation)}</span>
-            {canEdit ? <DestinationSelect lineId={String(l.id)} siteId={(l.site_id as string | null) ?? null} locationId={(l.location_id as string | null) ?? null} sites={sites} locations={locations} />
-              : <span className="text-xs text-muted">{sites.find((s) => s.value === l.site_id)?.label ?? t("destination.none")}</span>}
+            {canEdit ? <DestinationSelect lineId={String(l.id)} siteId={(l.site_id as string | null) ?? null} locationId={(l.location_id as string | null) ?? null} groups={groups} locations={locations} />
+              : <span className="text-xs text-muted">{sites.choices.find((s) => s.value === l.site_id)?.label ?? t("destination.none")}</span>}
           </li>
         ))}
       </ul>

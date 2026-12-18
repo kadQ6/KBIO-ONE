@@ -13,8 +13,8 @@ const lbl = "block space-y-1 text-xs";
 const cap = "font-medium text-muted";
 
 /** 1. Destination d'une ligne : site (+ emplacement du site). Enregistrée au changement. */
-export function DestinationSelect({ lineId, siteId, locationId, sites, locations, disabled }: {
-  lineId: string; siteId: string | null; locationId: string | null; sites: Opt[]; locations: (Opt & { site: string })[]; disabled?: boolean;
+export function DestinationSelect({ lineId, siteId, locationId, groups, locations, disabled }: {
+  lineId: string; siteId: string | null; locationId: string | null; groups: { label: string; options: Opt[] }[]; locations: (Opt & { site: string })[]; disabled?: boolean;
 }) {
   const t = useTranslations("dossier");
   const { pending, state, run } = useRun();
@@ -24,9 +24,12 @@ export function DestinationSelect({ lineId, siteId, locationId, sites, locations
   const save = (s: string, l: string) => run(() => setLineDestinationAction(lineId, { site_id: s, location_id: l }));
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <Select aria-label={t("destination.site")} className="h-8 w-44 text-xs" disabled={disabled || pending} value={site}
+      <Select aria-label={t("destination.site")} className="h-8 w-64 text-xs" disabled={disabled || pending} value={site}
         onChange={(e) => { setSite(e.target.value); setLoc(""); save(e.target.value, ""); }}>
-        <option value="">{t("destination.none")}</option>{sites.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        <option value="">{t("destination.none")}</option>
+        {groups.map((g) => (
+          <optgroup key={g.label} label={g.label}>{g.options.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</optgroup>
+        ))}
       </Select>
       {site && locs.length > 0 && (
         <Select aria-label={t("destination.location")} className="h-8 w-40 text-xs" disabled={disabled || pending} value={loc}
