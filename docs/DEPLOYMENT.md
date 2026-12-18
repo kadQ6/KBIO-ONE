@@ -91,7 +91,7 @@ Perte de `CONNECTOR_SECRET_KEY` = mots de passe de messagerie illisibles (chaque
   ```
   Le script clone le dépôt dans `/opt/kbio-one`, génère les secrets sur le serveur (`deploy/.env`, jamais affichés), demande l'administrateur et la première entité, construit et démarre, ajoute le site nginx (`nginx -t` avant rechargement, retrait automatique en cas d'erreur), obtient le certificat Let's Encrypt et affiche le lien d'invitation administrateur.
 - Mise à jour : relancer la même commande. Quand l'application est déjà installée, elle passe par `deploy/update-vps.sh` (lot D, 2026-12-11) :
-  sauvegarde complète d'abord (mise à jour annulée si elle échoue), image en service gardée sous `kbio-one:prev-<commit>` (3 dernières),
+  sauvegarde complète d'abord (mise à jour annulée si elle échoue), refus s'il reste moins de 5 Go libres, image en service gardée sous `kbio-one:prev-<commit>` (la dernière seulement), cache de construction Docker vidé après réussite,
   construction pendant que l'ancienne version tourne, démarrage, contrôle `/api/health` pendant 3 min (200 et `migrations.up_to_date = true`, sinon retour arrière). En cas d'échec : migrations ajoutées
   annulées (`.down.sql`), code et image précédents remis, redémarrage ; si ce retour échoue, le script affiche la sauvegarde à restaurer
   (jamais de restauration automatique). Dernière version réussie : `deploy/.deployed-commit`.

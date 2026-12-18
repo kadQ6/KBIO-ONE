@@ -6,7 +6,8 @@
 # 3. construction puis démarrage (migrations par le service « migrate ») ; 4. contrôle /api/health pendant 3 min.
 # En cas d'échec : annulation des migrations ajoutées (fichiers .down.sql de la nouvelle version), retour du code et de
 # l'image précédents, redémarrage, contrôle. La base n'est jamais restaurée automatiquement : la commande est affichée.
-# Ne supprime aucun volume ; seules les anciennes images kbio-one:prev-* au-delà des 3 dernières sont retirées.
+# Ne supprime aucun volume ; seule la dernière image kbio-one:prev-* est gardée (décision 2026-12-18) et le cache de
+# construction Docker est vidé après une mise à jour réussie. Refus de démarrer s'il reste moins de 5 Go libres.
 set -euo pipefail
 DIR="${KBIO_DIR:-/opt/kbio-one}"
 HEALTH=http://127.0.0.1:41380/api/health
@@ -16,6 +17,14 @@ cd "$DIR/deploy"
 NEW=$(git -C "$DIR" rev-parse HEAD)
 PREV="${1:-$(cat .deployed-commit 2>/dev/null || git -C "$DIR" rev-parse -q --verify ORIG_HEAD || echo "$NEW")}"
 echo "Mise à jour ${PREV:0:12} → ${NEW:0:12}"
+# Espace disque (incident 2026-12-18 : disque plein en cours de mise à jour, fichiers du dépôt tronqués)
+FREE_KB=$(df -Pk "$DIR" | awk 'NR==2 {print $4}')
+if [ "${FREE_KB:-0}" -lt $((5 * 1024 * 1024)) ]; then
+  echo "Espace disque insuffisant : $((FREE_KB / 1024 / 1024)) Go libres, 5 Go requis. Mise à jour annulée, rien n'a été changé."
+  echo "Voir : df -h / ; docker system df"
+  git -C "$DIR" reset -q --keep "$PREV" || true
+  exit 1
+fi
 # Commit inscrit dans l'image (affiché par /api/health et Paramètres › Version)
 export GIT_SHA="$NEW"
 
@@ -52,8 +61,10 @@ if ! docker compose build; then
 fi
 if docker compose up -d --remove-orphans && wait_health; then
   echo "$NEW" > .deployed-commit
-  docker image ls --filter 'reference=kbio-one:prev-*' --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | sort -r | tail -n +4 | cut -f2 \
+  docker image ls --filter 'reference=kbio-one:prev-*' --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | sort -r | tail -n +2 | cut -f2 \
     | xargs -r docker image rm >/dev/null 2>&1 || true
+  # Cache de construction : temporaire, recréé à la prochaine construction (aucune donnée)
+  docker builder prune -af >/dev/null 2>&1 || true
   echo "Mise à jour réussie (${NEW:0:12}). Sauvegarde préalable : $BACKUP"
   exit 0
 fi
