@@ -13,7 +13,7 @@ import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
 import { ThreeWayCard } from "./three-way";
-import { DestinationTable, DossierBar, EquipmentBlock, PaymentsBlock, ReceiveBlock, Section, type FleetRow } from "./dossier";
+import { DestinationTable, DossierBar, PackingSummary, EquipmentBlock, PaymentsBlock, ReceiveBlock, Section, type FleetRow } from "./dossier";
 import { ShippingForm } from "./dossier-client";
 import { dossierSteps } from "@/lib/domain/purchase-dossier";
 import { D } from "@/lib/domain/money";
@@ -21,6 +21,8 @@ import { threeWayMatch, type MatchInvoiceLine } from "@/lib/domain/finance";
 import { serverToday } from "@/lib/time/server";
 import { isoDay } from "@/lib/utils";
 import { titled } from "@/i18n/metadata";
+import { aiStatus } from "@/lib/ai/client";
+import { loadPoDocuments, PoDocumentsCard } from "./po-documents";
 
 export const generateMetadata = titled("purchaseOrder");
 type R = Record<string, unknown>;
@@ -67,7 +69,10 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
     const siteOpts = await loadOptions(tx, ["sites"], { projectId: String(po.project_id) });
     const locations = await tx`SELECT l.id AS value, l.name AS label, l.site_id AS site FROM locations l JOIN sites s ON s.id = l.site_id
       WHERE l.archived_at IS NULL AND s.archived_at IS NULL ORDER BY l.name LIMIT 2000`;
-    return { po, lines, receipts, invoices, billed, options, invLines, fleet, payments, sites: siteOpts.sites ?? [], locations };
+    // Pièces du dossier (devis, BC, factures, preuves de paiement, transport, colisage, BL) : propositions pré-remplies
+    const docs = await loadPoDocuments(tx, id, po, { finance: seeFinance, financeEdit: can(user.role, "finance.edit"), edit: can(user.role, "purchases.edit") });
+    const ai = await aiStatus(tx);
+    return { po, lines, receipts, invoices, billed, options, invLines, fleet, payments, sites: siteOpts.sites ?? [], locations, docs, ai };
   });
   if (!data) notFound();
   const { po } = data;
@@ -99,6 +104,10 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
 
       <DossierBar steps={dossier.steps} current={dossier.current} />
 
+      <PoDocumentsCard poId={id} docs={data.docs} currency={String(po.currency)} today={today} canEdit={canEdit && !cancelled} seeFinance={seeFinance}
+        ai={data.ai.ok} aiReason={data.ai.ok ? null : data.ai.reason}
+        lineOpts={data.lines.map((l) => ({ value: String(l.id), label: `${String(l.line_no)}. ${String(l.reference ? `${l.reference} — ` : "")}${String(l.designation).slice(0, 60)}` }))} />
+
       <PoDashboard po={po as R} lines={data.lines as R[]} receipts={data.receipts as R[]} invoices={data.invoices as R[]} seeFinance={seeFinance}
         projectCurrency={currency} today={today} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} canEdit={canEdit} tilesOnly />
 
@@ -120,6 +129,7 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
           shipping_mode: String(po.shipping_mode ?? ""), forwarder: String(po.forwarder ?? ""), tracking_ref: String(po.tracking_ref ?? ""),
           shipped_on: po.shipped_on ? isoDay(po.shipped_on) : "", eta: po.eta ? isoDay(po.eta) : "",
           customs_status: String(po.customs_status ?? ""), arrived_on: po.arrived_on ? isoDay(po.arrived_on) : "" }} /> : null}
+        <PackingSummary po={po as R} />
       </Section>
 
       <Section step="receptionner" n={4} state={st("receptionner")} help={t("dossier.help.receptionner")}>

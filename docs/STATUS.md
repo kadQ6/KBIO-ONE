@@ -1,6 +1,15 @@
 # STATUS — K'BIO ONE
 
-_Dernière mise à jour : 2026-12-18 (dossier d'achat sur une seule page)_
+_Dernière mise à jour : 2026-12-18 (pièces du dossier d'achat : lecture et application des documents)_
+
+## Pièces du dossier d'achat — 2026-12-18
+- Demande utilisateur : injecter devis, BC validés, factures, preuves de virement/paiement, documents du transitaire (LTA/BL, colisage), bons de livraison ; l'application alimente les pages avec les montants, dates, références, numéros, colis et quantités exacts.
+- Migration `0060_po_documents` (+ down testé) : `po_documents` (type, statut à vérifier / appliquée / classée, proposition `extraction`, lien vers ce qui a été créé ; figée une fois appliquée ; factures et preuves de paiement lisibles seulement par qui lit les finances du projet) ; commande : `supplier_ref`, `package_count`, poids brut / taxable, volume, `packing_list` ; `payments.document_id` (justificatif).
+- Lecture IA (`src/lib/ai/po-extract.ts`, sortie structurée, PDF/images/Excel/CSV/texte) = proposition seulement. Sans IA : saisie pré-remplie depuis la commande. Domaine pur testé (`src/lib/domain/po-documents.ts`) : nombres et dates FR/EN, rapprochement des lignes (référence puis désignation, jamais deviné), contrôles (devise, réf. commande, total, écarts, éléments incertains).
+- Application après vérification (`src/lib/purchases/po-documents.ts`, une seule fois, une transaction) : devis/BC → lignes remplacées si commande « demande », sinon réf. fournisseur + écarts ; facture → facture fournisseur brouillon rattachée ligne à ligne + pièce + taux daté ; preuve de paiement → paiement Finances rattaché + justificatif ; transport/colisage → acheminement + colis ; BL → réceptions (plafond en base).
+- Écran : carte « Pièces du dossier » sous le bandeau des étapes ; colisage affiché à l'étape 3.
+- Tests : unit 7, base 7 (dont isolation inter-espace et droits chef de projet), E2E `po-documents.spec.ts` (faux serveur IA) ; suite complète verte, lint/typecheck/build OK.
+- Restes : créer une commande directement depuis un devis/BC déposé (hors fiche commande) ; lecture des .docx ; facture transitaire → commande de transport distincte.
 
 ## Dossier d'achat — 2026-12-18
 - Décision utilisateur : la fiche commande devient un **dossier d'achat** en 7 étapes sur une seule page (Commander → Payer → Acheminer → Réceptionner → Stocker → Livrer sur site → Remettre au parc). Finances et Parc restent à leur place : chaque ligne saisie dans le dossier écrit directement dans leurs tables (aucune ressaisie).

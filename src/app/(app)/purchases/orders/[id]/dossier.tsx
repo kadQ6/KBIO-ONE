@@ -181,3 +181,32 @@ export async function EquipmentBlock({ fleet, mode, canEdit, today }: { fleet: F
     </ul>
   );
 }
+
+/** 3. Colisage (repris des documents de transport / packing list) : nombre de colis, poids, volume, détail par colis. */
+export async function PackingSummary({ po }: { po: R }) {
+  const t = await getTranslations("poDocs");
+  const fmt = await getFormatter();
+  const list = Array.isArray(po.packing_list) ? (po.packing_list as Record<string, string | null>[]) : [];
+  const n = (v: unknown) => (v == null ? null : fmt.number(Number(v)));
+  const facts = [
+    po.supplier_ref ? t("summary.supplierRef", { ref: String(po.supplier_ref) }) : null,
+    po.package_count != null ? t("summary.packages", { n: String(po.package_count) }) : null,
+    po.gross_weight_kg != null ? t("summary.gross", { kg: n(po.gross_weight_kg)! }) : null,
+    po.chargeable_weight_kg != null ? t("summary.chargeable", { kg: n(po.chargeable_weight_kg)! }) : null,
+    po.volume_m3 != null ? t("summary.volume", { m3: n(po.volume_m3)! }) : null,
+  ].filter(Boolean);
+  if (facts.length === 0 && list.length === 0) return null;
+  return (
+    <div className="mt-3 text-sm" data-testid="packing-summary">
+      <p className="text-xs text-muted">{facts.join(" · ")}</p>
+      {list.length > 0 && (
+        <table className="mt-1 w-full text-xs"><thead><tr className="text-left text-muted"><th className="py-1">{t("f.col.numero")}</th><th className="py-1">{t("f.col.dimensions_cm")}</th>
+          <th className="py-1 text-right">{t("f.col.poids_kg")}</th><th className="py-1">{t("f.col.contenu")}</th></tr></thead>
+          <tbody className="divide-y divide-border">{list.map((c, i) => (
+            <tr key={i}><td className="py-1">{c.numero ?? "—"}</td><td className="py-1">{c.dimensions_cm ?? "—"}</td>
+              <td className="py-1 text-right tabular-nums">{c.poids_kg ? n(c.poids_kg) : "—"}</td><td className="py-1">{c.contenu ?? "—"}</td></tr>
+          ))}</tbody></table>
+      )}
+    </div>
+  );
+}
