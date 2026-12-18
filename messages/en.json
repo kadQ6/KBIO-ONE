@@ -4796,5 +4796,102 @@
     "receivedOn": "received {date}",
     "noReceipt": "Receipt not identified",
     "archived": "archived"
+  },
+  "dossier": {
+    "title": "Purchase file",
+    "complete": "File complete",
+    "save": "Save",
+    "noFleet": "No equipment entered into the fleet yet (step 4).",
+    "step": {
+      "commander": "Order",
+      "payer": "Pay",
+      "acheminer": "Ship",
+      "receptionner": "Receive",
+      "stocker": "Store",
+      "livrer": "Deliver on site",
+      "parc": "Hand over to fleet"
+    },
+    "state": {
+      "done": "done",
+      "partial": "in progress",
+      "todo": "to do",
+      "hidden": "not visible"
+    },
+    "next": {
+      "commander": "Complete and send the order",
+      "payer": "Record the payment",
+      "acheminer": "Enter shipping details",
+      "receptionner": "Receive",
+      "stocker": "Put into stock",
+      "livrer": "Deliver on site",
+      "parc": "Follow installation"
+    },
+    "help": {
+      "commander": "Lines, approval, sending. Set each line's destination: it follows the equipment to the site.",
+      "payer": "Each payment entered here creates the payment line in Finance, linked to this order.",
+      "acheminer": "Transport, AWB/BL, expected arrival and customs.",
+      "receptionner": "Received quantities, then fleet entry: each unit creates its equipment record in the fleet, no re-entry.",
+      "stocker": "Serial number and storage location, written on the equipment record.",
+      "livrer": "Date and recipient on site. The equipment moves to “Assigned” in its lifecycle.",
+      "parc": "Installation, commissioning and authorisation are tracked on the equipment record."
+    },
+    "destination": {
+      "title": "Destination per line",
+      "site": "Destination site",
+      "location": "Location",
+      "none": "Destination to be set",
+      "anyLocation": "Whole site"
+    },
+    "pay": {
+      "amount": "Amount ({currency})",
+      "reference": "Reference",
+      "save": "Record payment",
+      "summary": "Paid: {paid} of {total} incl. tax",
+      "rest": "{rest} remaining",
+      "inFinance": "These payments also appear in",
+      "financeOnly": "Payments are visible to finance profiles only."
+    },
+    "ship": {
+      "mode": "Mode",
+      "forwarder": "Forwarder",
+      "tracking": "AWB / BL no.",
+      "customs": "Customs",
+      "shippedOn": "Shipped on",
+      "eta": "Expected arrival",
+      "arrivedOn": "Arrived on",
+      "modes": {
+        "aerien": "Air",
+        "maritime": "Sea",
+        "routier": "Road",
+        "coursier": "Courier",
+        "enlevement": "Collection"
+      },
+      "customsStatus": {
+        "sans_objet": "Not applicable",
+        "en_douane": "In customs",
+        "dedouane": "Cleared"
+      },
+      "notSent": "Available once the order is sent."
+    },
+    "stock": {
+      "serial": "Serial no.",
+      "location": "Storage location",
+      "left": "Left stock on {date}"
+    },
+    "deliver": {
+      "date": "Delivery date",
+      "to": "Recipient on site",
+      "save": "Deliver",
+      "done": "delivered on {date} — {to}",
+      "needSite": "Destination to be set (step 1)"
+    },
+    "parc": {
+      "open": "Equipment record"
+    },
+    "err": {
+      "notSent": "Order not sent: shipping unavailable.",
+      "delivered": "Equipment already delivered.",
+      "noSite": "Set the destination on the order line (step 1)."
+    }
   }
 }

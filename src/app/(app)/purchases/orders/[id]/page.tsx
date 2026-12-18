@@ -13,15 +13,22 @@ import { loadOptions } from "@/lib/queries/options";
 import { PoCard } from "../../../projects/[id]/purchases-tab";
 import { PoDashboard } from "./po-dashboard";
 import { ThreeWayCard } from "./three-way";
-import { FleetCard } from "./fleet-card";
+import { DestinationTable, DossierBar, EquipmentBlock, PaymentsBlock, ReceiveBlock, Section, type FleetRow } from "./dossier";
+import { ShippingForm } from "./dossier-client";
+import { dossierSteps } from "@/lib/domain/purchase-dossier";
+import { D } from "@/lib/domain/money";
 import { threeWayMatch, type MatchInvoiceLine } from "@/lib/domain/finance";
 import { serverToday } from "@/lib/time/server";
+import { isoDay } from "@/lib/utils";
 import { titled } from "@/i18n/metadata";
 
 export const generateMetadata = titled("purchaseOrder");
 type R = Record<string, unknown>;
 
-/** Fiche commande (2026-12-09) : tableau de bord (flux demande → facture), lignes et réceptions, factures rattachées (si droits finances). */
+/**
+ * Fiche commande = dossier d'achat (2026-12-18) : une seule page, 7 étapes (commander, payer, acheminer, réceptionner, stocker,
+ * livrer sur site, remettre au parc). Chaque saisie alimente Finances (paiements) et Parc (équipements) sans ressaisie.
+ */
 export default async function PurchaseOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePage("purchases.view");
   const { id } = await params;
@@ -51,9 +58,15 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
       ORDER BY i.issue_date, i.number, il.position` : [];
     const options = await loadOptions(tx, ["suppliers"]);
     // Interconnexion parc : équipements créés depuis les lignes de cette commande, archivés compris (ils gardent leur unité reçue) (RLS : visibles selon les droits biomédicaux)
-    const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage, r.received_on::text AS received_on, e.archived_at IS NOT NULL AS archived FROM equipment e
-      LEFT JOIN receipts r ON r.id = e.receipt_id WHERE e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
-    return { po, lines, receipts, invoices, billed, options, invLines, fleet };
+    const fleet = await tx`SELECT e.id, e.code, e.po_line_id, e.lifecycle_stage, e.serial_number, e.storage_location, e.delivered_on::text AS delivered_on, e.delivered_to,
+        s.name AS site_name, e.archived_at IS NOT NULL AS archived FROM equipment e LEFT JOIN sites s ON s.id = e.site_id
+      WHERE e.po_line_id IN (SELECT id FROM po_lines WHERE po_id = ${id}) ORDER BY e.code`;
+    // Dossier : paiements rattachés (RLS finances), sites et emplacements pour la destination des lignes
+    const payments = seeFinance ? await tx`SELECT id, paid_on::text AS paid_on, amount::text AS amount, method, reference FROM payments WHERE po_id = ${id} ORDER BY paid_on, created_at` : [];
+    const siteOpts = await loadOptions(tx, ["sites"], { projectId: String(po.project_id) });
+    const locations = await tx`SELECT l.id AS value, l.name AS label, l.site_id AS site FROM locations l JOIN sites s ON s.id = l.site_id
+      WHERE l.archived_at IS NULL AND s.archived_at IS NULL ORDER BY l.name LIMIT 2000`;
+    return { po, lines, receipts, invoices, billed, options, invLines, fleet, payments, sites: siteOpts.sites ?? [], locations };
   });
   if (!data) notFound();
   const { po } = data;
@@ -61,6 +74,20 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
   const canEdit = can(user.role, "purchases.edit") && po.project_status !== "cloture_final";
   const today = await serverToday();
   const money = (v: unknown, ccy: string) => fmt.number(Number(v), { style: "currency", currency: ccy });
+  const cancelled = po.status === "annulee";
+  const sent = ["envoyee", "recue_partielle", "recue"].includes(String(po.status));
+  const totalTtc = data.lines.reduce((a, l) => a.plus(D(String(l.quantity)).mul(String(l.unit_price)).mul(D(100).plus(String(l.tax_pct)).div(100))), D(0));
+  const fleet: FleetRow[] = data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id), serial: (e.serial_number as string | null) ?? null,
+    storage: (e.storage_location as string | null) ?? null, deliveredOn: (e.delivered_on as string | null) ?? null, deliveredTo: (e.delivered_to as string | null) ?? null,
+    stage: (e.lifecycle_stage as string | null) ?? null, site: (e.site_name as string | null) ?? null, archived: !!e.archived }));
+  const dossier = dossierSteps({
+    status: String(po.status), totalTtc: totalTtc.toFixed(2),
+    paid: seeFinance ? data.payments.reduce((a, p) => a.plus(String(p.amount)), D(0)).toFixed(2) : null,
+    shippedOn: po.shipped_on ? isoDay(po.shipped_on) : null, trackingRef: (po.tracking_ref as string | null) ?? null, arrivedOn: po.arrived_on ? isoDay(po.arrived_on) : null,
+    receivedUnits: data.lines.reduce((a, l) => a + Math.floor(Number(l.received_qty)), 0),
+    fleet: fleet.map((e) => ({ storageLocation: e.storage, deliveredOn: e.deliveredOn, stage: e.stage, archived: e.archived })),
+  });
+  const st = (k: (typeof dossier.steps)[number]["key"]) => dossier.steps.find((s) => s.key === k)!.state;
 
   return (
     <>
@@ -69,15 +96,47 @@ export default async function PurchaseOrderPage({ params }: { params: Promise<{ 
         description={<span className="inline-flex flex-wrap items-center gap-2"><StatusBadge kind="poStatus" value={String(po.status)} />
           <OrgLink id={po.supplier_org_id} name={po.supplier_name} /><span>· {`${po.project_code} — ${po.project_title}`}</span></span>} />
 
+      <DossierBar steps={dossier.steps} current={dossier.current} />
+
       <PoDashboard po={po as R} lines={data.lines as R[]} receipts={data.receipts as R[]} invoices={data.invoices as R[]} seeFinance={seeFinance}
-        projectCurrency={currency} today={today} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} canEdit={canEdit} />
+        projectCurrency={currency} today={today} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} canEdit={canEdit} tilesOnly />
 
-      <div id="commande-lignes" className="scroll-mt-20">
-        <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} />
-      </div>
+      <Section step="commander" n={1} state={st("commander")} help={t("dossier.help.commander")}>
+        <div id="commande-lignes" className="scroll-mt-20">
+          <PoCard po={po as R} data={data} currency={currency} canEdit={canEdit} canApprove={can(user.role, "purchases.approve")} canSend={can(user.role, "purchases.send")} hideReceive />
+        </div>
+        <DestinationTable lines={data.lines as R[]} sites={data.sites} locations={data.locations.map((l) => ({ value: String(l.value), label: String(l.label), site: String(l.site) }))}
+          canEdit={canEdit && !cancelled} />
+      </Section>
 
-      <FleetCard lines={data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), designation: String(l.designation), received: Math.floor(Number(l.received_qty)) }))}
-        fleet={data.fleet.map((e) => ({ id: String(e.id), code: String(e.code), lineId: String(e.po_line_id), receivedOn: (e.received_on as string | null) ?? null, archived: !!e.archived }))} canAdd={can(user.role, "biomedical.edit")} />
+      <Section step="payer" n={2} state={st("payer")} help={seeFinance ? t("dossier.help.payer") : t("dossier.pay.financeOnly")}>
+        {seeFinance ? <PaymentsBlock poId={id} payments={data.payments as R[]} currency={String(po.currency)} totalTtc={totalTtc.toFixed(2)}
+          canPay={can(user.role, "finance.edit")} today={today} open={sent} /> : null}
+      </Section>
+
+      <Section step="acheminer" n={3} state={st("acheminer")} help={sent ? t("dossier.help.acheminer") : t("dossier.ship.notSent")}>
+        {sent ? <ShippingForm poId={id} today={today} disabled={!canEdit} initial={{
+          shipping_mode: String(po.shipping_mode ?? ""), forwarder: String(po.forwarder ?? ""), tracking_ref: String(po.tracking_ref ?? ""),
+          shipped_on: po.shipped_on ? isoDay(po.shipped_on) : "", eta: po.eta ? isoDay(po.eta) : "",
+          customs_status: String(po.customs_status ?? ""), arrived_on: po.arrived_on ? isoDay(po.arrived_on) : "" }} /> : null}
+      </Section>
+
+      <Section step="receptionner" n={4} state={st("receptionner")} help={t("dossier.help.receptionner")}>
+        <ReceiveBlock lines={data.lines as R[]} fleet={fleet} receivable={po.status === "envoyee" || po.status === "recue_partielle"} canEdit={canEdit}
+          canAddFleet={can(user.role, "biomedical.edit")} today={today} />
+      </Section>
+
+      <Section step="stocker" n={5} state={st("stocker")} help={t("dossier.help.stocker")}>
+        <EquipmentBlock fleet={fleet} mode="stock" canEdit={can(user.role, "biomedical.edit")} today={today} />
+      </Section>
+
+      <Section step="livrer" n={6} state={st("livrer")} help={t("dossier.help.livrer")}>
+        <EquipmentBlock fleet={fleet} mode="deliver" canEdit={can(user.role, "biomedical.edit")} today={today} />
+      </Section>
+
+      <Section step="parc" n={7} state={st("parc")} help={t("dossier.help.parc")}>
+        <EquipmentBlock fleet={fleet} mode="parc" canEdit={false} today={today} />
+      </Section>
 
       {seeFinance && <ThreeWayCard currency={String(po.currency)}
         match={threeWayMatch(data.lines.map((l) => ({ id: String(l.id), line_no: Number(l.line_no), reference: (l.reference as string | null) ?? null, designation: String(l.designation),

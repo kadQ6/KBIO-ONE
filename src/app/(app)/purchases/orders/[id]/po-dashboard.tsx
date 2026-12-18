@@ -13,8 +13,9 @@ const SENT = ["envoyee", "recue_partielle", "recue"];
  * demande → approbation → envoi → réception → facture, taux de change non daté, facture attendue ou au-delà de la commande ;
  * flux d'achat vérifié sur les données et réception par ligne. Données réelles (RLS) uniquement.
  */
-export async function PoDashboard({ po, lines, receipts, invoices, seeFinance, projectCurrency, today, canApprove, canSend, canEdit }: {
+export async function PoDashboard({ po, lines, receipts, invoices, seeFinance, projectCurrency, today, canApprove, canSend, canEdit, tilesOnly = false }: {
   po: R; lines: R[]; receipts: R[]; invoices: R[]; seeFinance: boolean; projectCurrency: string; today: string; canApprove: boolean; canSend: boolean; canEdit: boolean;
+  /** Dossier d'achat (2026-12-18) : chiffres clés seuls ; l'étape suivante et le flux sont portés par le bandeau du dossier. */ tilesOnly?: boolean;
 }) {
   const t = await getTranslations();
   const fmt = await getFormatter();
@@ -89,7 +90,7 @@ export async function PoDashboard({ po, lines, receipts, invoices, seeFinance, p
           sub={orderedOn ? t("poDash.orderedOn", { date: d(orderedOn) }) : t("poDash.notOrdered")}
           trend={status === "envoyee" && age !== null && age > 30 ? { text: t("poDash.noReceipt"), tone: "warn" } : null} />
       </div>
-      <div className="mb-6 grid gap-4 lg:grid-cols-5">
+      {!tilesOnly && <div className="mb-6 grid gap-4 lg:grid-cols-5">
         <Panel id="commande-a-faire" title={t("poDash.focus")} className="lg:col-span-3">
           {cancelled ? <p className="text-sm text-muted">{t("poDash.cancelled")}</p> : focus.length === 0 ? (
             <div className="flex items-center gap-3 rounded-xl bg-ok/10 p-4 text-ok"><span className="text-2xl" aria-hidden>✓</span>
@@ -129,7 +130,7 @@ export async function PoDashboard({ po, lines, receipts, invoices, seeFinance, p
           )}
           {lines.length > 8 && <p className="mt-2 text-xs text-muted">{t("poDash.more", { n: lines.length - 8 })}</p>}
         </Panel>
-      </div>
+      </div>}
     </>
   );
 }
