@@ -140,4 +140,18 @@ describe("K'Inbox", () => {
     expect(await A(cdp, (tx) => tx`SELECT outcome FROM inbox_outcomes WHERE inbox_item_id = ${it0!.id} ORDER BY outcome`)).toEqual([{ outcome: "action_projet" }, { outcome: "facture" }, { outcome: "facture" }]);
     expect(await A(f.users.adminA, (tx) => tx`SELECT 1 FROM inbox_outcomes WHERE inbox_item_id = ${it0!.id}`)).toHaveLength(0);
   });
+  it("issue : fournisseur saisi librement (2026-12-19) — créé une fois, fiche existante reprise avec ajout du rôle, isolé par tenant", async () => {
+    const name = `[FICTIF] Fournisseur libre ${randomUUID().slice(0, 8)}`;
+    const id1 = await A(f.users.adminA, (tx) => svc.orgIdByName(tx, { tenantId: f.tenantA, userId: f.users.adminA }, `  ${name}  `, "fournisseur"));
+    const id2 = await A(f.users.adminA, (tx) => svc.orgIdByName(tx, { tenantId: f.tenantA, userId: f.users.adminA }, name.toUpperCase(), "fournisseur"));
+    expect(id2).toBe(id1);
+    const id3 = await A(f.users.adminA, (tx) => svc.orgIdByName(tx, { tenantId: f.tenantA, userId: f.users.adminA }, name, "client"));
+    expect(id3).toBe(id1);
+    const [o] = await A(f.users.adminA, (tx) => tx`SELECT name, kinds FROM organizations WHERE id = ${id1}`);
+    expect(o).toEqual({ name, kinds: ["fournisseur", "client"] });
+    // Autre tenant : la fiche du tenant A n'est ni vue ni modifiée ; une fiche distincte est créée
+    const idB = await asUser(f.users.adminB, f.tenantB, (tx) => svc.orgIdByName(tx, { tenantId: f.tenantB, userId: f.users.adminB }, name, "fournisseur"));
+    expect(idB).not.toBe(id1);
+    expect(await A(f.users.adminA, (tx) => tx`SELECT kinds FROM organizations WHERE id = ${id1}`)).toEqual([{ kinds: ["fournisseur", "client"] }]);
+  });
 });

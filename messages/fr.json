@@ -2567,10 +2567,23 @@
         "equipment_id": "Équipement",
         "category": "Catégorie",
         "spent_on": "Date de la dépense",
-        "amount_ttc": "Montant TTC"
+        "amount_ttc": "Montant TTC",
+        "new_supplier_name": "Nom du nouveau fournisseur",
+        "new_client_name": "Nom du nouveau client",
+        "new_opportunity_title": "Intitulé de la nouvelle opportunité"
       },
       "another": "Autre traitement possible pour le même élément (y compris du même type, par exemple une seconde facture) :",
-      "doneList": "Traitements effectués"
+      "doneList": "Traitements effectués",
+      "new": {
+        "supplier_org_id": "+ Nouveau fournisseur…",
+        "org_id": "+ Nouveau fournisseur…",
+        "client_org_id": "+ Nouveau client…",
+        "opportunity_id": "+ Nouvelle opportunité…",
+        "hint_supplier_org_id": "Créé dans l'annuaire (rôle fournisseur) à la validation ; si un nom identique existe déjà, la fiche existante est reprise.",
+        "hint_org_id": "Créé dans l'annuaire (rôle fournisseur) à la validation ; si un nom identique existe déjà, la fiche existante est reprise.",
+        "hint_client_org_id": "Créé dans l'annuaire (rôle client) à la validation ; si un nom identique existe déjà, la fiche existante est reprise.",
+        "hint_opportunity_id": "Opportunité créée au stade « Détecté » dans Business, puis le devis y est rattaché."
+      }
     }
   },
   "ai": {

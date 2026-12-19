@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/feedback";
@@ -9,7 +9,7 @@ import type { Option } from "@/components/records/record-form";
 import { convertInboxItemAction } from "@/lib/actions/inbox";
 import { submitKeepingValues } from "@/lib/form";
 
-import { INBOX_OUTCOMES as OUTCOMES, type InboxOutcome as Outcome } from "@/lib/domain/inbox";
+import { INBOX_OUTCOMES as OUTCOMES, INBOX_NEW as NEW, type InboxOutcome as Outcome } from "@/lib/domain/inbox";
 const lbl = "block space-y-1 text-sm";
 
 /**
@@ -30,6 +30,25 @@ export function OutcomeForm({ itemId, proposed, allowed, defaults, options }: {
   const text = (name: string, required = false, type = "text") => (
     <label className={lbl}><span className="font-medium">{t(`inbox.outcome.f.${name}`)}{required ? " *" : ""}</span>
       <Input id={`outcome-${name}`} name={name} type={type} required={required} defaultValue={defaults[name] ?? ""} />{err(name)}</label>
+  );
+  // 2026-12-19 : fournisseur, client ou opportunité absents de la liste ⇒ « + Nouveau… » et saisie libre, créés à la validation
+  const [isNew, setIsNew] = useState<Record<string, boolean>>(() => Object.fromEntries(
+    ["supplier_org_id", "org_id", "client_org_id", "opportunity_id"].map((n) => [n, defaults[n] === NEW])));
+  const selNew = (name: string, opts: Option[], newField: string, required = false, extra?: ReactNode) => (
+    <div className="space-y-2">
+      <label className={lbl}><span className="font-medium">{t(`inbox.outcome.f.${name}`)}{required ? " *" : ""}</span>
+        <Select id={`outcome-${name}`} name={name} required={required} defaultValue={defaults[name] ?? ""}
+          onChange={(e) => setIsNew((m) => ({ ...m, [name]: e.target.value === NEW }))}>
+          <option value="">—</option>
+          <option value={NEW}>{t(`inbox.outcome.new.${name}`)}</option>
+          {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select>{err(name)}</label>
+      {isNew[name] && <div className="space-y-2 rounded-lg border border-dashed border-accent/60 p-2">
+        <label className={lbl}><span className="font-medium">{t(`inbox.outcome.f.${newField}`)} *</span>
+          <Input id={`outcome-${newField}`} name={newField} required defaultValue={defaults[newField] ?? ""} />{err(newField)}</label>
+        {extra}
+        <p className="text-xs text-muted">{t(`inbox.outcome.new.hint_${name}`)}</p>
+      </div>}
+    </div>
   );
   const sel = (name: string, opts: Option[], required = false) => (
     <label className={lbl}><span className="font-medium">{t(`inbox.outcome.f.${name}`)}{required ? " *" : ""}</span>
@@ -57,16 +76,16 @@ export function OutcomeForm({ itemId, proposed, allowed, defaults, options }: {
         <input type="hidden" name="client_token" value={token} />
         {kind === "prospect" && <>
           {text("title", true)}
-          <div className="grid gap-3 sm:grid-cols-2">{sel("legal_entity_id", options.entities, true)}{sel("client_org_id", options.organizations)}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{sel("legal_entity_id", options.entities, true)}{selNew("client_org_id", options.organizations, "new_client_name")}</div>
           <div className="grid gap-3 sm:grid-cols-3">{text("currency", true)}{text("estimated_amount")}{text("deadline", false, "date")}</div>
         </>}
         {kind === "devis_fournisseur" && <>
-          {sel("opportunity_id", options.opportunities, true)}
-          <div className="grid gap-3 sm:grid-cols-2">{sel("supplier_org_id", options.suppliers, true)}{text("quote_ref")}</div>
+          {selNew("opportunity_id", options.opportunities, "new_opportunity_title", true, sel("legal_entity_id", options.entities, true))}
+          <div className="grid gap-3 sm:grid-cols-2">{selNew("supplier_org_id", options.suppliers, "new_supplier_name", true)}{text("quote_ref")}</div>
           <div className="grid gap-3 sm:grid-cols-2">{text("currency", true)}{text("quote_date", false, "date")}</div>
         </>}
         {kind === "facture" && <>
-          <div className="grid gap-3 sm:grid-cols-2">{sel("project_id", options.projects, true)}{sel("org_id", options.suppliers, true)}</div>
+          <div className="grid gap-3 sm:grid-cols-2">{sel("project_id", options.projects, true)}{selNew("org_id", options.suppliers, "new_supplier_name", true)}</div>
           <div className="grid gap-3 sm:grid-cols-3">{text("number", true)}{text("issue_date", true, "date")}{text("due_date", false, "date")}</div>
           <div className="grid gap-3 sm:grid-cols-3">{text("currency", true)}{text("amount_ht", true)}{text("tax_amount")}</div>
         </>}

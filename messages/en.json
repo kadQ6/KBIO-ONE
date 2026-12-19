@@ -2567,10 +2567,23 @@
         "equipment_id": "Equipment",
         "category": "Category",
         "spent_on": "Expense date",
-        "amount_ttc": "Amount incl. tax"
+        "amount_ttc": "Amount incl. tax",
+        "new_supplier_name": "New supplier name",
+        "new_client_name": "New client name",
+        "new_opportunity_title": "New opportunity title"
       },
       "another": "Another processing is possible for the same item (including the same type, e.g. a second invoice):",
-      "doneList": "Treatments done"
+      "doneList": "Treatments done",
+      "new": {
+        "supplier_org_id": "+ New supplier…",
+        "org_id": "+ New supplier…",
+        "client_org_id": "+ New client…",
+        "opportunity_id": "+ New opportunity…",
+        "hint_supplier_org_id": "Added to the directory (supplier role) on validation; an existing record with the same name is reused.",
+        "hint_org_id": "Added to the directory (supplier role) on validation; an existing record with the same name is reused.",
+        "hint_client_org_id": "Added to the directory (client role) on validation; an existing record with the same name is reused.",
+        "hint_opportunity_id": "Opportunity created at the “Detected” stage in Business, then the quote is attached to it."
+      }
     }
   },
   "ai": {

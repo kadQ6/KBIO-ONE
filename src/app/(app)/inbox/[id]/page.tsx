@@ -10,7 +10,7 @@ import { aiStatus } from "@/lib/ai/client";
 import type { Extraction } from "@/lib/ai/features";
 import { requirePage } from "@/lib/auth/guards";
 import { dbAsCurrentUser } from "@/lib/auth/session";
-import { classifyInbox, emailOf, replySubject, INBOX_OUTCOMES, type InboxOutcome, type Suggestion } from "@/lib/domain/inbox";
+import { classifyInbox, emailOf, replySubject, INBOX_OUTCOMES, INBOX_NEW, type InboxOutcome, type Suggestion } from "@/lib/domain/inbox";
 import { OutcomeForm } from "@/components/inbox/outcome-form";
 import { can } from "@/lib/auth/permissions";
 import { loadOptions } from "@/lib/queries/options";
@@ -87,6 +87,24 @@ export default async function InboxItemPage({ params }: { params: Promise<{ id: 
     amount_ht: cls.extracted.amount && cls.extracted.taxAmount ? String((Number(cls.extracted.amount) - Number(cls.extracted.taxAmount)).toFixed(2)) : cls.extracted.amount,
     amount_ttc: cls.extracted.amount, tax_amount: cls.extracted.taxAmount, category: /taxi|uber|train|vol|billet|péage|parking|carburant/i.test(subj) ? "transport" : /hôtel|hotel/i.test(subj) ? "hebergement" : /restaurant|repas/i.test(subj) ? "repas" : "autre",
   };
+  // 2026-12-19 : extraction IA (si lancée) ⇒ émetteur, référence, date et devise du document repris dans le formulaire ; un émetteur
+  // inconnu est proposé en « + Nouveau fournisseur » au lieu de laisser la liste vide. Proposition à vérifier avant « Créer ».
+  outcomeDefaults.legal_entity_id = data.outcomeOptions?.entities?.[0]?.value ?? null;
+  if (ex) {
+    const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    const issuer = ex.emetteur?.trim() || null;
+    if (issuer && !outcomeDefaults.supplier_org_id) {
+      const n = norm(issuer);
+      const hit = (data.outcomeOptions?.suppliers ?? []).find((o) => { const m = norm(o.label); return m && (m === n || m.includes(n) || n.includes(m)); });
+      outcomeDefaults.supplier_org_id = outcomeDefaults.org_id = hit?.value ?? INBOX_NEW;
+      outcomeDefaults.new_supplier_name = hit ? null : issuer.slice(0, 300);
+    }
+    if (ex.reference) outcomeDefaults.quote_ref = outcomeDefaults.number = ex.reference.slice(0, 100);
+    if (ex.date_document && /^\d{4}-\d{2}-\d{2}$/.test(ex.date_document)) outcomeDefaults.quote_date = outcomeDefaults.issue_date = ex.date_document;
+    const dev = ex.montants.find((m) => m.devise && /^[A-Z]{3}$/.test(m.devise))?.devise;
+    if (dev && !cls.extracted.currency) outcomeDefaults.currency = dev;
+  }
+  if (!outcomeDefaults.new_opportunity_title) outcomeDefaults.new_opportunity_title = subj || null;
 
   return (
     <>

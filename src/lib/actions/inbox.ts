@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { dbAsCurrentUser, requireCapability } from "@/lib/auth/session";
-import { disconnectMail, ingestFile, ingestText, loadSuggestRefs, saveMailConnection, sendDraft, syncMail } from "@/lib/connectors/inbox-service";
+import { disconnectMail, ingestFile, ingestText, loadSuggestRefs, orgIdByName, saveMailConnection, sendDraft, syncMail } from "@/lib/connectors/inbox-service";
 import { secretKey } from "@/lib/crypto";
-import { parseAddressList, suggest } from "@/lib/domain/inbox";
+import { INBOX_NEW, parseAddressList, suggest } from "@/lib/domain/inbox";
 import { MAX_UPLOAD_BYTES } from "@/lib/storage";
 import { mapError, type ActionState } from "./result";
 
@@ -226,10 +226,20 @@ const optDay = day.nullish().or(z.literal("")).transform((v) => v || null);
 const amount = z.string().trim().transform((v) => v.replace(/[\s  ]/g, "").replace(",", ".")).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/));
 const optAmount = z.string().trim().nullish().transform((v) => (v ? v.replace(/[\s  ]/g, "").replace(",", ".") : null)).pipe(z.string().regex(/^\d+(\.\d{1,2})?$/).nullable());
 const ccy = z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/);
+// 2026-12-19 : « + Nouveau… » (INBOX_NEW) ⇒ fournisseur, client ou opportunité créés à la validation depuis le nom saisi
+const idOrNew = uuid.or(z.literal(INBOX_NEW));
+const optIdOrNew = optId.or(z.literal(INBOX_NEW));
+const needs = (field: string, newField: string) => (v: Record<string, unknown>, c: z.RefinementCtx) => {
+  if (v[field] === INBOX_NEW && !v[newField]) c.addIssue({ code: "custom", path: [newField], message: "requis" });
+};
 const OUTCOME_SCHEMAS = {
-  prospect: z.object({ title: reqStr(300), legal_entity_id: uuid, client_org_id: optId, currency: ccy, estimated_amount: optAmount, deadline: optDay }),
-  devis_fournisseur: z.object({ opportunity_id: uuid, supplier_org_id: uuid, currency: ccy, quote_ref: optStr(200), quote_date: optDay }),
-  facture: z.object({ project_id: uuid, org_id: uuid, number: reqStr(100), issue_date: day, due_date: optDay, currency: ccy, amount_ht: amount, tax_amount: optAmount }),
+  prospect: z.object({ title: reqStr(300), legal_entity_id: uuid, client_org_id: optIdOrNew, new_client_name: optStr(300), currency: ccy, estimated_amount: optAmount, deadline: optDay })
+    .superRefine(needs("client_org_id", "new_client_name")),
+  devis_fournisseur: z.object({ opportunity_id: idOrNew, new_opportunity_title: optStr(300), legal_entity_id: optId, supplier_org_id: idOrNew, new_supplier_name: optStr(300),
+    currency: ccy, quote_ref: optStr(200), quote_date: optDay })
+    .superRefine(needs("opportunity_id", "new_opportunity_title")).superRefine(needs("supplier_org_id", "new_supplier_name"))
+    .superRefine((v, c) => { if (v.opportunity_id === INBOX_NEW && !v.legal_entity_id) c.addIssue({ code: "custom", path: ["legal_entity_id"], message: "requis" }); }),
+  facture: z.object({ project_id: uuid, org_id: idOrNew, new_supplier_name: optStr(300), number: reqStr(100), issue_date: day, due_date: optDay, currency: ccy, amount_ht: amount, tax_amount: optAmount }).superRefine(needs("org_id", "new_supplier_name")),
   action_projet: z.object({ project_id: uuid, title: reqStr(300), due_date: optDay, priority: z.coerce.number().int().min(1).max(4) }),
   rapport_technique: z.object({ project_id: uuid, equipment_id: optId, title: reqStr(300) }),
   depense: z.object({ project_id: uuid, spent_on: day, category: z.enum(["transport", "hebergement", "repas", "materiel", "autre"]), label: reqStr(500), currency: ccy, amount_ttc: amount, tax_amount: optAmount }),
@@ -251,7 +261,7 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
     const parsed = OUTCOME_SCHEMAS[kind].safeParse(raw);
     if (!parsed.success) return { error: "errors.validation", fieldErrors: Object.fromEntries(parsed.error.issues.map((i) => [String(i.path[0]), i.message])) };
     const token = uuid.parse(raw.client_token);
-    const v = parsed.data as unknown as Record<"amount_ht" | "amount_ttc" | "category" | "client_org_id" | "currency" | "deadline" | "due_date" | "equipment_id" | "estimated_amount" | "issue_date" | "label" | "legal_entity_id" | "number" | "opportunity_id" | "org_id" | "priority" | "project_id" | "quote_date" | "quote_ref" | "spent_on" | "supplier_org_id" | "tax_amount" | "title", string | number | null>;
+    const v = parsed.data as unknown as Record<"amount_ht" | "amount_ttc" | "category" | "client_org_id" | "currency" | "deadline" | "due_date" | "equipment_id" | "estimated_amount" | "issue_date" | "label" | "legal_entity_id" | "number" | "opportunity_id" | "org_id" | "priority" | "new_supplier_name" | "new_client_name" | "new_opportunity_title" | "project_id" | "quote_date" | "quote_ref" | "spent_on" | "supplier_org_id" | "tax_amount" | "title", string | number | null>;
     const out = await dbAsCurrentUser(async (tx, u) => {
       const [it] = await tx`SELECT * FROM inbox_items WHERE id = ${itemId} AND owner_id = ${u.userId} FOR UPDATE`;
       if (!it) throw new Error("introuvable");
@@ -266,6 +276,15 @@ export async function convertInboxItemAction(id: string, outcome: string, _: Act
       const doc = (pick((m) => m === "application/pdf") ?? pick((m) => m.startsWith("image/")) ?? pick(() => true) ?? atts[0])?.document_id as string | undefined;
       const receipt = (pick((m) => m === "application/pdf") ?? pick((m) => /^image\/(jpeg|png|webp)$/.test(m)))?.document_id as string | undefined;
       const excerpt = [it.sender ? `De : ${it.sender}` : null, it.body_text ? String(it.body_text).slice(0, 3000) : null, `Source : K'Inbox (${it.source})`].filter(Boolean).join("\n\n");
+      const orgByName = (name: string, kind: "fournisseur" | "client") => orgIdByName(tx, u, name, kind);
+      if (v.supplier_org_id === INBOX_NEW) v.supplier_org_id = await orgByName(String(v.new_supplier_name), "fournisseur");
+      if (v.org_id === INBOX_NEW) v.org_id = await orgByName(String(v.new_supplier_name), "fournisseur");
+      if (v.client_org_id === INBOX_NEW) v.client_org_id = await orgByName(String(v.new_client_name), "client");
+      if (kind === "devis_fournisseur" && v.opportunity_id === INBOX_NEW) {
+        const [o] = await tx`INSERT INTO opportunities (tenant_id, title, legal_entity_id, currency, description, owner_id)
+          VALUES (${u.tenantId}, ${v.new_opportunity_title}, ${v.legal_entity_id}, ${v.currency}, ${excerpt.slice(0, 10000)}, ${u.userId}) RETURNING id`;
+        v.opportunity_id = String(o!.id);
+      }
       const newId = randomUUID();
       let createdKind: string, project: string | null = null, href: string;
       switch (kind) {
