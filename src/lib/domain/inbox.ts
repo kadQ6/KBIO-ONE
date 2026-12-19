@@ -101,6 +101,8 @@ export function suggest(input: SuggestInput, refs: SuggestRefs): Suggestion {
 export const replySubject = (s: string | null | undefined) => (/^\s*(re|ré)\s*:/i.test(s ?? "") ? String(s) : `Re: ${s ?? ""}`.trim());
 
 /* ------------------------------------------------ Issues K'Inbox (2026-12-11) : classification + extraction, validation humaine */
+/** Valeur de liste « + Nouveau… » (K'Inbox › issue) : la fiche est créée à la validation à partir du nom saisi. */
+export const INBOX_NEW = "__new__";
 export const INBOX_OUTCOMES = ["prospect", "devis_fournisseur", "facture", "action_projet", "rapport_technique", "depense"] as const;
 export type InboxOutcome = (typeof INBOX_OUTCOMES)[number];
 

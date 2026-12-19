@@ -264,3 +264,18 @@ export async function syncAllMail(): Promise<{ connections: number; ok: number; 
   }
   return { connections: rows.length, ok, failed };
 }
+
+/**
+ * K'Inbox › issue (2026-12-19) : organisation saisie librement (« + Nouveau fournisseur / client »). Reprend une fiche non archivée
+ * de même nom (casse et espaces ignorés) en lui ajoutant le rôle si absent, sinon crée la fiche. Droits : RLS de l'annuaire.
+ */
+export async function orgIdByName(tx: Tx, u: { tenantId: string; userId: string }, name: string, kind: "fournisseur" | "client"): Promise<string> {
+  const clean = name.trim().replace(/\s+/g, " ").slice(0, 300);
+  if (!clean) throw new Error("nom requis");
+  const [ex] = await tx`UPDATE organizations SET kinds = CASE WHEN ${kind}::text = ANY(kinds) THEN kinds ELSE array_append(kinds, ${kind}::text) END
+    WHERE id = (SELECT id FROM organizations WHERE archived_at IS NULL AND lower(btrim(name)) = lower(${clean}) ORDER BY created_at LIMIT 1) RETURNING id`;
+  if (ex) return String(ex.id);
+  const [o] = await tx`INSERT INTO organizations (tenant_id, name, kinds, notes, created_by)
+    VALUES (${u.tenantId}, ${clean}, ARRAY[${kind}]::text[], ${"Créée depuis K'Inbox"}, ${u.userId}) RETURNING id`;
+  return String(o!.id);
+}

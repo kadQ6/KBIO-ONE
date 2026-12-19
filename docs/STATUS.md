@@ -533,3 +533,9 @@ Migrations 0056 et 0057, chacune avec son `.down.sql` (aller-retour testé).
 
 ## Retrait de Vercel (2026-12-13)
 Production auto-hébergée sur le VPS Hostinger (Docker Compose) ; Vercel n'est plus utilisé. Le projet Vercel « kbione » était encore relié au dépôt et chaque commit y échouait (« Hobby accounts are limited to daily cron jobs », à cause de la tâche `*/15` de `vercel.json`). Le projet a été déconnecté du dépôt (aucun déploiement Vercel ne sera plus tenté) et `vercel.json` retiré ; `DEPLOYMENT.md`, `README.md`, `AGENTS.md` et l'ADR 0001 décrivent désormais l'hébergement VPS. Aucun effet sur la production : les tâches planifiées passent par le service `cron` de `deploy/docker-compose.yml`. Les mentions de Vercel plus haut dans ce fichier sont historiques.
+
+## K'Inbox — saisie libre et préremplissage par l'extraction (2026-12-19) — branche `fix/inbox-creation-libre`, NON DÉPLOYÉE
+Constat (Kader) : issue « Devis fournisseur » bloquée quand l'opportunité ou le fournisseur n'existe pas encore (listes fermées ; cas « CMD NIHON KOHDEN.pdf »).
+- Listes Opportunité, Fournisseur (devis et facture) et Client (prospect) : option « + Nouveau… » avec saisie libre ; création à la validation, dans la même transaction que la fiche. Fournisseur/client : fiche non archivée de même nom (casse/espaces ignorés) reprise et rôle ajouté si absent (`orgIdByName`), sinon créée (« Créée depuis K'Inbox »). Opportunité : créée au stade « Détecté » avec entité (1re entité par défaut) et devise du formulaire.
+- Si l'extraction IA a été lancée : émetteur rapproché de l'annuaire (sinon proposé en « + Nouveau fournisseur » prérempli), référence, date ISO et devise reprises. Toujours une proposition : rien n'est créé sans « Créer ».
+- Pas de migration. Tests : `tsc` 0 erreur, `eslint` 0 problème, Vitest 398 réussis / 7 ignorés / 0 échec (nouveau test db `inbox.test.ts` « fournisseur saisi librement »). E2E non exécutés localement.
